@@ -1,5 +1,6 @@
 // Input authority, not observation-derived control. No GPU/browser imports.
 import { assertNormalFrameScope, NORMAL_POLICY_VERSION } from './common_4dgs_normal_on.js';
+import { assertInteractiveFrameScope, interactiveFrameFields, INTERACTIVE_POLICY_VERSION } from './common_4dgs_interactive_profile.js';
 export const COMPOSITING_MATH_VERSION = 'cuda-aligned-composite-v1';
 export const COMPOSITING_POLICY_VERSION = 'adopted-range-compositing-policy-v1';
 const verified = new WeakSet();
@@ -16,9 +17,16 @@ function freeze(x) {
 }
 
 export function resolveCompositingPolicy({ request = null, adoptedBundle = null,
-  requestIdentity = null, normalScope = null } = {}) {
+  requestIdentity = null, normalScope = null, interactiveScope = null } = {}) {
   let purpose = 'normal', mode = 'NEW-OFF', candidateIdentity = null;
   let normalFields = {};
+  if (interactiveScope !== null) {
+    const token=assertInteractiveFrameScope(interactiveScope);
+    check(request===null&&normalScope===null&&requestIdentity===token.requestIdentity,'mixed-interactive-policy');
+    mode='NEW-ON';purpose='interactive';
+    normalFields={schema:INTERACTIVE_POLICY_VERSION,scopeIdentity:token.scopeIdentity,
+      profile:token.profile,interactiveApplicationAuthorized:true,...interactiveFrameFields(token)};
+  }
   if (request !== null) {
     check(equal(Object.keys(request).sort(), ['authorization','authority','mathVersion','mode','schema'].sort()), 'fields');
     check(request.schema === COMPOSITING_POLICY_VERSION && request.mathVersion === COMPOSITING_MATH_VERSION &&
@@ -59,8 +67,10 @@ export function compositingFrameFields(policy) {
   assertCompositingPolicy(policy);
   return { compositingMathVersion: policy.mathVersion, compositingMode: policy.appliedMode,
     compositingRequestIdentity: policy.requestIdentity,
-    ...(policy.schema === NORMAL_POLICY_VERSION ? {compositingPurpose:policy.purpose,
-      compositingScopeIdentity:policy.scopeIdentity} : {}) };
+    ...([NORMAL_POLICY_VERSION,INTERACTIVE_POLICY_VERSION].includes(policy.schema) ? {compositingPurpose:policy.purpose,
+      compositingScopeIdentity:policy.scopeIdentity} : {}),
+    ...(policy.schema === INTERACTIVE_POLICY_VERSION ? {cameraMode:policy.cameraMode,cameraIdentity:policy.cameraIdentity,
+      cameraRevision:policy.cameraRevision,controlsGeneration:policy.controlsGeneration} : {}) };
 }
 
 export function validateCompositingResources(device, width, height) {

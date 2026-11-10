@@ -8,7 +8,7 @@ import {parseSplat4DV2} from '../demo/js/splat4d_parser_v2.js';
 globalThis.crypto??=webcrypto;
 const request=JSON.parse(await readFile(process.argv[2],'utf8')),root=resolve(request.output);
 assertPath(root);await mkdir(root);
-function assertPath(p){if(!['step122-numerical-alignment-fix1','step122-sort-alignment-fix1','step122-normal-on-implement1','step122-normal-on-fix1','step122-normal-on-fix2','step122-normal-on-png-fix1','step122-normal-on-png-fix2'].some(task=>
+function assertPath(p){if(!p.startsWith('/home/demo/work/reports/webgpu-4dgs-viewer/phase3/step123/step123-fix2/cpu-fixtures/')&&!['step122-numerical-alignment-fix1','step122-sort-alignment-fix1','step122-normal-on-implement1','step122-normal-on-fix1','step122-normal-on-fix2','step122-normal-on-png-fix1','step122-normal-on-png-fix2'].some(task=>
   p.startsWith('/home/demo/work/reports/webgpu-4dgs-viewer/phase3/step122/'+task+'/')))throw new Error('fixture-destination');}
 const f=bundleFixture(()=>{},request.fixed.population.rows),files=f.files;
 const encode=x=>new TextEncoder().encode(JSON.stringify(x)).buffer;

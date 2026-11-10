@@ -1,4 +1,4 @@
-> **Current-state notice:** This is the long-form Phase 3 design and Step history. [CURRENT_STATE §24](phase3_current_state.md#step122-adopted-range) owns adopted-B fixed-range validation-only numerical/image acceptance (2026-10-30 JST), normal-ON functional acceptance (2026-11-01 JST), evidence and pending Step122-wide completion review. The [Step122 fixed-range contract](#step122-adopted-compositing) owns implemented numerical/state/policy/frame and near-to-far ordering semantics. Neither this synchronization nor historical Current / Next passages authorize further implementation or execution.
+> **Current-state notice:** This is the long-form Phase 3 design and Step history. [CURRENT_STATE §24](phase3_current_state.md#step122-adopted-range) owns adopted-B fixed-range acceptance and Step122 completion (2026-11-02 JST), with preserved evidence and limits. The [Step122 fixed-range contract](#step122-adopted-compositing) owns implemented numerical/state/policy/frame and near-to-far ordering semantics. [Step123](#step123-interactive-camera) owns implemented operation-end rendering, capture-world +Z orbit and display/save contracts; [CURRENT_STATE §25](phase3_current_state.md#step123-interactive-scope) owns the bounded user functional acceptance (2026-11-10 JST), Prepare6/8/10 evidence, waiting-time limits and pending document review, user research Git and completion processing. This acceptance, synchronization and historical Current / Next passages authorize no further source work or execution. The general freeze remains outside the accepted scopes.
 
 # Phase 3 WebGPU Backend Design
 
@@ -4462,8 +4462,9 @@ Corrected input/SH0 acceptance and the subsequent adopted-B fixed-range
 numerical/image and normal-ON functional acceptance are established in
 [CURRENT_STATE §24](phase3_current_state.md#step122-adopted-range).
 The finite normal profile's startup, capture and saved comparison are complete;
-Step122-wide completion remains subject to document review and existing completion
-conditions. Full-scene and interactive/performance acceptance remain unverified,
+Step122 completion for that adopted scope is recorded in CURRENT_STATE §24 with
+the 2026-11-02 completion evidence. Full-scene/general performance remain unverified;
+the separately accepted finite interactive scope is owned by Step123 below. These are
 not additional success conditions for this fixed scope. Fixed-range acceptance
 does not authorize further source switching, implementation/execution or a general unfreeze.
 
@@ -4529,7 +4530,8 @@ delivery/capture, real-GPU fixtures including production sort, and saved-image
 comparison are complete for that fixed scope. Following advisor review, the
 user accepted its validation-only numerical/image function on 2026-10-30 JST,
 then the implemented finite normal-ON startup/capture/comparison on 2026-11-01
-JST. Step122-wide completion remains a separate post-sync review. The original
+JST. Step122 was completed within that adopted scope on 2026-11-02 JST;
+CURRENT_STATE §24 links the completion evidence. The original
 unperformed statements describe Design1/2 time, not the current state; CPU
 API/static evidence remains distinct from saved real-GPU evidence.
 Corrected completion, the adopted bundle, SH0 intake and prior browser evidence
@@ -4712,8 +4714,372 @@ OFF/ON, not a failure overriding the individual NEW-ON `candidate-within-1LSB`
 result. Historical raw acceptance flags remain unchanged; the later user
 acceptance is a separate record. The finite normal-ON acceptance is now recorded
 in CURRENT_STATE; it adds no full-scene or arbitrary-condition claim and no
-further fixed-scope Fix/retest prerequisite. Step122-wide completion is still
-subject to the post-sync review. CURRENT_STATE also owns the preserved normal
+further fixed-scope Fix/retest prerequisite. Step122 completion is recorded in
+CURRENT_STATE §24, which also owns the preserved normal
 raw/archive links and overwritten pre-sort raw-file limitation: historical
 statistics and preserved raw comparisons are distinct, not a claim that all
 prior raw groups remain fully reproducible.
+
+<a id="step123-interactive-camera"></a>
+## Step123 Finite Operation-End Rendering Contract — Functionally Accepted Scope
+
+This section owns the user-adopted Design3 operation-end contract and Design4
+capture-horizontal orbit contract. It retains one-time pivot selection and canonical
+camera conversion while replacing continuous inertial
+rendering with operation-end commits. [CURRENT_STATE §25](phase3_current_state.md#step123-interactive-scope)
+owns the finite scope, evidence, measured limits and completion-processing state.
+The user functionally accepted this scope on 2026-11-10 JST for inspecting one
+settled pose at a time, with the known waiting time. Implemented capture-world +Z
+orbit, pan/dolly/reset, explicit same-pose saving and the shared-path regression
+are supported by Prepare6/8/10. The final visual approval adds no new measurement
+or save trial. Document review, user research Git and completion processing remain.
+At Design3/Docsync4 synchronization the new method/axis was unimplemented or
+unvalidated; Prepare5 demonstrated the former axis only. Preserve those historical
+states, raw flags and earlier failures rather than relabelling them as current success.
+The [coordinate provenance note](phase3_coordinate_frames.md) owns the data-path
+facts and review history; this section owns the interaction specification.
+Subsequent source work and execution require separate explicit authorization.
+
+### Fixed reference, interactive input and rendering ownership
+
+Keep the implemented fixed-reference profile and its strict camera/capture
+checks. Start interaction through a separate finite profile and separate launch,
+not an in-session mode-switch UI or another renderer. Distinguish input mode,
+GPU projection mathematics and permission to compare with fixed CUDA evidence.
+An interactive pose initialized from a reference is not fixed-CUDA evidence.
+Unknown, conflicting or mixed profile/policy requests fail closed.
+
+<a id="step123-entry-profiles"></a>
+The ordinary page entry selects the purpose at launch:
+
+| Entry under the existing Viewer delivery root | Purpose |
+|---|---|
+| `4dgs_gpu_viewer.html?adoptedProfile=adopted-b-interactive-range` | Normal operation profile. Mouse input is enabled by ordinary page startup; no console activation is needed. Inspect the initial view, then a settled +Z orbit/pan/dolly/reset pose; explicitly save the current valid pose when needed |
+| `4dgs_gpu_viewer.html?adoptedProfile=adopted-b-fixed-range` | Fixed-camera normal ON and same-range CUDA regression. It is not the mouse-operation profile; an interactive reset image does not substitute for its fixed capture |
+
+This routing explains the accepted entries; it does not start a server, repeat
+validation or authorize a new execution. Preserve the separate profile bindings.
+
+Three.js/OrbitControls own camera input; a common adapter owns the canonical
+camera input contract; WebGPU retains state evaluation, visibility, footprint,
+tile input, near-to-far sort, C/T compositing and presentation. Reuse the existing
+positive-forward projection math: for Three.js world-to-view rows Vt (right X,
+up Y, negative Z forward), use Vc = diag(1,-1,-1,1) * Vt (right X, down Y,
+positive Z forward). Preserve the world camera center. Center projection and
+covariance/footprint consume the same Vc and effective intrinsics; do not fix
+orientation by guessed signs or image flips. Preserve top-left/y-down pixels,
+the existing half-pixel principal-point convention, fixed/mode0 interpretations,
+numerical contracts, equal-depth ordering and near/far policy. This is input
+adaptation, not a shader, clipping or sort redesign.
+
+Initialize position/forward/reference-up from verified camera provenance.
+Normalize forward. The former Design1/2 rule selected a world axis by normalized
+reference-screen-up alignment, kept the first tied candidate, and held that axis
+during interaction. That former implementation selected +X for view04,
+only about 10 degrees from the initial target-to-camera direction. Horizontal
+input can then produce little viewing-direction change but substantial screen
+tilt. This rule is preserved as implementation/history evidence, not a resolved
+horizontal-orbit specification to inherit into a subsequent Fix.
+Use effective
+intrinsics, not raw FoV sentinels: FoVy = 2 atan(height/(2fy)), the fixed aspect
+ratio and zoom=1. Require the supported centered, symmetric perspective input;
+reject invalid or unsupported intrinsics instead of adding general-camera
+support. Focus selection must not change this initial position, direction,
+screen orientation or FoV, or silently apply a whole-scene fit.
+
+### Adopted capture-horizontal orbit and initial composition
+
+The adopted producer's capture rig defines azimuth in world XY, with +Z as its
+horizontal-orbit axis. Reproducing that capture-horizontal motion therefore has
+a data-derived +Z axis; this is not a universal SPL4 up-axis or a determination
+of SPH gravity. See the [coordinate spaces and capture evidence](phase3_coordinate_frames.md#adopted-b-coordinate-path).
+Camera-basis conversion, initial image-up alignment and orbit-axis selection
+answer different questions. Matching an initial image cannot select between
+axes whose projections point up in that image.
+
+[Design4](../../reports/webgpu-4dgs-viewer/phase3/step123/step123-design4/step123-design4-report.md)
+and its [review](../../reports/webgpu-4dgs-viewer/phase3/step123/step123-design4/step123-design4-advisor-result-review.md),
+as adopted by the [Docsync4 instruction](../../reports/webgpu-4dgs-viewer/phase3/step123/step123-docsync4/step123-docsync4-instruction.txt),
+select the world +Z parallel axis through the current target for this finite profile.
+The initial-screen-up and changing-screen-up alternatives do not preserve capture-world
+elevation and are not adopted. Retain the old provisional-view calculation only to
+reproduce the existing initial composition and focus input, not as orbit-axis authority.
+Preserve view04 position/forward/screen orientation, the one-time pivot and lens.
+Set the orbit up to +Z before constructing controls, then validate the applied
+initial basis against the verified reference. Screen up is the projection of +Z
+perpendicular to the viewing direction, not the world axis itself. Reject a
+degenerate/polar or inconsistent initial pose rather than changing the view,
+fitting the scene or falling back to an old axis. Keep the existing polar safety
+boundary, input speeds and camera-to-CUDA/pixel conversion.
+
+For position P, current target T, q=P-T and d=norm(q), capture azimuth is
+`a=atan2(q.y,q.x)` and elevation is `e=atan2(q.z,hypot(q.x,q.y))`.
+Let `k=2*pi*rotateSpeed/CSS_height`; input deltas use CSS pixels, not backing pixels.
+
+| Input | Adopted meaning within the existing polar limits |
+|---|---|
+| Pure horizontal left-button drag, no modifier, dy=0 | Keep T, d, lens and the current e; change only azimuth by `a'=a-k*dx`. This also holds after an elevation change |
+| Rightward drag, dx>0 | Camera azimuth is clockwise when viewed from +Z. At initial view04 the camera moves toward world -Y (initial screen-left); T stays centered. Near-side features can move right, but depth/occlusion prevents a promise of uniform pixel translation |
+| Pure vertical left-button drag | Keep T, d and a; downward dy>0 increases elevation by `e'=e+k*dy`. A subsequent horizontal drag retains this new e, not the initial elevation |
+| Pan / dolly | Existing screen-space pan translates P and T together; subsequent orbit uses the +Z parallel axis through the new T. Dolly changes d with T fixed and preserves a/e and lens |
+
+Do not select by guessed signs, post-image correction or a requirement that every
+image line remain horizontal. This axis is specific to the adopted capture data,
+not a physical-unit/gravity calibration or a universal SPL4 orientation rule.
+The [review history and evidence limits](phase3_coordinate_frames.md#camera-review-lessons)
+record the existing Three.js investigation and why fixed-camera evidence,
+orthogonal-axis fixtures and selected-axis expectations did not establish axis
+suitability. Fixed-reference, pivot, projection and operation-end semantics remain
+unchanged; saving retains its strict same-pose/binding checks with the new input
+provenance below. This documentation authorizes no source changes.
+
+### Initial pivot authority and one-time selection
+
+Use verified CPU raw input for the same source range `[524288,589824)` and fixed
+time16.6, with the unchanged finite config and initial roll-free interactive
+view. Reuse the existing native pure conditional-state helper and native input
+normalization; do not enter its legacy fallback or reconstruct SH/color/tile
+rendering to choose a pivot. A focus geometry candidate must have:
+
+- temporal marginal > 0.05 and positive activated opacity;
+- finite conditional position and projection;
+- positive forward depth > 1e-6;
+- projected center inside `0 <= px < 1280`, `0 <= py < 720` under the initial
+  canonical view/intrinsics and existing scale/stride.
+
+This is a camera-initialization geometry set, not the GPU final-visible set or
+the set of contributing pixels. It does not reproduce footprint validity,
+occlusion, alpha skipping or T termination, and does not replace production
+visibility/population. CPU focus boundaries are not a claim of exact GPU f32
+visibility equivalence.
+
+Sort eligible positive depths and select the lower median d0 at index
+`floor((n-1)/2)` once. If a representative source row is recorded at equal depth,
+use source-index order deterministically. With initial position P and normalized
+forward F, set T0 = P + d0*F. T0 is a virtual optical-axis pivot at a representative
+depth, not a surface hit or an identified particle center. It retains the initial
+view while giving orbit, pan and dolly a scene-derived distance. The saved seven
+representative records are not a statistical sample; neither their median,
+fixed-helper distance1, generic distance10, preset nor whole-scene bounds/fit is
+an authority or fallback for d0. The fixed helper's unit-distance pose remains
+unchanged in the fixed profile.
+
+Keep a small immutable initialization record binding the selection-rule version,
+verified asset/load, range/time/config, reference and initial interactive view,
+eligible count and depth range/median, initial pose and pivot. Discard temporary
+per-point work; do not retain all evaluated states or rescan each frame. This
+one-time CPU derivation supplies camera input only. Production state/visibility
+stay GPU-owned, production readback-none and diagnostic-device separation stay
+intact, and diagnostic results must not control production.
+
+Reject invalid/missing input, layout, pose or required native fields, nonfinite
+state, an empty initial candidate set, invalid distance, or inconsistent applied
+pose before the interactive profile becomes ready. Legitimate temporal cull,
+behind-camera or offscreen geometry may be excluded; corrupt input must not be
+silently skipped into success. Do not fall back to distance1/10, presets, fit,
+old receipts or another profile. Failure to establish an initial pivot differs
+from a later valid zero-visible frame, whose fresh black output can succeed.
+
+Median depth resists isolated extreme depths but does not remove point-density,
+occlusion or multilayer bias and does not identify the user's intended object.
+Saved CPU focus, initialization cost and later bounded real-device timing evidence
+are recorded in CURRENT_STATE §25, including acceptance for one settled pose at a time.
+This does not establish smooth continuous interaction or general performance. If the
+rule is unsuitable, return the evidence to review rather than tuning distances,
+weights, thresholds or camera speeds until the result looks acceptable.
+
+### Input end, reset and immutable committed state
+
+For the interactive profile only, create controls without inertia from the start;
+the former damping0.08/continuous-render requirement is superseded. Keep existing
+screen-space pan, perspective dolly, speeds and lens. Use the adopted capture-world
+axis above for the new interactive policy; preserve former-axis executions as evidence,
+without treating their horizontal motion as accepted under the new policy.
+Orbit rotates around the current target; pan moves position and target together;
+dolly changes their distance without FoV/zoom changes or cursor zoom. Derive that
+distance from position/target. Do not promise bit equality with an old damped
+trajectory or change fixed-profile/legacy controls.
+
+Reuse controls construction after setting camera up, localized listener disposal/
+rebinding, and the current-controls reference in the existing playback RAF. A small
+operation-end controller owns the input/commit boundary; app owns wiring. Do not
+add another RAF, renderer, all-pose registry or per-operation focus scan. Keep one
+immutable initial state, at most one running and one latest committed request.
+
+| Event | Required behavior |
+|---|---|
+| Initialization | Derive the pivot once for the verified load; validate and commit one initial snapshot. Do not duplicate the file-ready forced request |
+| Drag start/update | Advance input generation on start, invalidate old capture eligibility even if the pose has not moved, and update controls without starting production. An old visible image remains old-state evidence |
+| Normal pointer release | After the last active pointer and its controls event finish, validate pose/target/projection/scope/config and freeze one commit. Do not wait for an inertial RAF tail |
+| Wheel burst | Coalesce per-event controls end notifications with one quiet-period timer. 150ms after the last wheel event is a local candidate, not a performance threshold or separate approval gate. Do not commit during an overlapping pointer operation; use its final state |
+| Reset | Invalidate timers and unstarted requests, reuse the verified immutable initial P/T0/U/FoV/zoom and controls-recreation boundary, then commit a new controls generation/revision. Do not rescan, fit or replace initial state with post-operation saveState |
+| Cancel, unexpected lost capture, blur | Abort the uncommitted operation without automatic commit/rescue rendering. Distinguish normal release-triggered capture loss and duplicate end notifications; wait for an explicit new operation/reset |
+| New input while rendering | Invalidate the old request without pretending to cancel submitted GPU work. Hold only the latest end-committed request until the old terminal/resource release; further editing invalidates that pending request |
+| Scene change, device loss, true failure | Invalidate session/pending/capture. Preserve the primary failure; device loss and schema errors are not ordinary supersession |
+
+The reset row preserves the immutable-initial-state and fresh-generation contract.
+For the new policy U is world +Z; reset restores the same initial composition and
+pivot, recreates controls and commits once without a new focus scan. Bind the
+orientation-rule version and axis in immutable initialization provenance through
+the existing request, normal receipt and explicit save. Missing/unknown live
+rules, inconsistent axes or mixed old/new reset identities fail closed. Old
+captures remain evidence of their original binding, not new-axis success; do not
+rewrite them or add an implicit legacy-axis fallback. Keep same-new-policy reset
+equality and existing numeric tolerances; old/new camera identity or PNG bit equality
+is not a substitute for geometric initial-composition agreement.
+
+An unchanged click need not start production; if input start invalidated an old
+running request, commit the needed latest state once on end. Do not add touch,
+keyboard or unrestricted viewport/time/config behavior. Missing initialization
+provenance fails closed. Equal projection with different target distance remains
+a different interaction state; initialization/reset creates a fresh revision.
+
+### Scheduler admission, failure and resource lifetime
+
+Use the existing scheduler only for committed requests. Keep the next request in
+the controller while work runs, rather than feeding editing input to the generic
+scheduler's finally/coalescing path. After the existing RAF controls update, send
+an eligible commit when idle. A new drag may still begin between scheduling and
+actual execution: immediately before production, check committed scene/load,
+controls/input generations, revision and snapshot against current state.
+Reject invalid admission before GPU work with an explicit cancelled/superseded
+non-success terminal; a null return must not increment completed. Preserve normal/
+fixed-path coalescing behavior.
+
+Latch the already committed snapshot/config and scheduler request binding, not a
+different mutable latest camera. Bind input policy, initialization provenance,
+scope, mode, camera/pivot, revision and generations through submission, presentation
+and capture. Recheck after async digest, before GPU dispatch/presentation/cache
+promotion, and before/after saving. Independent expected state comes from the
+pre-render request and camera derivation, never actual endpoint/PNG fields.
+
+Preserve a genuine input/GPU/endpoint primary error even if later checks also find
+stale state. Only pure supersession may advance once to an already committed latest
+request; a primary failure stops pending work. No unconditional retry, rescue
+capture, old-request relabelling or tolerance relaxation. Pending, failed, stale,
+device-loss and scene/reset changes do not become fresh success. Valid fresh
+zero-reference black output is distinct from failure or an old black texture.
+
+Reuse candidate/last-valid separation. In request cleanup, wait for same-device
+queue completion or loss before destroying in-use buffers/textures. Never promote
+an invalid candidate; retain the old last-valid texture until a valid replacement
+and do not reuse it across scene/device changes. An old visible texture is not
+success for a new input. Local helper/API/schema names and file organization
+remain implementation choices within these contracts.
+
+### Normal completion, explicit diagnostics and loader coverage
+
+Use explicit interactive policy/version and distinct normal receipts versus
+strict diagnostic snapshots. Preserve old strict ready/saved schemas, fixed-profile
+defaults, common asset/range/time/config checks and scope/time/SH/viewport/scale.
+Unknown policy/schema, missing required bindings or invalid base input fail closed;
+do not turn false/unknown evidence into true or remove fixed checks.
+
+| Boundary | Required completion / coverage |
+|---|---|
+| Production input/execution | Verified finite input and committed camera/config; same binding through projection/state/footprint/tile/sort/composite. Keep device, capacity/overflow, reference-count, tile/ordering, execution completion, zero-reference and output-write checks |
+| Normal display | After required terminal checks, submit the same output to the same canvas/currentTexture; require queue completion, normal error scopes, current input and valid candidate promotion. Pixel match and persistence remain unobserved, not implicitly browser-visible/verified |
+| Diagnostic/save | Explicitly obtain pixel/presentation evidence for that same valid generation and apply strict snapshot/PNG/freshness/endpoint checks. Input changes during observation reject saving. Capture is observer-only: no new production or failed-request retry |
+| Runtime-required loader | At load, verify authority/schema/member index and consumed metadata/runtime plus full SPL4 size/hash/parse. Do not substitute a partial hash/range fetch. Record narrower coverage; unread reference PNG/NPY members are not all-indexed-members verified |
+| Full bundle audit | Keep the fixed-profile and existing full-audit defaults. Verify any previously unread member before use; explicit whole-bundle audit retains every indexed member's byte checks |
+
+Move full output/currentTexture pixel readback, pixel statistics, eight heartbeat/
+persistence observations, PNG encoding and large diagnostic aggregation to explicit
+diagnostic/save work. Normal display retains small terminal observers and one
+binding receipt; separating diagnostics is not dropping required safety checks.
+Fresh black/nonzero image checks and old persistence flags retain their strict
+meaning when diagnostics are requested. Normal receipts cannot substitute for them.
+
+The implemented normal-black save path binds verified zero-reference completion
+and output writes to the current request, presented generation and explicit
+capture. It can save an opaque-black PNG without relabelling nonblack observations
+as true. Clear/fallback/stale black, missing completion and invalid save eligibility
+remain failures. Never restore a destroyed previous texture after a newer output
+has been adopted and its explicit observation fails.
+
+The same-version Prepare10 [independent normal result](../../reports/webgpu-4dgs-viewer/phase3/step123/step123-prepare-validation10/small-independent.json)
+established the following shared-path cases; [CURRENT_STATE §25](phase3_current_state.md#step123-interactive-scope)
+owns the supporting implementation reviews, numerical results and fixed-CUDA comparison.
+
+| Shared-path evidence | Established meaning and retained boundary |
+|---|---|
+| N/O: optional pixel diagnostics off/on | Separately bound outputs from the same input/device agree in raw compositing, first presentation and decoded PNG; O inline observations agree too. The diagnostic copy used for comparison is not added to ordinary user display |
+| Z: valid zero-reference | After a nonblack seed, a new verified zero-reference generation produces transparent-black raw output and an opaque-black saved PNG. Black pixels alone do not prove this case |
+| C: capacity failure | The intended capacity/terminal failure rejects the new candidate, retains the valid old cache and refuses saving as the latest request |
+| E: presentation failure | The GPU validation cause is bound to the deliberately destroyed candidate texture and request. The new candidate is not adopted; the valid old cache remains and latest-request saving is refused. An unrelated or unknown error is not an expected rejection |
+| L: device loss | The observed lost-device cause invalidates that device's cache; the candidate is not adopted and latest-request saving is refused |
+
+These saved real-device results complement the independent seven-point semantic
+comparison and three synthetic cases; diagnostic-device success alone does not
+establish normal production presentation. Preserve the evidence-time flags.
+
+Re-presenting the same valid last-valid texture for display is separate from
+eight-observation persistence verification and is not a new production/generation.
+Check scene/device/commit validity; add no unnecessary continuous re-present loop.
+Keep production/diagnostic devices separate. Production readback-none still forbids
+feeding CPU-read production state/attribute/footprint into dispatch decisions;
+existing small terminal observers do not imply all historical readbacks were zero.
+Diagnostic-device output must not control production.
+
+Reuse the small initialization record on reset and operation; independent diagnostic
+re-derivation is separate. Do not call debug-only all-point scans from normal status
+or count already-explicit debug work as a newly removed runtime cost.
+
+### Focused evidence, waiting time and limits of acceptance
+
+At Design3 synchronization the following evidence was still unperformed. The
+requirements remain unchanged; CURRENT_STATE §25 now maps them to implementation,
+Prepare6/8/10 evidence and the user's bounded acceptance. Prepare5 remains
+former-axis evidence. Acceptance adds no requirement to repeat completed trials.
+For separately authorized future changes, reuse existing camera/app/connection/cache
+smokes and saved consumers, without component Steps or success stubs for real CPU consumers.
+
+| Evidence | Required boundary |
+|---|---|
+| Design4 axis-specific CPU | Use capture-rig azimuth/elevation equations and saved camera basis as independent expectations, not the axis chosen by the implementation. Use nonzero-elevation initial poses and horizontal input after vertical movement to preserve T/d/current elevation and distinguish the former +X and initial-screen-up methods. A zero-elevation connection fixture alone cannot decide axis suitability. Cover initial composition, pan/dolly/reset, new-rule binding and rejection of mixed old/new records without relaxing existing tolerances |
+| Focused CPU | Real controls/camera and analytic geometry: drag starts zero production, end commits once, no residual updates; wheel/pointer overlap, normal release versus cancel/blur, reset generations and one focus scan per load. Cover schedule→new-drag race, async supersession, primary-error retention, non-success cancel counts, endpoint swaps and saving during new input. Distances such as 2/20 remain fixtures |
+| Normal/diagnostic and loader CPU | Mandatory terminal failure rejects normal completion; unobserved pixels stay unknown; explicit capture uses the same cache with zero new production. Corrupt consumed runtime/SPL4 fails; narrower coverage cannot claim full audit; explicit audit rejects bad previously unread members; fixed defaults/old consumers remain strict |
+| Initial/small orbit | First real-device unit: initial state, then one small orbit end. User checks direction/look; CODEX checks small request/generation/terminal/time evidence. Confirm zero production during drag and one current committed result; preserve failure and stop subsequent operations if invalid |
+| Save and further operations | One orbit-state PNG/strict capture checks save integration. Then check pan/dolly/reset with the same method, user direction/look/reset and small bindings. CPU checks immutable reset equality; obtain only a necessary reset pair if ambiguous, not numerical image comparisons for every pose |
+| Shared compositor regression | Before real-device acceptance, check needed small GPU nonzero/zero-reference, capacity/error, promotion/old-cache cases and identical output with/without optional pixel diagnostics. Once per changed code version, run existing same-range fixed-camera CUDA-reference regression, using saved CUDA. Diagnostic-device success does not replace production-device evidence; moved images are not fixed-CUDA comparisons |
+
+Axis-specific additional evidence and the whole-Step acceptance rows above are
+complementary. Keep needed small GPU checks and the same-range fixed-camera
+regression once per changed code version before Step123 real-device acceptance,
+even when the axis change leaves compositor math untouched. Reuse existing
+evidence only after matching its version and scope. Do not require fixed regression
+for every axis test, additional CUDA generation or PNG collection for every pose.
+Users judge direction, appearance and waiting time; CPU geometry and same-generation
+saving do not replace that judgment. Step122 remains complete within its adopted scope.
+
+Do not require 15 JSON plus 6 PNG/three capture paths for every interactive pose.
+Two displayed states alone did not establish Step123 acceptance: input correctness,
+remaining operations, shared regression and waiting-time usability were also
+reviewed before the bounded user approval recorded in CURRENT_STATE §25. Smooth
+continuous tracking, inertial display and high FPS remain unfinished Phase3 duties
+with no next number; they are not silently assigned to Phase4.
+
+Real-device latency was unmeasured at Design3 synchronization. CURRENT_STATE §25
+separates the historical Prepare5 measurements from the later Prepare6/8 host-clock
+measurements and the user's acceptance of one-pose-at-a-time use. The dominant
+measured composite host interval is a prioritized follow-up candidate, not a GPU-only
+duration, proven speedup or numeric performance target.
+Saved CPU preparation of about 100 seconds,
+1.50GB read and 2.53GiB peak RSS is not browser/GPU frame time; an error every
+2–3 seconds is not FPS. Keep 120 seconds as a processing-monitor upper bound from
+initialization/commit, not from a later capture click, and not a usability pass
+threshold. Separate user idle/editing from stalled processing; do not extend the
+bound automatically. Even correct output is unmet if waiting is unusable.
+
+Use a few existing clock marks and counters: startup metadata/reference-audit
+coverage/SPL4 read-hash/parse/focus/first commit; input start/end, commit, scheduler,
+GPU submission/terminal, presentation and normal receipt; explicit pixel/persistence/
+PNG work separately. Record wall time versus overlapping waits, current/previous
+request, starts/supersessions/failures and displayed generation. Keep bounded stop
+records with stage, primary, terminal, pending/active generations, first/last
+supersession reason and saved/missing evidence, including user abort before capture.
+No giant trace, all-pose JSON, new benchmark infrastructure, arbitrary target or
+extra production for timing. Full population, time playback, arbitrary intrinsics/
+viewport, general optimization, Phase4, new UI/picker and training remain outside
+this finite scope. Report cause confidence and a bounded next proposal for review
+without automatic fixes, retries or rule changes.

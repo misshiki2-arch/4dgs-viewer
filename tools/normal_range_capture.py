@@ -109,8 +109,8 @@ def generate(directory):
     """For separately authorized future preparation; never invoked on real inputs by CPU tests."""
     from make_adopted_range_capture import write, source_delivery
     import make_capture_commands as generator
-    directory=c.safe_path(directory)
-    require(directory.is_relative_to(c.REPORTS) and not directory.exists(),'exclusive_candidate_directory')
+    directory=c.candidate_directory(directory,normal=True)
+    require(not directory.exists(),'exclusive_candidate_directory')
     old=read_json(aligned.OLD)
     value={k:old[k] for k in ('range_input','input','patches','patch_origin')}
     value.update(schema=SCHEMA,execution_authorized=False,review_required=True,prefix=PREFIX,

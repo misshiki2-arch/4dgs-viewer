@@ -59,7 +59,10 @@ export function createAdoptedBundleUrlReader(baseUrl) {
 
 // authority comes from the independently reviewed external publication evidence,
 // not from an unverified member selected alongside the bundle.
-export async function loadVerifiedAdoptedBundle({ authority, selection, readResource, parseArrayBuffer }) {
+export async function loadVerifiedAdoptedBundle({ authority, selection, readResource, parseArrayBuffer,
+  coverage = 'all-indexed-members' }) {
+  check(['all-indexed-members', 'runtime-required'].includes(coverage), 'coverage');
+  const startedAtMs = (globalThis.performance?.now?.() ?? Date.now());
   check(authority && equal(Object.keys(authority).sort(), ['index','manifest','receipt','result','spl4','verification']), 'authority-fields');
   check(selection && equal(Object.keys(selection).sort(), ['count','representatives','start','view']), 'selection-fields');
   const expected = freeze(clone(authority));
@@ -146,15 +149,18 @@ export async function loadVerifiedAdoptedBundle({ authority, selection, readReso
     if (path.endsWith('/runtime.json')) {
       const view = Number(path.split('/')[1]);
       check(equal(await json('bundle/' + path, members[path]), manifest.references[view]), 'runtime-binding');
-    } else await bytes('bundle/' + path, members[path]);
+    } else if (coverage === 'all-indexed-members') await bytes('bundle/' + path, members[path]);
   }
   check(Number.isSafeInteger(chosen.view) && chosen.view >= 0 && chosen.view < 14 &&
     Number.isSafeInteger(chosen.start) && chosen.start >= 0 && Number.isSafeInteger(chosen.count) &&
     chosen.count > 0 && chosen.start + chosen.count <= population.rows &&
     Array.isArray(chosen.representatives) && chosen.representatives.length > 0 && chosen.representatives.length <= 32 &&
     chosen.representatives.every((i) => Number.isSafeInteger(i) && i >= chosen.start && i < chosen.start + chosen.count), 'selection');
+  const metadataVerifiedAtMs = (globalThis.performance?.now?.() ?? Date.now());
   const buffer = await bytes('bundle/population.splat4d', expected.spl4);
+  const spl4VerifiedAtMs = (globalThis.performance?.now?.() ?? Date.now());
   const raw = parseArrayBuffer(buffer);
+  const parsedAtMs = (globalThis.performance?.now?.() ?? Date.now());
   check(raw.N === population.rows && raw.activeShDegree === 0 && raw.activeShDegreeT === 0 &&
     raw.rot4d && raw.storeScaleLog && raw.rawSh && raw.rawOpacity && raw.frestDim === 45, 'parsed-profile');
   raw.assetSha256 = expected.spl4.sha256; raw.assetSizeBytes = expected.spl4.size;
@@ -167,9 +173,33 @@ export async function loadVerifiedAdoptedBundle({ authority, selection, readReso
     runtimeIdentity: members[`references/${String(chosen.view).padStart(2, '0')}/runtime.json`],
     camera: runtime.camera.values, frame: runtime.frame,
     timeDuration: runtime.camera.time_duration, timeDivisor: runtime.camera.time_divisor,
-    coverage: 'all-indexed-members', fileScales: 'log', runtimeScales: 'linear' });
-  verifiedScenes.set(raw, { context, arrays: rawFields.map((k) => raw[k]) });
+    coverage,
+    fileScales: 'log', runtimeScales: 'linear' });
+  verifiedScenes.set(raw, { context, arrays: rawFields.map((k) => raw[k]),
+    timing: freeze({startedAtMs, metadataVerifiedAtMs, spl4VerifiedAtMs, parsedAtMs}),
+    readMember: async path => {
+      memberPath(path); check(Object.hasOwn(members, path), 'unindexed-member');
+      return bytes('bundle/' + path, members[path]);
+    }, audit: async () => {
+      // A separate receipt: never mutate/promote the load-time coverage.
+      for (const path of names) await bytes('bundle/' + path, members[path]);
+      return freeze({ schema: 'adopted-bundle-audit-v1', coverage: 'all-indexed-members',
+        index: expected.index, members: names.length });
+    } });
   return raw;
+}
+
+export async function readVerifiedAdoptedMember(raw, path) {
+  check(getAdoptedBundleContext(raw), 'unverified-scene');
+  return verifiedScenes.get(raw).readMember(path);
+}
+export function getAdoptedLoadTiming(raw) {
+  check(getAdoptedBundleContext(raw), 'unverified-scene');
+  return verifiedScenes.get(raw).timing;
+}
+export async function auditVerifiedAdoptedBundle(raw) {
+  check(getAdoptedBundleContext(raw), 'unverified-scene');
+  return verifiedScenes.get(raw).audit();
 }
 
 export function getAdoptedBundleContext(raw) {
@@ -247,7 +277,7 @@ export function applyAdoptedUiDefaults(raw, ui) {
   ui.bgGraySlider.value = '0';
 }
 
-export function validateAdoptedFrame({ raw, buildConfig, projectionData, canvasWidth, canvasHeight,
+export function validateAdoptedFrameConfig({ raw, buildConfig, canvasWidth, canvasHeight,
   productionResidentSelectionRequest } = {}) {
   const c = getAdoptedBundleContext(raw);
   if (!c) return null;
@@ -255,6 +285,14 @@ export function validateAdoptedFrame({ raw, buildConfig, projectionData, canvasW
   check(canvasWidth === expected.canvasWidth && canvasHeight === expected.canvasHeight, 'viewport-mismatch');
   for (const [key, value] of Object.entries(expected.buildConfig)) check(buildConfig?.[key] === value, 'config-' + key);
   check(equal(productionResidentSelectionRequest, expected.productionResidentSelectionRequest), 'range-mismatch');
+  return c;
+}
+
+export function validateAdoptedFrame(input = {}) {
+  const c = validateAdoptedFrameConfig(input);
+  if (!c) return null;
+  const {raw,canvasWidth,canvasHeight,projectionData}=input;
+  const expected=adoptedFrameArguments(raw);
   const projection = buildWebGpuProjectionContract({ camera: {}, screenSpaceCamera: expected.screenSpaceCamera,
     renderW: canvasWidth, renderH: canvasHeight, sx: 1, sy: 1 });
   check(projectionData instanceof Float32Array && equal(Array.from(projectionData), Array.from(projection.data)), 'projection-mismatch');
@@ -270,7 +308,7 @@ function sameAdoptedFrameObservations(...frames) {
     new Set(frames.map(frame => frame?.frameHash).filter(hash => hash != null)).size <= 1;
 }
 
-export function verifyAdoptedSnapshot(raw, snapshot) {
+export function verifyAdoptedSnapshotCommon(raw, snapshot) {
   const c = getAdoptedBundleContext(raw);
   if (!c) { check(!snapshot?.adoptedBundle, 'snapshot-without-scene'); return null; }
   check(snapshot?.status === 'ready' && equal(snapshot.adoptedBundle, c), 'snapshot-binding');
@@ -291,12 +329,20 @@ export function verifyAdoptedSnapshot(raw, snapshot) {
   }
   check(snapshot.appliedConfig?.configuredRenderScale === a.buildConfig.renderScale &&
     snapshot.appliedConfig?.effectiveRenderScale === a.buildConfig.renderScale, 'snapshot-render-scale');
-  const projection = buildWebGpuProjectionContract({camera:{},screenSpaceCamera:a.screenSpaceCamera,
-    renderW:a.canvasWidth,renderH:a.canvasHeight,sx:1,sy:1});
-  check(equal(snapshot.projection?.values, Array.from(projection.data)), 'snapshot-projection');
   const workset = snapshot.productionWorksetIdentity;
   check(workset?.residentStart === c.selection.start && workset.residentRecordCount === c.selection.count &&
     workset.residentEndExclusive === c.selection.start + c.selection.count, 'snapshot-range');
+  return c;
+}
+
+export function verifyAdoptedSnapshot(raw, snapshot) {
+  const c=verifyAdoptedSnapshotCommon(raw,snapshot);
+  if(!c)return null;
+  const a=adoptedFrameArguments(raw);
+  const projection=buildWebGpuProjectionContract({camera:{},screenSpaceCamera:a.screenSpaceCamera,
+    renderW:a.canvasWidth,renderH:a.canvasHeight,sx:1,sy:1});
+  check(!snapshot.interactiveCamera&&snapshot.compositingPolicy?.purpose!=='interactive','snapshot-fixed-only');
+  check(equal(snapshot.projection?.values,Array.from(projection.data)),'snapshot-projection');
   return c;
 }
 

@@ -1,3 +1,7 @@
+import { releaseSubmittedFrameResources } from './webgpu_submission_cleanup.js';
+import { prepareInteractiveSmallDiagnostic } from './webgpu_interactive_small_diagnostic.js';
+import { createNormalOutputDiagnosticOwner } from './webgpu_normal_output_diagnostic.js';
+import { InteractiveSuperseded } from './common_4dgs_interactive_operations.js';
 import {
   buildNativeWebGpuProductionFrameDataPathContract,
   buildProductionEvaluationInputContract
@@ -5,6 +9,7 @@ import {
 import { validateAdoptedFrame } from './common_4dgs_adopted_bundle.js';
 import { resolveCompositingPolicy, validateCompositingResources } from './common_4dgs_compositing_policy.js';
 import { normalFrameScope } from './common_4dgs_normal_on.js';
+import { isInteractiveAdoptedScene, validateInteractiveFrame } from './common_4dgs_interactive_profile.js';
 import {
   buildWebGpuPhase3BackendBoundaryContract
 } from './common_4dgs_record_contracts.js';
@@ -35,9 +40,25 @@ export const NATIVE_WEBGPU_PRODUCTION_FRAME_DATA_PATH_MODE =
   'native-webgpu-production-frame-data-path';
 
 const deviceCache = new WeakMap();
+const probeCanvases = new WeakSet();
+const productionCanvases = new WeakSet();
+
+// Explicit future probe entry only; never a Viewer render-loop branch. A probe
+// claims a fresh canvas and uses the same private production device/loss owner.
+export async function createNormalOutputDiagnostic({token,prepared,canvas,executionAuthorized=false}={}) {
+  if(executionAuthorized!==true||!canvas||productionCanvases.has(canvas)||deviceCache.has(canvas)||probeCanvases.has(canvas)||
+    JSON.stringify(prepareInteractiveSmallDiagnostic(token,prepared?.indices))!==JSON.stringify(prepared))
+    throw Error('normal-probe:admission');
+  probeCanvases.add(canvas);
+  const resource=await acquireProductionDevice({canvas});
+  if(!resource)throw Error('normal-probe:device-unavailable');
+  try{return createNormalOutputDiagnosticOwner({token,prepared,canvas,resource});}
+  catch(error){resource.device.destroy();throw error;}
+}
 
 async function acquireProductionDevice(viewerCanvasState) {
   const canvas = viewerCanvasState?.canvas ?? null;
+  if(canvas)productionCanvases.add(canvas);
   const cached = canvas ? deviceCache.get(canvas) : null;
   if (cached && cached.lost !== true) return cached;
   if (typeof navigator === 'undefined' || !navigator.gpu) return null;
@@ -55,12 +76,6 @@ async function acquireProductionDevice(viewerCanvasState) {
     }
   }
   return resource;
-}
-
-function destroyBuffers(buffers) {
-  for (const buffer of buffers) {
-    if (buffer && typeof buffer.destroy === 'function') buffer.destroy();
-  }
 }
 
 function unavailableResult(reason, worksetContract = null) {
@@ -87,8 +102,12 @@ export async function runNativeWebGpuProductionFrameDataPath({
   buildConfig = {},
   viewerCanvasState = null,
   productionResidentSelectionRequest = null,
-  metadata = null
+  metadata = null,
+  interactiveScope = null,
+  normalObservation = false,
+  latency = null
 } = {}) {
+  latency = normalObservation ? latency : null;
   buildConfig = Object.freeze({...buildConfig});
   viewerCanvasState = {...viewerCanvasState,
     schedulerFrameState: viewerCanvasState?.schedulerFrameState == null ? null :
@@ -114,20 +133,28 @@ export async function runNativeWebGpuProductionFrameDataPath({
   // Reject mismatched adopted inputs before adapter acquisition or dispatch.
   let adoptedBundle, compositingPolicy;
   try {
-    adoptedBundle = validateAdoptedFrame({ raw, buildConfig, projectionData: projectionContract.data,
-      canvasWidth, canvasHeight, productionResidentSelectionRequest });
+    const input={raw,buildConfig,projectionData:projectionContract.data,canvasWidth,canvasHeight,
+      productionResidentSelectionRequest,backgroundGray:viewerCanvasState?.backgroundGray};
+    if(isInteractiveAdoptedScene(raw)) {
+      adoptedBundle=validateInteractiveFrame(input,interactiveScope);
+    } else {
+      if(interactiveScope!==null)throw new Error('interactive:wrong-scene');
+      adoptedBundle=validateAdoptedFrame(input);
+    }
     const frame = viewerCanvasState?.schedulerFrameState;
     const normalScope = normalFrameScope({raw,buildConfig,projectionData:projectionContract.data,
       canvasWidth,canvasHeight,productionResidentSelectionRequest,
       backgroundGray:viewerCanvasState?.backgroundGray});
     compositingPolicy = resolveCompositingPolicy({
       request: frame?.requestMetadata?.compositingPolicyRequest ?? null,
-      adoptedBundle, normalScope, requestIdentity: frame?.requestIdentity ?? null
+      adoptedBundle, normalScope, interactiveScope, requestIdentity: frame?.requestIdentity ?? null
     });
   } catch (error) { return unavailableResult(error.message); }
   const deviceResource = await acquireProductionDevice(viewerCanvasState);
   if (!deviceResource?.device) return unavailableResult('native-production-webgpu-device-unavailable');
   const { device } = deviceResource;
+  if(normalObservation && (!interactiveScope || viewerCanvasState?.isCurrentScene?.()!==true))
+    throw new InteractiveSuperseded('before-native-dispatch');
   // Check added storage resources before any evaluation/layout dispatch.
   validateCompositingResources(device, canvasWidth, canvasHeight);
   const workset = selectActiveProductionResidentWorkset({
@@ -145,6 +172,7 @@ export async function runNativeWebGpuProductionFrameDataPath({
   }
 
   const stateResult = await buildWebGpu4DStatePositionsForCandidates({
+    latency,
     device,
     raw,
     candidateIndices: workset.candidateIndices,
@@ -161,25 +189,24 @@ export async function runNativeWebGpuProductionFrameDataPath({
       workset.contract
     );
   }
-  const tileInput = await buildNativeWebGpuProductionTileInput({
+  let tileInput = null, tileList = null, capacityOverflowDetected = false;
+  try {
+  tileInput = await buildNativeWebGpuProductionTileInput({
+    latency,
     device,
     workset,
     stateGpuResources: stateResult.gpuResources,
     projectionParams: projectionContract.data
   });
   if (tileInput.contract?.tileAwareRenderInputReady !== true) {
-    destroyBuffers([
-      stateResult.gpuResources.statePositionBuffer,
-      stateResult.gpuResources.renderAttributeBuffer,
-      stateResult.gpuResources.footprintPayloadBuffer
-    ]);
     return unavailableResult(
       tileInput.contract?.reason ?? 'native-production-tile-input-not-ready',
       workset.contract
     );
   }
 
-  const tileList = await buildWebGpuGpuOwnedTileListLayout({
+  latency?.start('layoutHost');
+  tileList = await buildWebGpuGpuOwnedTileListLayout({
     device,
     tileInputResource: tileInput.gpuResource,
     canvasWidth,
@@ -188,25 +215,14 @@ export async function runNativeWebGpuProductionFrameDataPath({
     sourceTileAwareRenderInputContract: tileInput.contract,
     keepGpuResources: true
   });
-  let capacityOverflowDetected =
+  latency?.end('layoutHost');
+  capacityOverflowDetected =
     tileList.contract?.tileReferenceCapacityContract
       ?.capacityOverflowDetected === true;
   if (
     capacityOverflowDetected ||
     tileList.contract?.gpuOwnedTileListLayoutReady !== true
   ) {
-    destroyBuffers([
-      stateResult.gpuResources.statePositionBuffer,
-      stateResult.gpuResources.renderAttributeBuffer,
-      stateResult.gpuResources.footprintPayloadBuffer,
-      tileInput.gpuResource?.buffer,
-      tileList.gpuResources?.tileTableBuffer,
-      tileList.gpuResources?.referenceListBuffer,
-      tileList.gpuResources?.tileChunkTableBuffer,
-      tileList.gpuResources?.executionPlanBuffer,
-      tileList.gpuResources?.compositorIndirectBuffer,
-      ...(tileList.gpuResources?.transientBuffers ?? [])
-    ]);
     const reason = capacityOverflowDetected
       ? 'native-production-tile-list-capacity-overflow-fail-closed'
       : tileList.contract?.reason ?? 'native-production-tile-list-not-ready';
@@ -252,6 +268,8 @@ export async function runNativeWebGpuProductionFrameDataPath({
   }
 
   const compositor = await buildWebGpuTileListCompositor({
+    latency,
+    normalObservation,
     compositingPolicy,
     device,
     gpuOwnedTileListLayout: tileList,
@@ -263,6 +281,24 @@ export async function runNativeWebGpuProductionFrameDataPath({
       projectionContract: projectionContract.summary
     }
   });
+  if(normalObservation) {
+    if(!compositor.normalReceipt)throw Error('interactive:normal-compositor-unavailable');
+    const normalReceipt={...compositor.normalReceipt,requestIdentity:interactiveScope.requestIdentity,
+      cameraIdentity:interactiveScope.cameraIdentity,input:interactiveScope.binding,
+      asset:adoptedBundle.external,coverage:adoptedBundle.coverage};
+    return {status:'normal-presented',normalReceipt,observe:async()=>finishStrict(await compositor.observe())};
+  }
+  return finishStrict(compositor);
+  } finally {
+    await releaseSubmittedFrameResources(device, [
+      stateResult.gpuResources.statePositionBuffer,stateResult.gpuResources.renderAttributeBuffer,
+      stateResult.gpuResources.footprintPayloadBuffer,tileInput?.gpuResource?.buffer,
+      tileList?.gpuResources?.tileTableBuffer,tileList?.gpuResources?.referenceListBuffer,
+      tileList?.gpuResources?.tileChunkTableBuffer,tileList?.gpuResources?.executionPlanBuffer,
+      tileList?.gpuResources?.compositorIndirectBuffer,...(tileList?.gpuResources?.transientBuffers??[])
+    ]);
+  }
+  function finishStrict(compositor) {
   capacityOverflowDetected =
     capacityOverflowDetected ||
     compositor.executionPlanObserver?.capacityOverflowDetected === true;
@@ -275,6 +311,7 @@ export async function runNativeWebGpuProductionFrameDataPath({
   const productionEvaluationInputContract =
     buildProductionEvaluationInputContract({
       compositingPolicy: compositor.contract?.compositingPolicy ?? null,
+      interactiveCamera: interactiveScope?.binding ?? null,
       adoptedBundle,
       assetIdentity: {
         sceneResourceIdentity: workset.contract.sceneResourceIdentity,
@@ -447,18 +484,6 @@ export async function runNativeWebGpuProductionFrameDataPath({
       viewerLifecycle.lastRenderSchedulerFatalError ?? null
   });
 
-  destroyBuffers([
-    stateResult.gpuResources.statePositionBuffer,
-    stateResult.gpuResources.renderAttributeBuffer,
-    stateResult.gpuResources.footprintPayloadBuffer,
-    tileInput.gpuResource.buffer,
-    tileList.gpuResources.tileTableBuffer,
-    tileList.gpuResources.referenceListBuffer,
-    tileList.gpuResources.tileChunkTableBuffer,
-    tileList.gpuResources.executionPlanBuffer,
-    tileList.gpuResources.compositorIndirectBuffer,
-    ...(tileList.gpuResources.transientBuffers ?? [])
-  ]);
 
   return {
     status: productionFrameDataPathContract.nativeProductionFrameDataPathReady
@@ -484,4 +509,5 @@ export async function runNativeWebGpuProductionFrameDataPath({
     projectionContract: projectionContract.summary,
     metadata
   };
+}
 }

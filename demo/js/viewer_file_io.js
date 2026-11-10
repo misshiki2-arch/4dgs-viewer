@@ -1,5 +1,5 @@
-import { createAdoptedBundleUrlReader, loadVerifiedAdoptedBundle } from './common_4dgs_adopted_bundle.js';
-import { activateNormalAdoptedScene, normalStartupInput } from './common_4dgs_normal_on.js';
+import { createAdoptedBundleUrlReader, loadVerifiedAdoptedBundle, getAdoptedLoadTiming } from './common_4dgs_adopted_bundle.js';
+import { activateAdoptedProfile as activateNormalAdoptedScene, adoptedStartupInput as normalStartupInput } from './common_4dgs_interactive_profile.js';
 
 export function createViewerFileIO({
   ui,
@@ -9,6 +9,7 @@ export function createViewerFileIO({
   defaultSceneUrl = './scene_v2.splat4d'
 }) {
   let loadGeneration = 0;
+  let adoptedInitialization = null;
   async function publish(raw, sourceMetadata, generation) {
     if (generation !== loadGeneration) throw new Error('scene-load-superseded');
     await onSceneLoaded(raw, sourceMetadata);
@@ -17,12 +18,24 @@ export function createViewerFileIO({
 
   async function loadAdoptedBundle({ baseUrl, authority, selection, readResource, normalProfile = null } = {}) {
     const generation = ++loadGeneration;
+    const initialization = {generation,phase:'loading',startedAtMs:performance.now(),primary:null};
+    adoptedInitialization = initialization;
+    try {
     const raw = await loadVerifiedAdoptedBundle({ authority, selection,
-      readResource: readResource ?? createAdoptedBundleUrlReader(baseUrl), parseArrayBuffer });
+      readResource: readResource ?? createAdoptedBundleUrlReader(baseUrl), parseArrayBuffer,
+      coverage: normalProfile === 'adopted-b-interactive-range' ? 'runtime-required' : 'all-indexed-members' });
     raw.assetPath = baseUrl ?? 'adopted-bundle';
     raw.sourcePath = raw.assetPath;
     if (normalProfile !== null) activateNormalAdoptedScene(raw, normalProfile, {baseUrl,authority,selection});
-    return publish(raw, { sourceKind: raw.assetSourceKind }, generation);
+    initialization.loaderTiming = getAdoptedLoadTiming(raw);
+    const result = await publish(raw, { sourceKind: raw.assetSourceKind }, generation);
+    initialization.phase = 'loaded';
+    return result;
+    } catch(error) {
+      initialization.phase = 'failed';
+      initialization.primary = {name:String(error?.name??'Error').slice(0,80),message:String(error?.message??error).slice(0,800)};
+      throw error;
+    }
   }
   async function sha256ArrayBuffer(buf) {
     if (
@@ -119,6 +132,7 @@ export function createViewerFileIO({
   return {
     loadStartup: profile => profile == null ? loadDefaultScene() : loadAdoptedBundle(normalStartupInput(profile)),
     getLoadGeneration: () => loadGeneration,
+    getAdoptedInitializationState: () => adoptedInitialization ? structuredClone(adoptedInitialization) : null,
     loadAdoptedBundle,
     loadArrayBuffer,
     loadDefaultScene,

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js';
 import { createGpuRenderer } from './gpu_renderer.js';
+import { InteractiveOrbitControls } from './interactive_orbit_controls.js';
+import { replaceInteractiveControls } from './common_4dgs_interactive_camera.js';
 
 function applyVectorTuple(vec, tuple) {
   if (!vec || !Array.isArray(tuple) || tuple.length < 3) return;
@@ -27,7 +29,7 @@ export function createViewerScene(canvas, options = {}) {
   const camera = new THREE.PerspectiveCamera(60, 1, 0.01, 5000);
   camera.position.set(40, 20, 20);
 
-  const controls = new OrbitControls(camera, canvas);
+  let controls = new OrbitControls(camera, canvas);
   controls.target.set(35, 20, 2);
   controls.screenSpacePanning = true;
   controls.enableDamping = true;
@@ -77,7 +79,11 @@ export function createViewerScene(canvas, options = {}) {
 
   return {
     camera,
-    controls,
+    get controls() { return controls; },
+    resetInteractiveControls(initial,onChange) {
+      controls=replaceInteractiveControls({camera,previous:controls,canvas,Controls:InteractiveOrbitControls,initial,onChange});
+      return controls;
+    },
     ensureGpu,
     getGpu,
     setCanvasSize

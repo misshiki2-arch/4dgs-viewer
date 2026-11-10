@@ -267,8 +267,10 @@ export async function buildWebGpu4DStatePositionsForCandidates({
   keepGpuResources = false,
   sourceWorksetResourceIdentity = null,
   step113DiagnosticRowIndices = null,
-  populationSemanticDiagnostic = false
+  populationSemanticDiagnostic = false,
+  latency = null
 }) {
+  latency?.start('stateHost');
   const productionGpuOnly = readbackPolicy === 'none';
   const populationSemanticDiagnosticEnabled =
     populationSemanticDiagnostic === true && !productionGpuOnly;
@@ -840,7 +842,10 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     );
   }
   device.queue.submit([encoder.finish()]);
+  latency?.end('stateHost');
+  latency?.start('stateQueueWait');
   await device.queue.onSubmittedWorkDone();
+  latency?.end('stateQueueWait');
 
   if (productionGpuOnly) {
     const resourceIdentity =

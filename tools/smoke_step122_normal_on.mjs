@@ -176,6 +176,7 @@ if(process.argv.includes('--before-app')) {
       execution_authorized:true,purpose:'validation-only',mode,candidate_sha256:scopeId}});
   Object.assign(context,{
     raw:token.raw, isNormalAdoptedScene:normal.isNormalAdoptedScene,
+    isInteractiveAdoptedScene:()=>false,observeInteractiveCamera:()=>{},interactiveSession:null,interactiveFrame:null,
     currentNormalScope:()=>context.raw===token.raw?token:null,
     captureAdmission:admissionModule.createCaptureAdmission(),fileIO:{getLoadGeneration:()=>loadGeneration},
     resolveCompositingPolicy:policy.resolveCompositingPolicy,getAdoptedBundleContext:()=>fixedScope,
@@ -202,7 +203,7 @@ if(process.argv.includes('--before-app')) {
     app.indexOf('    const cachedPolicy =',app.indexOf('async function renderCurrentFrame(')));
   context.renderCurrentFrame=async ({schedulerFrameState})=>{
     context.schedulerFrameState=schedulerFrameState;
-    const actualPolicy=vm.runInContext('(function(){'+prepare+';return requestedPolicy;})()',context);
+    const actualPolicy=await vm.runInContext('(async function(){'+prepare+';return requestedPolicy;})()',context);
     if(failFrame)throw new Error('synthetic-content-failure');
     const previous=context.latestRenderResult?.webgpuProductionFrameDataPathContract?.productionEvaluationInputContract;
     const old=previous?.compositingPolicy;

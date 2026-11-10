@@ -106,7 +106,11 @@ export function summarizeWebGpuPresentationFrameIdentity({
   compositingMode = null,
   compositingRequestIdentity = null,
   compositingPurpose = null,
-  compositingScopeIdentity = null
+  compositingScopeIdentity = null,
+  cameraMode = null,
+  cameraIdentity = null,
+  cameraRevision = null,
+  controlsGeneration = null
 } = {}) {
   return {
     generation,
@@ -120,7 +124,9 @@ export function summarizeWebGpuPresentationFrameIdentity({
     ...(compositingMathVersion !== null || compositingMode !== null
       ? { compositingMathVersion, compositingMode, compositingRequestIdentity } : {}),
     ...(compositingPurpose !== null || compositingScopeIdentity !== null
-      ? {compositingPurpose,compositingScopeIdentity} : {})
+      ? {compositingPurpose,compositingScopeIdentity} : {}),
+    ...(cameraMode !== null || cameraIdentity !== null || cameraRevision !== null || controlsGeneration !== null
+      ? {cameraMode,cameraIdentity,cameraRevision,controlsGeneration} : {})
   };
 }
 
@@ -146,6 +152,8 @@ export function compareWebGpuPresentationFrameIdentity(a = {}, b = {}, options =
   if (a?.compositingPurpose != null || b?.compositingPurpose != null ||
       a?.compositingScopeIdentity != null || b?.compositingScopeIdentity != null)
     keys = [...new Set([...keys,'compositingPurpose','compositingScopeIdentity'])];
+  if (a?.cameraMode != null || b?.cameraMode != null || a?.compositingPurpose === 'interactive' || b?.compositingPurpose === 'interactive')
+    keys=[...new Set([...keys,'cameraMode','cameraIdentity','cameraRevision','controlsGeneration'])];
   const mismatchedKeys = keys.filter((key) => {
     const left = a?.[key] ?? null;
     const right = b?.[key] ?? null;

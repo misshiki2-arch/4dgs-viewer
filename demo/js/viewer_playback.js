@@ -1,6 +1,7 @@
 export function createViewerPlayback({
   ui,
   controls,
+  getControls = () => controls,
   scheduleRender,
   getTimeRange,
   requestNextFrame,
@@ -70,8 +71,9 @@ export function createViewerPlayback({
       }
     }
 
-    if (controls && typeof controls.update === 'function') {
-      controls.update();
+    const activeControls=getControls();
+    if (activeControls && typeof activeControls.update === 'function') {
+      activeControls.update();
     }
 
     requestNextFrame(animate);

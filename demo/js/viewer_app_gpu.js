@@ -118,6 +118,8 @@ import { buildGpuCandidateRuntimeFallbackSummary } from './gpu_candidate_runtime
 import { buildGpuOwnedCandidateSourceComparison } from './gpu_candidate_source_runtime.js';
 import {
   captureCachedWebGpuTileCompositorOutputPng,
+  cachedWebGpuOutputMatchesSnapshot,
+  observeZeroReferencePersistence,
   presentCachedWebGpuTileCompositorOutputHeartbeat
 } from './webgpu_tile_list_compositor.js';
 import {
@@ -194,14 +196,178 @@ const deterministicQueryState = parseViewerQueryState();
 const scene = createViewerScene(canvas, {
   debugPreserveDrawingBuffer: !!deterministicQueryState.debugPreserveDrawingBuffer
 });
-const { camera, controls, ensureGpu, getGpu, setCanvasSize } = scene;
+const { camera, ensureGpu, getGpu, setCanvasSize } = scene;
+let controls=scene.controls;
 
 import { normalViewerScope, normalCacheMatches, isNormalAdoptedScene,
   normalScopeIdentity, NORMAL_POLICY_VERSION } from './common_4dgs_normal_on.js';
 import { resolveCompositingPolicy } from './common_4dgs_compositing_policy.js';
 import { createCaptureAdmission } from './viewer_capture_admission.js';
 import { downloadBlob } from './debug_download_utils.js';
+import { INTERACTIVE_PROFILE, INTERACTIVE_POLICY_VERSION, isInteractiveAdoptedScene,
+  createInteractiveSession } from './common_4dgs_interactive_profile.js';
+import { createInteractiveOperations, bindInteractiveOperations, InteractiveSuperseded } from './common_4dgs_interactive_operations.js';
+import { createInteractiveLatency } from './common_4dgs_interactive_latency.js';
 const captureAdmission = createCaptureAdmission();
+let interactiveSession=null,interactiveFrame=null;
+let interactiveInputDelivery=null,interactiveRequest=null;
+let interactiveOperations=null,unbindInteractiveOperations=null,interactiveNormal=null,interactiveDiagnosis=null;
+let interactiveObserverResult=null;
+let interactiveLatency=null,interactiveLastObservation=null;
+function observeInteractiveCamera() {
+  return interactiveSession?.observe(camera,controls) ?? null;
+}
+function coverInteractiveInput(snapshot) {
+  interactiveInputDelivery={session:interactiveSession,revision:snapshot.revision,
+    controlsGeneration:snapshot.controlsGeneration,error:null};
+}
+function submitInteractiveInput(updateError=null) {
+  try {
+    if(updateError)throw updateError;
+    const snapshot=observeInteractiveCamera();
+    if(!snapshot)return;
+    if(interactiveInputDelivery?.session===interactiveSession &&
+        interactiveInputDelivery.revision===snapshot.revision &&
+        interactiveInputDelivery.controlsGeneration===snapshot.controlsGeneration)return;
+    coverInteractiveInput(snapshot);
+    // Pose validation alone never starts production.
+  } catch(error) {
+    interactiveSession?.fail();
+    interactiveOperations?.fail(error);
+    const message=String(error?.message??error).slice(0,240);
+    if(interactiveInputDelivery?.error!==message)console.error('Interactive input rejected',message);
+    interactiveInputDelivery={...interactiveInputDelivery,session:interactiveSession,error:message};
+  }
+}
+function interactiveSchedulerFatalError(requestIdentity) {
+  if(scheduler?.state?.lastRenderFailed!==true)return null;
+  const failedRequest=scheduler.state.lastCompletedRequest?.requestIdentity;
+  // Preserve scheduler history, but never relabel a known older error as this request's fatal.
+  if(interactiveFrame && failedRequest && requestIdentity && failedRequest!==requestIdentity)return null;
+  return scheduler.state.lastRenderError??null;
+}
+function rememberInteractiveFailure(requestIdentity,error,stage) {
+  if(error && interactiveRequest?.requestIdentity===requestIdentity && !interactiveRequest.primary)
+    interactiveRequest.primary={stage,name:String(error.name??'Error').slice(0,80),
+      message:String(error.message??error).slice(0,240)};
+}
+function describeInteractiveFailure(requestIdentity,error) {
+  if(error instanceof InteractiveSuperseded)return error;
+  const request=interactiveRequest;
+  if(!request || request.requestIdentity!==requestIdentity)return error;
+  rememberInteractiveFailure(requestIdentity,error,'completion');
+  let current=null,inputInvalid=false;
+  try { current=observeInteractiveCamera(); } catch { inputInvalid=true; }
+  const superseded=request.session!==interactiveSession || request.raw!==raw ||
+    request.load!==fileIO.getLoadGeneration() || current &&
+    (current.revision!==request.snapshot.revision || current.controlsGeneration!==request.snapshot.controlsGeneration);
+  const disposition=superseded?'superseded':inputInvalid?'invalid-input':'failed-input';
+  const terminal=String(error?.message??error).slice(0,240);
+  const result=new Error(`${terminal} [request=${String(requestIdentity).slice(0,100)}; primary=${request.primary.stage}:${request.primary.name}:${request.primary.message}; disposition=${disposition}]`);
+  result.interactiveFailure={requestIdentity,primary:request.primary,terminal,disposition};
+  return result;
+}
+function assertCurrentInteractiveFrame(session,token,frameRaw,loadGeneration) {
+  if (session!==interactiveSession || raw!==frameRaw || fileIO.getLoadGeneration()!==loadGeneration)
+    throw new InteractiveSuperseded('scene-changed');
+  const current=observeInteractiveCamera();
+  if(current.revision!==token.binding.revision || current.controlsGeneration!==token.binding.controlsGeneration)
+    throw new InteractiveSuperseded('stale-completion');
+  if(current.inputGeneration!==token.binding.inputGeneration)throw new InteractiveSuperseded('input-generation');
+  if (!session.matches(token)) throw new Error('interactive:failed-input');
+}
+function resetInteractiveCamera() {
+  if(!interactiveSession||interactiveSession.raw!==raw)throw new Error('interactive:reset-scene');
+  unbindInteractiveOperations?.();
+  interactiveOperations?.cancel();
+  controls=scene.resetInteractiveControls(interactiveSession.initial,submitInteractiveInput);
+  if(interactiveOperations)unbindInteractiveOperations=bindInteractiveOperations(controls,interactiveOperations);
+  coverInteractiveInput(interactiveSession.observe(camera,controls,true));
+  // The scene-loaded/reset owner supplies exactly one forced request after reset.
+}
+function getInteractiveOperationState() {
+  const load=fileIO.getAdoptedInitializationState();
+  const operation=interactiveOperations?.state();
+  return {...(operation??{phase:'loading'}),initializationStartedAtMs:load?.startedAtMs??null,
+    ...(load?.phase==='loading'?{phase:'loading'}:{}),
+    ...(load?.primary?{phase:'failed',primary:operation?.primary??load.primary}:{}),
+    receipt:interactiveNormal&&interactiveSession?.canReuse(interactiveNormal.token)?structuredClone(interactiveNormal.result.normalReceipt):null,
+    diagnostic:interactiveDiagnosis?{...interactiveDiagnosis}:null,
+    observation:interactiveLatency?.snapshot()??structuredClone(interactiveLastObservation)};
+}
+function installInteractiveOperations() {
+  interactiveOperations?.dispose();unbindInteractiveOperations?.();
+  const session=interactiveSession;
+  interactiveOperations=createInteractiveOperations({
+    invalidate:()=>session.invalidateInput(),snapshot:()=>session.observe(camera,controls),
+    isBusy:()=>scheduler.state.rendering||scheduler.state.renderPending||!!interactiveDiagnosis,
+    schedule:operation=>scheduler.scheduleRender({source:'interactive-'+operation.reason,forceProductionUpdate:true,
+      metadata:{interactiveOperation:operation}})
+  });
+  unbindInteractiveOperations=bindInteractiveOperations(controls,interactiveOperations);
+}
+async function renderCommittedInteractive({schedulerFrameState}) {
+  const operation=schedulerFrameState?.requestMetadata?.interactiveOperation;
+  if(!operation)return {schedulerDisposition:'superseded'};
+  const session=interactiveSession,frameRaw=raw,load=fileIO.getLoadGeneration();
+  const latency=interactiveLatency?.matches(operation,schedulerFrameState.requestIdentity)?interactiveLatency:null;
+  const input=interactiveOperations.admit(operation);
+  interactiveRequest={requestIdentity:schedulerFrameState.requestIdentity,session,raw:frameRaw,load,snapshot:input,primary:null};
+  const token=await session.latch(schedulerFrameState.requestIdentity,{
+    buildConfig:getVisibleBuildConfig(ui,buildRenderOverrides()),canvasWidth:canvas.width,canvasHeight:canvas.height,
+    backgroundGray:Number(ui.bgGraySlider.value),productionResidentSelectionRequest:adoptedFrameArguments(raw).productionResidentSelectionRequest
+  },input);
+  assertCurrentInteractiveFrame(session,token,frameRaw,load);
+  interactiveFrame=token;
+  latency?.bind(token);
+  latestViewerConnectedSchedulerRuntimeState={schedulerFrameState:{...schedulerFrameState}};
+  latency?.mark('nativeEnteredAtMs');
+  const result=await runNativeWebGpuProductionFrameFromViewerState({normalObservation:true,latency,
+    requestedWebGpuBackendMode:'webgpu-exclusive',allowViewerCanvasPresentation:true,enableViewerLoopHook:true});
+  assertCurrentInteractiveFrame(session,token,frameRaw,load);
+  session.normalCompleted(token,result.normalReceipt);
+  latency?.presented(result.normalReceipt);
+  interactiveNormal={session,token,result,schedulerFrameState:{...schedulerFrameState},committedAtMs:operation.committedAtMs};
+  latestRenderResult={status:'normal-presented',interactiveNormalReceipt:result.normalReceipt};
+  return latestRenderResult;
+}
+async function observeInteractiveCurrent() {
+  if(interactiveDiagnosis)throw Error('interactive:diagnostic-busy');
+  const current=interactiveNormal;
+  if(!current||current.session!==interactiveSession||!current.session.canReuse(current.token)||
+     scheduler.state.rendering||scheduler.state.renderPending||interactiveOperations.state().phase!=='idle')
+    throw Error('interactive:diagnostic-pending');
+  if(latestRenderResult?.webgpuProductionFrameDataPathContract?.productionEvaluationInputContract) return;
+  const startedAtMs=getNowMs();
+  interactiveDiagnosis={startedAtMs};
+  try {
+    interactiveObserverResult=await current.result.observe();
+    assertCurrentInteractiveFrame(current.session,current.token,raw,fileIO.getLoadGeneration());
+    // Reuse strict evidence assembly and eight cached presentations. Native
+    // dispatch is replaced by the already completed output's explicit observer.
+    let result;
+    if(current.result.normalReceipt.classification==='zero-reference') {
+      const snapshot=interactiveObserverResult.webgpuProductionFrameDataPathContract?.productionEvaluationInputContract;
+      if(interactiveObserverResult.webgpuTileListCompositorContract?.tileCompositorReady!==true||
+        !current.session.completed(current.token,snapshot))throw Error('interactive:zero-observation');
+      const persistence=await observeZeroReferencePersistence({snapshot,viewerCanvasState:{canvas,provided:true,
+        requestedBackendMode:'webgpu-exclusive',allowViewerCanvasPresentation:true,webgl2FrameLifecycleSuppressed:true,
+        schedulerFrameState:current.schedulerFrameState,isCurrentScene:()=>interactiveSession===current.session&&
+          current.session.canReuse(current.token)&&interactiveOperations.state().phase==='idle'&&
+          !scheduler.state.rendering&&!scheduler.state.renderPending}});
+      result={...interactiveObserverResult,interactiveZeroReferencePersistence:persistence};
+      latestRenderResult=result;
+    } else result=await renderCurrentFrame({schedulerFrameState:{...current.schedulerFrameState,forceProductionUpdate:true}});
+    assertCurrentInteractiveFrame(current.session,current.token,raw,fileIO.getLoadGeneration());
+    if(result.webgpuTileCompositorViewerLoopPersistence?.presentationPersistsAcrossSteadyStateRaf!==true&&
+       result.interactiveZeroReferencePersistence?.productionBlackPresentationReady!==true)
+      throw Error('interactive:diagnostic-persistence');
+    result.interactiveDiagnosticTiming={startedAtMs,completedAtMs:getNowMs(),productionDispatchCount:0};
+  } catch(error) {
+    if(!(error instanceof InteractiveSuperseded)){current.session.fail();interactiveOperations.fail(error);}
+    throw error;
+  } finally {interactiveObserverResult=null;interactiveDiagnosis=null;interactiveOperations.flush();}
+}
 let raw = null;
 let normalProduction = null;
 let normalInitialFrame = null;
@@ -321,6 +487,7 @@ function updateStaticUiText() {
 }
 
 function buildRenderOverrides() {
+  if(isInteractiveAdoptedScene(raw))return {enablePackedVisiblePath:!!ui.usePackedVisiblePathCheck?.checked};
   const quality = buildEffectiveGpuQualityConfig({
     ui,
     interactionState,
@@ -3230,14 +3397,18 @@ async function runNativeWebGpuProductionFrameFromViewerState({
   requestedWebGpuBackendMode = 'webgl2-fallback',
   allowViewerCanvasPresentation = false,
   enableViewerLoopHook = false,
-  metadataOverrides = {}
+  metadataOverrides = {},
+  normalObservation = false,
+  latency = null
 } = {}) {
   const frameRaw = raw;
+  const frameInteractive=interactiveFrame;
+  const frameSession=interactiveSession;
   const loadGeneration = fileIO.getLoadGeneration();
   const requestedIdentity = latestViewerConnectedSchedulerRuntimeState?.schedulerFrameState?.requestIdentity ??
     latestViewerConnectedSchedulerTimeControlEvidence?.schedulerFrameState?.requestIdentity ?? null;
   camera.updateMatrixWorld(true);
-  const baseDeterministicState = buildDeterministicStateSummary();
+  const baseDeterministicState = frameInteractive ? frameSession.deterministicState(frameInteractive) : buildDeterministicStateSummary();
   const adopted = adoptedFrameArguments(raw);
   const fixedReferenceCameraModeRequested =
     isFixedReferenceCameraActivationRequested(options);
@@ -3245,7 +3416,7 @@ async function runNativeWebGpuProductionFrameFromViewerState({
     ? buildFixedReferenceCameraDeterministicStateSummary(baseDeterministicState)
     : baseDeterministicState;
   const buildConfig = getVisibleBuildConfig(ui, buildRenderOverrides());
-  const screenSpaceCamera = adopted?.screenSpaceCamera ?? buildScreenSpaceCameraProxy(camera, deterministicState);
+  const screenSpaceCamera = frameInteractive?.binding.camera.screenSpaceCamera ?? adopted?.screenSpaceCamera ?? buildScreenSpaceCameraProxy(camera, deterministicState);
   // The native compositor uses black; do not accept a conflicting UI background as matched.
   if (adopted && Number(ui.bgGraySlider.value) !== 0) throw new Error('adopted-bundle:background-mismatch');
   const gpu = getGpu();
@@ -3258,7 +3429,15 @@ async function runNativeWebGpuProductionFrameFromViewerState({
         viewerCameraStateBase
       )
     : viewerCameraStateBase;
+  if(frameInteractive&&!normalObservation) {
+    if(!interactiveObserverResult)throw Error('interactive:production-requires-committed-entry');
+    assertCurrentInteractiveFrame(frameSession,frameInteractive,frameRaw,loadGeneration);
+    return interactiveObserverResult;
+  }
   const result = await runNativeWebGpuProductionFrameDataPath({
+    latency,
+    normalObservation,
+    interactiveScope:frameInteractive,
     raw,
     camera,
     screenSpaceCamera,
@@ -3289,7 +3468,8 @@ async function runNativeWebGpuProductionFrameFromViewerState({
       viewerTimeState,
       viewerCameraState,
       backgroundGray:Number(ui.bgGraySlider.value),
-      isCurrentScene:() => raw === frameRaw && fileIO.getLoadGeneration() === loadGeneration
+      isCurrentScene:() => raw === frameRaw && fileIO.getLoadGeneration() === loadGeneration &&
+        (!frameInteractive||frameSession===interactiveSession&&frameSession.matches(frameInteractive))
     },
     metadata: {
       deterministicState: buildSlimDeterministicStateSummary(deterministicState),
@@ -3313,14 +3493,16 @@ async function runNativeWebGpuProductionFrameFromViewerState({
         lastRenderTileCompositorViewerLoopPersistence:
           latestRenderResult?.webgpuTileCompositorViewerLoopPersistence ?? null,
         lastRenderSchedulerFatalError:
-          scheduler?.state?.lastRenderFailed === true
-            ? scheduler.state.lastRenderError ?? null
-            : null
+          interactiveSchedulerFatalError(requestedIdentity)
       }
     }
   });
   if (raw !== frameRaw || fileIO.getLoadGeneration() !== loadGeneration) throw new Error('normal-on:scene-changed');
   const snapshot = result?.webgpuProductionFrameDataPathContract?.productionEvaluationInputContract;
+  if (frameInteractive) {
+    assertCurrentInteractiveFrame(frameSession,frameInteractive,frameRaw,loadGeneration);
+    if (!normalObservation && !frameSession.completed(frameInteractive,snapshot)) throw new Error('interactive:completion-rejected');
+  }
   if (snapshot?.status === 'ready' && snapshot.compositingPolicy?.schema === NORMAL_POLICY_VERSION) {
     normalProduction = {raw:frameRaw,loadGeneration,requestIdentity:requestedIdentity};
     normalInitialFrame ??= structuredClone({schema:'adopted-normal-initial-frame-v1',
@@ -6417,11 +6599,36 @@ function buildTileCompositorViewerLoopPersistenceContract({
   };
 }
 
+function admitInteractiveCapture(snapshot, input = {}) {
+  if (!interactiveSession || scheduler.state.rendering || scheduler.state.renderPending || scheduler.state.queuedRequest)
+    throw new Error('interactive:capture-pending');
+  const admission=interactiveSession.capture(snapshot,input,{
+    buildConfig:getVisibleBuildConfig(ui,buildRenderOverrides()),canvasWidth:canvas.width,canvasHeight:canvas.height,
+    backgroundGray:Number(ui.bgGraySlider.value),
+    productionResidentSelectionRequest:adoptedFrameArguments(raw).productionResidentSelectionRequest
+  });
+  admission.assertCurrent(raw,fileIO.getLoadGeneration());
+  if (!cachedWebGpuOutputMatchesSnapshot(canvas,snapshot)) throw new Error('interactive:capture-cache-unavailable');
+  return admission;
+}
+function getInteractiveCaptureRequest() {
+  observeInteractiveCamera();
+  if(interactiveNormal && interactiveSession===interactiveNormal.session&&interactiveSession.canReuse(interactiveNormal.token)&&
+      interactiveOperations.state().phase==='idle')return structuredClone(interactiveNormal.token.request);
+  const snapshot=latestRenderResult?.webgpuProductionFrameDataPathContract?.productionEvaluationInputContract;
+  return structuredClone(admitInteractiveCapture(snapshot).expected);
+}
+
 async function saveCurrentCanvasPng(options = {}) {
+  let captureFailureOwner=null;
+  try {
   const input = typeof options === 'string' ? { name: options } : (options ?? {});
+  if (isInteractiveAdoptedScene(raw) && input.renderBeforeCapture)
+    throw new Error('interactive:capture-observer-only');
+  if(isInteractiveAdoptedScene(raw))await observeInteractiveCurrent();
   const download = input.download !== false;
   const fileName = sanitizeSnapshotFileName(input.name ?? 'gpu-viewer-current-canvas.png');
-  const guarded = isNormalAdoptedScene(raw);
+  const guarded = isNormalAdoptedScene(raw)||isInteractiveAdoptedScene(raw);
   if (guarded) {
     for (const key of ['captureSource','source']) {
       if (input[key] !== undefined && input[key] !== 'last-valid-webgpu-tile-compositor-output')
@@ -6444,9 +6651,15 @@ async function saveCurrentCanvasPng(options = {}) {
   }
   if (requestedCaptureSource === 'last-valid-webgpu-tile-compositor-output') {
     const normalToken = currentNormalScope();
-    const admission = guarded ? captureAdmission.admit({raw,loadGeneration:fileIO.getLoadGeneration(),
+    observeInteractiveCamera();
+    const captureSession=interactiveSession;
+    const captureSnapshot=latestRenderResult?.webgpuProductionFrameDataPathContract?.productionEvaluationInputContract;
+    if(interactiveSession&&(scheduler.state.rendering||scheduler.state.renderPending||scheduler.state.queuedRequest))
+      throw new Error('interactive:capture-pending');
+    const admission = interactiveSession ? admitInteractiveCapture(captureSnapshot,input) : guarded ? captureAdmission.admit({raw,loadGeneration:fileIO.getLoadGeneration(),
       token:normalToken, snapshot:latestRenderResult?.webgpuProductionFrameDataPathContract?.productionEvaluationInputContract,
       options:input}) : null;
+    if(captureSession && admission) captureFailureOwner={session:captureSession,operations:interactiveOperations};
     const normalFields = admission?.fields ?? {};
     const deterministicState = buildDeterministicStateSummary();
     const cachedOutputCapture =
@@ -6480,7 +6693,6 @@ async function saveCurrentCanvasPng(options = {}) {
         }
       });
     if (admission) {
-      admission.assertCurrent(raw,fileIO.getLoadGeneration());
       if (cachedOutputCapture.status !== 'success' || cachedOutputCapture.captureFreshnessKnown !== true ||
           cachedOutputCapture.capturedOutputGeneration !== admission.generation ||
           cachedOutputCapture.presentedOutputGeneration !== admission.generation)
@@ -6488,6 +6700,13 @@ async function saveCurrentCanvasPng(options = {}) {
       for (const frame of [cachedOutputCapture.capturedFrameIdentity,cachedOutputCapture.presentedFrameIdentity])
         for (const [key,value] of Object.entries(admission.fields))
           if (frame?.[key] !== value) throw new Error('capture-admission:captured-frame-conflict');
+      observeInteractiveCamera();
+      if (captureSession && (captureSession!==interactiveSession || captureSnapshot!==
+          latestRenderResult?.webgpuProductionFrameDataPathContract?.productionEvaluationInputContract))
+        throw new InteractiveSuperseded('capture-publication-changed');
+      if(interactiveSession&&(scheduler.state.rendering||scheduler.state.renderPending||scheduler.state.queuedRequest))
+        throw new InteractiveSuperseded('capture-pending');
+      admission.assertCurrent(raw,fileIO.getLoadGeneration());
       if (download) downloadBlob(cachedOutputCapture.blob,cachedOutputCapture.fileName);
     }
     if (cachedOutputCapture.status === 'success') {
@@ -6495,6 +6714,12 @@ async function saveCurrentCanvasPng(options = {}) {
         ...cachedOutputCapture,
         requestedCaptureSource,
         deterministicState,
+        ...(admission?.expected ? {interactiveExpected:admission.expected,interactiveRecord:{
+          schema:'adopted-interactive-capture-v1',request:admission.expected,
+          snapshot:captureSnapshot,
+          capture:Object.fromEntries(['status','captureFreshnessKnown','capturedOutputGeneration','presentedOutputGeneration',
+            'requestedStateIdentity','capturedFrameIdentity','presentedFrameIdentity'].map(k=>[k,cachedOutputCapture[k]]))
+        }} : {}),
         renderBeforeCaptureResultSummary:
           buildRenderResultInspectionSummary(renderBeforeCaptureResult),
         lastRenderResultSummary: buildRenderResultInspectionSummary(latestRenderResult),
@@ -6528,6 +6753,15 @@ async function saveCurrentCanvasPng(options = {}) {
     deterministicState: buildDeterministicStateSummary(),
     lastRenderResultSummary: buildRenderResultInspectionSummary(latestRenderResult)
   };
+  } catch(error) {
+    // Admission binds failure ownership before asynchronous PNG I/O. An old
+    // request's real failure remains fatal to its session, even after new input.
+    if(captureFailureOwner && !(error instanceof InteractiveSuperseded)) {
+      captureFailureOwner.session.fail();
+      captureFailureOwner.operations.fail(error);
+    }
+    throw error;
+  }
 }
 
 async function renderCurrentFrame(options = {}) {
@@ -6726,11 +6960,26 @@ async function renderCurrentFrame(options = {}) {
       : null;
     const normalToken = currentNormalScope();
     const policyRequest = schedulerFrameState?.requestMetadata?.compositingPolicyRequest ?? null;
+    const inputSnapshot=observeInteractiveCamera();
+    const frameSession=interactiveSession,frameRaw=raw,frameLoad=fileIO.getLoadGeneration();
+    if(frameSession) {
+      coverInteractiveInput(inputSnapshot);
+      interactiveRequest={requestIdentity:schedulerFrameState?.requestIdentity,session:frameSession,
+        raw:frameRaw,load:frameLoad,snapshot:inputSnapshot,primary:null};
+    }
+    const frameInteractive=frameSession ? await frameSession.latch(schedulerFrameState?.requestIdentity,{
+      buildConfig:getVisibleBuildConfig(ui,buildRenderOverrides()),canvasWidth:canvas.width,canvasHeight:canvas.height,
+      backgroundGray:Number(ui.bgGraySlider.value),
+      productionResidentSelectionRequest:adoptedFrameArguments(raw).productionResidentSelectionRequest}) : null;
+    if (frameInteractive) assertCurrentInteractiveFrame(frameSession,frameInteractive,frameRaw,frameLoad);
+    interactiveFrame=frameInteractive;
     const requestedPolicy = resolveCompositingPolicy({request:policyRequest,normalScope:normalToken,
+      interactiveScope:interactiveFrame,
       adoptedBundle:getAdoptedBundleContext(raw),requestIdentity:schedulerFrameState?.requestIdentity ?? null});
     captureAdmission.prepared(schedulerFrameState,requestedPolicy,raw,fileIO.getLoadGeneration());
     const cachedPolicy = latestRenderResult?.webgpuProductionFrameDataPathContract?.productionEvaluationInputContract?.compositingPolicy;
-    const normalHeartbeatMatches = normalCacheMatches(cachedPolicy,normalToken,currentNormalPublication()) &&
+    const normalHeartbeatMatches = (interactiveSession ? interactiveSession.canReuse(interactiveFrame) :
+      normalCacheMatches(cachedPolicy,normalToken,currentNormalPublication())) &&
       (cachedPolicy == null || cachedPolicy.purpose === requestedPolicy.purpose && cachedPolicy.appliedMode === requestedPolicy.appliedMode);
     if (
       normalHeartbeatMatches && calledFromSchedulerFrameLoop &&
@@ -6744,6 +6993,11 @@ async function renderCurrentFrame(options = {}) {
         animationFrameIndex: frameIndex,
         waitForRaf: false
       });
+      if (frameInteractive) {
+        assertCurrentInteractiveFrame(frameSession,frameInteractive,frameRaw,frameLoad);
+        if (!frameSession.canReuse(frameInteractive) || heartbeatFrame.heartbeat?.presentationHeartbeatReady!==true)
+          throw new Error('interactive:heartbeat-unavailable');
+      }
       appendTileCompositorFinalPresentTraceRecord(heartbeatFrame);
       const heartbeat = heartbeatFrame.heartbeat;
       if (heartbeat?.presentationHeartbeatReady === true) {
@@ -7066,6 +7320,11 @@ async function renderCurrentFrame(options = {}) {
             animationFrameIndex,
             waitForRaf: true
           });
+        if (frameInteractive) {
+          assertCurrentInteractiveFrame(frameSession,frameInteractive,frameRaw,frameLoad);
+          if (heartbeatFrame.heartbeat?.presentationHeartbeatReady!==true)
+            throw new Error('interactive:heartbeat-unavailable');
+        }
         viewerLoopPersistenceRecords.push(heartbeatFrame);
         appendTileCompositorFinalPresentTraceRecord(heartbeatFrame);
       }
@@ -7258,12 +7517,20 @@ async function renderCurrentFrame(options = {}) {
       },
       limitedDrawRuntimeSummary: null
     };
+    if(frameInteractive)rememberInteractiveFailure(frameInteractive.requestIdentity,
+      backendFrameExecutorResult?.executionError,'runner');
     renderResult.webgpuProductionPresentationEvidence =
       buildWebGpuProductionPresentationFrameEvidence({
         backendFrameResult: backendFrameExecutorResult?.backendFrameResult ?? null,
         renderResult,
         completedAtMs: getNowMs()
       });
+    if (frameInteractive) {
+      assertCurrentInteractiveFrame(frameSession,frameInteractive,frameRaw,frameLoad);
+      if (!frameSession.completed(frameInteractive,
+          renderResult.webgpuProductionFrameDataPathContract?.productionEvaluationInputContract))
+        throw new Error('interactive:completion-rejected');
+    }
     latestRenderResult = renderResult;
     latestGpuCandidateShadowCompare = null;
     return renderResult;
@@ -7651,6 +7918,10 @@ function installViewerDebugApi() {
       });
   };
   window.gpuViewerDebug = {
+    getInteractiveCaptureRequest,
+    observeInteractiveCurrent,
+    getInteractiveOperationState,
+  getInteractiveRequestedInput: () => interactiveFrame ? structuredClone(interactiveFrame.request) : null,
     getNormalStartupEvidence: () => structuredClone(normalInitialFrame),
     getNormalAdoptedScene: () => { currentNormalScope(); return currentNormalPublication() ? raw : null; },
     loadAdoptedBundle: (options) => fileIO.loadAdoptedBundle(options),
@@ -7943,7 +8214,10 @@ function bindSliderTextUpdates() {
 }
 
 const scheduler = createRenderScheduler({
-  renderFrame: renderCurrentFrame,
+  renderFrame: async options => {
+    try { return await (interactiveSession?renderCommittedInteractive(options):renderCurrentFrame(options)); }
+    catch(error) { throw describeInteractiveFailure(options?.schedulerFrameState?.requestIdentity,error); }
+  },
   tokenRef,
   isPlaying: () => (playback ? playback.isPlaying() : false),
   buildFramePresentationBoundary: ({ schedulerFrameState, renderResult }) => {
@@ -7971,8 +8245,24 @@ const scheduler = createRenderScheduler({
     captureAdmission.scheduled(request,raw,fileIO.getLoadGeneration());
     initialProductionPresentationRecorder.recordScheduleRequest(request);
   },
-  onFrameStarted: (schedulerFrameState) =>
-    initialProductionPresentationRecorder.recordFrameStarted(schedulerFrameState),
+  onFrameSettled: ({schedulerFrameState,error})=>{
+    const operation=schedulerFrameState.requestMetadata?.interactiveOperation;
+    // Capture the request-local owner before settled() can flush the next request.
+    const latency=interactiveLatency?.matches(operation,schedulerFrameState.requestIdentity)?interactiveLatency:null;
+    if(operation){
+      interactiveOperations?.settled(operation,error);
+      if(latency){
+        interactiveLastObservation=latency.finish(interactiveOperations?.state().last,error);
+        if(interactiveLatency===latency)interactiveLatency=null;
+      }
+    }
+    else interactiveOperations?.flush();
+  },
+  onFrameStarted: (schedulerFrameState) => {
+    initialProductionPresentationRecorder.recordFrameStarted(schedulerFrameState);
+    const operation=schedulerFrameState.requestMetadata?.interactiveOperation;
+    if(operation)interactiveLatency=createInteractiveLatency(operation,schedulerFrameState);
+  },
   onFrameCompleted: ({ schedulerFrameState, renderResult }) => {
     captureAdmission.completed(schedulerFrameState,renderResult,raw,fileIO.getLoadGeneration());
     initialProductionPresentationRecorder.recordFrameCompleted({
@@ -7990,6 +8280,8 @@ const scheduler = createRenderScheduler({
     });
   },
   onFrameError: ({ schedulerFrameState, error }) => {
+    if (!(error instanceof InteractiveSuperseded) && interactiveFrame?.requestIdentity===schedulerFrameState.requestIdentity)
+      interactiveFrame.owner.fail(interactiveFrame);
     captureAdmission.failed(schedulerFrameState);
     initialProductionPresentationRecorder.recordFrameError({
       schedulerFrameState,
@@ -8001,6 +8293,7 @@ const scheduler = createRenderScheduler({
 playback = createViewerPlayback({
   ui,
   controls,
+  getControls:()=>controls,
   scheduleRender: scheduler.scheduleRender,
   getTimeRange: () => ({ min: parseFloat(ui.timeSlider.min), max: parseFloat(ui.timeSlider.max) }),
   requestNextFrame: (cb) => requestAnimationFrame(cb),
@@ -8019,12 +8312,26 @@ const fileIO = createViewerFileIO({
     normalInitialFrame = null;
     applyAdoptedUiDefaults(nextRaw, ui);
     raw = nextRaw;
+    interactiveOperations?.dispose();unbindInteractiveOperations?.();interactiveOperations=null;
+    interactiveNormal=null;interactiveSession=null;interactiveFrame=null;
+    interactiveLatency=null;interactiveLastObservation=null;
+    if(deterministicQueryState.adoptedProfile===INTERACTIVE_PROFILE) {
+      if(!isInteractiveAdoptedScene(raw))throw new Error('interactive:scene-replacement');
+      interactiveSession=createInteractiveSession(raw,fileIO.getLoadGeneration());
+      resetInteractiveCamera();
+      installInteractiveOperations();
+      for(const key of ['playBtn','timeSlider','timeDurationSlider','splatScaleSlider','sigmaScaleSlider',
+        'prefilterVarSlider','renderScaleSlider','strideSlider','bgGraySlider','useSHCheck',
+        'useRot4dCheck','useNativeRot4dCheck','useNativeMarginalCheck','forceSh3dCheck'])
+        if(ui[key])ui[key].disabled=true;
+    }
     if (!getAdoptedBundleContext(raw) && !applyDeterministicCameraPreset()) {
       fitCameraToRaw(raw, controls, camera);
       if (!deterministicQueryState.cameraPreset) {
         appliedCameraPresetName = 'none';
       }
     }
+    if(interactiveOperations){interactiveOperations.commit('initialization');return;}
     await scheduler.scheduleRender({
       source:
         sourceMetadata.sourceKind === 'default-scene-url'
@@ -8094,6 +8401,9 @@ function bindUiEvents() {
   ui.renderBtn.addEventListener('click', scheduler.scheduleRender);
 
   ui.resetCamBtn.addEventListener('click', () => {
+    if(interactiveSession) {
+      resetInteractiveCamera();interactiveOperations.commit('reset');return;
+    }
     if (raw && !applyDeterministicCameraPreset()) {
       fitCameraToRaw(raw, controls, camera);
       if (!deterministicQueryState.cameraPreset) {

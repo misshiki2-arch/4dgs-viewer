@@ -68,9 +68,9 @@ export function bundleFixture(mutator = () => {}, N = 3) {
 }
 
 // Uses the real snapshot builder. Only external presentation/device observations are fixtures.
-export function readySnapshot(raw) {
+export function readySnapshot(raw, {interactiveToken=null,compositingPolicy=null,frameFields={}}={}) {
   const c=getAdoptedBundleContext(raw), a=adoptedFrameArguments(raw), d=adoptedDeterministicState(raw);
-  const projection=buildWebGpuProjectionContract({camera:{},screenSpaceCamera:a.screenSpaceCamera,
+  const projection=buildWebGpuProjectionContract({camera:{},screenSpaceCamera:interactiveToken?.binding.camera.screenSpaceCamera ?? a.screenSpaceCamera,
     renderW:a.canvasWidth,renderH:a.canvasHeight,sx:1,sy:1});
   const selection=buildProductionResidentSelectionContract({request:a.productionResidentSelectionRequest,
     sceneRecordCount:raw.N,resourceCapacityRecords:c.selection.count});
@@ -79,8 +79,9 @@ export function readySnapshot(raw) {
     residentSelectionContract:selection,selectionPolicy:selection.selectionPolicy,diagnosticMaxRecordsUsed:false,
     diagnosticCandidateSourceUsed:false,nonResidentRecordsExplicit:true,overflowPolicy:'fail-closed-before-compositor-promotion'});
   const frame={generation:7,frameHash:'fixture-frame',datasetCameraLabel:c.frame[2],datasetFrameNumber:c.frame[1],datasetTime:c.frame[3],
-    referenceCameraLabel:c.frame[2],outputWidth:a.canvasWidth,outputHeight:a.canvasHeight};
-  return buildProductionEvaluationInputContract({adoptedBundle:c,
+    referenceCameraLabel:c.frame[2],outputWidth:a.canvasWidth,outputHeight:a.canvasHeight,...frameFields};
+  return buildProductionEvaluationInputContract({adoptedBundle:c,compositingPolicy,
+    interactiveCamera:interactiveToken?.binding ?? null,
     assetIdentity:{sceneResourceIdentity:'fixture-scene',assetSha256:raw.assetSha256,assetSizeBytes:raw.assetSizeBytes,assetSourceKind:raw.assetSourceKind,
       assetFormat:'SPL4-v2',formatVersion:2,recordCount:raw.N,dimensions:{xyz:3,rotation:4,rotationR:4,scaleXyz:3,fDc:3,fRest:45,opacity:1,time:1,scaleTime:1}},
     worksetContract:workset,buildConfig:a.buildConfig,effectiveRenderScale:1,renderWidth:a.canvasWidth,renderHeight:a.canvasHeight,
@@ -89,7 +90,7 @@ export function readySnapshot(raw) {
       cameraSource:d.cameraSource,datasetViewMatrixMode:d.datasetViewMatrixMode,fixedReferenceCameraActivationMode:d.fixedReferenceCameraActivationMode,
       cameraControlContract:d.cameraControlContract,cameraOrientationPolicy:d.cameraOrientationPolicy},
     timeIdentity:{requestedDatasetTime:c.frame[3],requestedViewerTime:c.frame[3],actualAppliedTimestamp:c.frame[3]},
-    requestIdentity:{schedulerRequestIdentity:'fixture-request',sourceRequestIdentity:'fixture-request',schedulerRequestSource:'fixture-capture',schedulerFrameIndex:1},
+    requestIdentity:{schedulerRequestIdentity:interactiveToken?.requestIdentity ?? 'fixture-request',sourceRequestIdentity:interactiveToken?.requestIdentity ?? 'fixture-request',schedulerRequestSource:'fixture-capture',schedulerFrameIndex:1},
     productionIdentity:{productionGeneration:7,presentedGeneration:7,productionFrameIdentity:frame,presentedFrameIdentity:{...frame}},
     orientationIdentity:{schemaVersion:'phase3-webgpu-presentation-capture-orientation-v1',productionTextureOrigin:'texture-memory-top-left',
       productionTextureYAxisDirection:'down',presentationUvTransform:'fullscreen-framebuffer-top-left-to-texture-top-left',presentationVerticalFlipApplied:false,

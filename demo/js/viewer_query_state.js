@@ -25,7 +25,7 @@ const QUERY_GPU_CANDIDATE_FILTER_MODE_VALUES = new Set([
   'all-valid',
   'evenIndex'
 ]);
-import { normalStartupParameters } from './common_4dgs_normal_on.js';
+import { adoptedStartupParameters as normalStartupParameters } from './common_4dgs_interactive_profile.js';
 const QUERY_GPU_CANDIDATE_SOURCE_MODE_VALUES = new Set([
   'visibleSrcIndices',
   'firstN',

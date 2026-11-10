@@ -135,18 +135,37 @@ class NormalCPU(flow.CPUCase):
                 dependencies={str(viewer/Path(p).relative_to(c.VIEWER)) if Path(p).is_relative_to(c.VIEWER) else p:v
                     for p,v in dependencies.items()}
                 with patch.object(c,'VIEWER',viewer),patch.object(c,'support_identity',return_value=dependencies):
-                    directory=root/'prepare-candidate'
+                    directory=root/'step123/prepare-candidate';directory.parent.mkdir()
+                    reference_root=root/'step122';reference_root.mkdir()
                     # A distinct synthetic historical fixture must describe the
                     # isolated publication root too. Keep the earlier VM fixture
                     # intact; do not bypass the historical plan validator.
                     isolated_old=copy.deepcopy(old)
-                    isolated_old['preparation']=prepare.plan(root/'isolated-old')
+                    isolated_old['preparation']=prepare.plan(reference_root/'isolated-old')
                     isolated_old_path=root/'isolated-old-candidate.json'
                     flow.save_json(isolated_old_path,isolated_old)
-                    with patch.object(aligned,'OLD',isolated_old_path):
+                    with patch.object(aligned,'OLD',isolated_old_path),patch.object(c,'REPORTS',reference_root):
                         normal.generate(directory)
                         auth=dict(schema='viewer-normal-prepare-authorization-v2',execution_authorized=True,
                             candidate=c.file_id(directory/'candidate.json'),files=c.file_id(directory/'files.json'))
+                        for forbidden in (root/'unapproved',reference_root.parent):
+                            with self.assertRaisesRegex(ValueError,'candidate_output_scope'):normal.generate(forbidden)
+                        with self.assertRaisesRegex(ValueError,'exclusive_candidate_directory'):normal.generate(directory)
+                        link=root/'step123/link';link.symlink_to(directory)
+                        with self.assertRaisesRegex(ValueError,'symlink'):normal.generate(link/'new')
+                        current=c.read_json(directory/'candidate.json')
+                        mixed=copy.deepcopy(current);mixed['schema']=aligned.SCHEMA
+                        with self.assertRaises(ValueError):capture.validate_candidate(mixed)
+                        stale=copy.deepcopy(current);stale['viewer_dependencies']={}
+                        with self.assertRaises(ValueError):capture.validate_candidate(stale)
+                        # Full-membership and immutable-byte checks precede publication.
+                        extra=directory/'unexpected';extra.write_text('fixture')
+                        with self.assertRaisesRegex(ValueError,'prepare_repeated_or_extra'):prepare.prepare(directory,auth)
+                        extra.unlink()
+                        member=directory/(normal.NAME+'-capture.js');original=member.read_bytes();member.write_bytes(original+b'changed')
+                        with self.assertRaisesRegex(ValueError,'prepare_files_changed'):prepare.prepare(directory,auth)
+                        member.write_bytes(original)
+                        self.assertFalse((directory/'prepare-attempt.json').exists())
                         result=prepare.prepare(directory,auth)
                         self.assertEqual(c.read_json(directory/'prepare-result.json'),result)
                         self.assertTrue(Path(result['destination']).is_symlink())

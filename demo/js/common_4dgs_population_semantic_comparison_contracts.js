@@ -438,6 +438,7 @@ export function validatePopulationSemanticStageLocalMismatchSummaries({
   scope,
   rangeStart,
   rangeCount,
+  sourceIndices = null,
   chunkIndex = null
 } = {}) {
   const reasons = [];
@@ -558,7 +559,7 @@ export function validatePopulationSemanticStageLocalMismatchSummaries({
         if (!Number.isSafeInteger(local) || local < 0 || local >= rangeCount) {
           reasons.push(`${prefix}-local-row-invalid`);
         }
-        if (srcIndex !== rangeStart + local) reasons.push(`${prefix}-src-index-drift`);
+        if (srcIndex !== (sourceIndices ? sourceIndices[local] : rangeStart + local)) reasons.push(`${prefix}-src-index-drift`);
       } else if (scope === 'orchestration') {
         if (
           !Number.isSafeInteger(chunk) ||
@@ -958,7 +959,8 @@ export function buildPopulationSemanticComparisonInputContract({
   buildConfig = {},
   cameraIdentity,
   projectionIdentity,
-  timeIdentity
+  timeIdentity,
+  sourceIndices = null, selection = null
 } = {}) {
   const requestedStart = finiteInteger(rangeStart);
   const requestedCount = finiteInteger(rangeCount);
@@ -967,6 +969,13 @@ export function buildPopulationSemanticComparisonInputContract({
       ? null
       : requestedStart + requestedCount;
   const reasons = [];
+  const explicit = sourceIndices !== null;
+  const mappingValid = !explicit || (Array.isArray(sourceIndices) && sourceIndices.length>0 && sourceIndices.length<=16 &&
+    sourceIndices.length===requestedCount && new Set(sourceIndices).size===sourceIndices.length &&
+    Number.isSafeInteger(selection?.start)&&selection.start>=0&&Number.isSafeInteger(selection?.count)&&
+    selection.count>0&&selection.count<=POPULATION_SEMANTIC_MAX_CHUNK_RECORDS && requestedStart===selection.start &&
+    sourceIndices.every((i,j)=>(j===0||sourceIndices[j-1]<i)&&Number.isSafeInteger(i)&&i>=selection.start&&i<selection.start+selection.count));
+  if(!mappingValid)reasons.push('explicit-mapping-invalid');
   if (requestedStart == null) reasons.push('range-start-invalid');
   if (
     requestedCount == null ||
@@ -974,7 +983,7 @@ export function buildPopulationSemanticComparisonInputContract({
     requestedCount > POPULATION_SEMANTIC_MAX_CHUNK_RECORDS
   ) reasons.push('range-count-out-of-bounds');
   if (
-    requestedStart != null &&
+    !explicit && requestedStart != null &&
     requestedEnd != null &&
     (requestedStart < PRODUCTION_RESIDENT_RANGE_START ||
       requestedEnd > PRODUCTION_RESIDENT_RANGE_END)
@@ -994,7 +1003,8 @@ export function buildPopulationSemanticComparisonInputContract({
 
   const ready = reasons.length === 0;
   return {
-    schemaVersion: POPULATION_SEMANTIC_COMPARISON_SCHEMA_VERSION,
+    schemaVersion: explicit ? POPULATION_SEMANTIC_EXPLICIT_SCHEMA_VERSION : POPULATION_SEMANTIC_COMPARISON_SCHEMA_VERSION,
+    ...(explicit ? {sourceIndices:sourceIndices.slice(),selection:cloneIdentity(selection)} : {}),
     contractName: POPULATION_SEMANTIC_COMPARISON_CONTRACT_NAME,
     status: ready ? 'ready' : 'blocked',
     reason: reasons[0] ?? null,
@@ -1034,12 +1044,13 @@ export function buildPopulationSemanticComparisonInputContract({
     actualEvidenceSameProductionDispatch: false,
     productionCalculationDependsOnDiagnosticReadback: false,
     mappingContract: {
-      localRowToSrcIndex: 'srcIndex = rangeStart + localRow',
+      localRowToSrcIndex: explicit ? 'srcIndex = sourceIndices[localRow]' : 'srcIndex = rangeStart + localRow',
       srcIndexToGlobalResidentRow:
         'globalResidentRow = srcIndex - productionResidentRangeStart',
       localRowOrderMatchesSrcIndexOrder: true
     },
     populationSelectionPolicy:
+      explicit ? 'explicit-bounded-original-source-indices-no-fallback-no-dedup' :
       'explicit-contiguous-original-source-range-no-prepend-no-fallback-no-dedup-no-fraction'
   };
 }
@@ -1085,13 +1096,14 @@ export function buildPopulationSemanticDiagnosticWorksetResourceIdentity(
   const start = finiteInteger(inputContract?.appliedRangeStart);
   const count = finiteInteger(inputContract?.appliedRangeCount);
   const schemaVersion = String(inputContract?.schemaVersion ?? 'unknown');
-  if (inputContract?.status !== 'ready' || start == null || count == null || count <= 0) {
+  if (!validPopulationMapping(inputContract) || inputContract?.status !== 'ready' || start == null || count == null || count <= 0) {
     return null;
   }
   const comparisonIdentity = JSON.stringify({
     schemaVersion,
     start,
     count,
+    ...(inputContract.sourceIndices ? {sourceIndices:inputContract.sourceIndices,selection:inputContract.selection}:{}),
     sceneInputIdentity: inputContract.sceneInputIdentity,
     spl4InputIdentity: inputContract.spl4InputIdentity,
     populationContractIdentity: inputContract.populationContractIdentity,
@@ -1193,6 +1205,7 @@ export function buildPopulationSemanticCoverageContract({
 } = {}) {
   const requestedCount = inputContract?.appliedRangeCount ?? 0;
   const rangeStart = inputContract?.appliedRangeStart ?? 0;
+  const explicit=inputContract?.sourceIndices;
   const processedRecordCount = finiteInteger(actualRecordCount) ?? 0;
   const indices = Array.from(candidateIndices ?? [], Number);
   const expectedCount = Math.min(requestedCount, indices.length);
@@ -1206,10 +1219,9 @@ export function buildPopulationSemanticCoverageContract({
     seen.add(srcIndex);
     if (
       !Number.isInteger(srcIndex) ||
-      srcIndex < rangeStart ||
-      srcIndex >= rangeStart + requestedCount
+      (explicit ? !explicit.includes(srcIndex) : srcIndex < rangeStart || srcIndex >= rangeStart + requestedCount)
     ) outOfRangeCount += 1;
-    if (srcIndex !== rangeStart + row) orderMismatchCount += 1;
+    if (srcIndex !== (explicit ? explicit[row] : rangeStart + row)) orderMismatchCount += 1;
   }
   const rowCount = Math.min(actualRows.length, requestedCount);
   for (let localRow = 0; localRow < rowCount; localRow += 1) {
@@ -1224,7 +1236,7 @@ export function buildPopulationSemanticCoverageContract({
     Math.max(0, processedRecordCount - requestedCount)
   );
   const coverageComplete =
-    inputContract?.status === 'ready' &&
+    validPopulationMapping(inputContract) && inputContract?.status === 'ready' &&
     processedRecordCount === requestedCount &&
     indices.length === requestedCount &&
     missingCount === 0 &&
@@ -1248,4 +1260,14 @@ export function buildPopulationSemanticCoverageContract({
     requestedChunkCount: 1,
     completedChunkCount: coverageComplete ? 1 : 0
   };
+}
+
+export const POPULATION_SEMANTIC_EXPLICIT_SCHEMA_VERSION='phase3-explicit-small-semantic-input-v1';
+export function validPopulationMapping(c) {
+  if(c?.schemaVersion===POPULATION_SEMANTIC_COMPARISON_SCHEMA_VERSION)return c.sourceIndices===undefined&&c.selection===undefined;
+  const ids=c?.sourceIndices,s=c?.selection;
+  return c?.schemaVersion===POPULATION_SEMANTIC_EXPLICIT_SCHEMA_VERSION&&Array.isArray(ids)&&ids.length>0&&ids.length<=16&&
+    ids.length===c.appliedRangeCount&&new Set(ids).size===ids.length&&Number.isSafeInteger(s?.start)&&s.start>=0&&
+    s.start===c.appliedRangeStart&&Number.isSafeInteger(s?.count)&&s.count>0&&s.count<=POPULATION_SEMANTIC_MAX_CHUNK_RECORDS&&
+    ids.every((i,j)=>(j===0||ids[j-1]<i)&&Number.isSafeInteger(i)&&i>=s.start&&i<s.start+s.count);
 }

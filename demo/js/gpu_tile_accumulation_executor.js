@@ -638,7 +638,7 @@ function scoreRepresentativeContributionSummary(summary) {
   return count * 1000 + alphaSum * 100 + contributionLuma * 10 + (1 - finalT);
 }
 
-function buildContributionSummaryAtPixel(batch, bgGray01, representativePixelIndexPx, selectionMeta = null, payload = null) {
+export function buildContributionSummaryAtPixel(batch, bgGray01, representativePixelIndexPx, selectionMeta = null, payload = null) {
   const packedCount = Number.isFinite(batch?.packedCount) ? Math.max(0, batch.packedCount | 0) : 0;
   const clampedCount = Math.min(packedCount, TILE_ACCUMULATION_MAX_ITEMS);
   const safePixelIndexPx = Array.isArray(representativePixelIndexPx) ? representativePixelIndexPx : buildBatchRepresentativePixelIndex(batch);

@@ -158,6 +158,11 @@ function pickProductionFrameIdentity(identity) {
         compositingPurpose:stringOrNull(identity.compositingPurpose),
         compositingScopeIdentity:stringOrNull(identity.compositingScopeIdentity)
       } : {})
+    } : {}),
+    ...(identity.cameraMode != null || identity.compositingPurpose === 'interactive' ? {
+      cameraMode:stringOrNull(identity.cameraMode),cameraIdentity:stringOrNull(identity.cameraIdentity),
+      cameraRevision:positiveSafeIntegerOrNull(identity.cameraRevision),
+      controlsGeneration:positiveSafeIntegerOrNull(identity.controlsGeneration)
     } : {})
   };
 }
@@ -169,6 +174,7 @@ function pickProductionFrameIdentity(identity) {
  */
 export function buildProductionEvaluationInputContract({
   adoptedBundle = null,
+  interactiveCamera = null,
   compositingPolicy = null,
   assetIdentity = null,
   worksetContract = null,
@@ -609,6 +615,20 @@ export function buildProductionEvaluationInputContract({
       presentedFrame?.compositingMathVersion != null) {
     identityFields.push('compositingMathVersion', 'compositingMode', 'compositingRequestIdentity');
     const normal = compositingPolicy?.schema === 'adopted-normal-compositing-policy-v2';
+    const interactive=compositingPolicy?.schema==='adopted-interactive-compositing-policy-v1';
+    if(interactive) {
+      identityFields.push('compositingPurpose','compositingScopeIdentity','cameraMode','cameraIdentity','cameraRevision','controlsGeneration');
+      addBlockedReason(blockedReasons,compositingPolicy.purpose!=='interactive'||compositingPolicy.appliedMode!=='NEW-ON'||
+        compositingPolicy.interactiveApplicationAuthorized!==true||!isSha256Hex(compositingPolicy.scopeIdentity)||
+        !isSha256Hex(compositingPolicy.cameraIdentity)||productionFrame?.cameraMode!=='interactive'||
+        productionFrame?.cameraIdentity!==compositingPolicy.cameraIdentity||
+        productionFrame?.cameraRevision!==interactiveCamera?.revision||
+        productionFrame?.controlsGeneration!==interactiveCamera?.controlsGeneration||
+        productionFrame?.compositingPurpose!=='interactive'||
+        productionFrame?.compositingScopeIdentity!==compositingPolicy.scopeIdentity||
+        JSON.stringify(projection?.values)!==JSON.stringify(interactiveCamera?.camera?.projectionValues),
+        'production-evaluation-interactive-binding');
+    } else addBlockedReason(blockedReasons,interactiveCamera!==null,'production-evaluation-mixed-camera');
     if (normal) {
       identityFields.push('compositingPurpose','compositingScopeIdentity');
       addBlockedReason(blockedReasons,
@@ -620,7 +640,7 @@ export function buildProductionEvaluationInputContract({
         'production-evaluation-normal-scope-mismatch');
     }
     addBlockedReason(blockedReasons,
-      (!normal && compositingPolicy?.schema !== 'adopted-range-compositing-policy-v1') ||
+      (!normal && !interactive && compositingPolicy?.schema !== 'adopted-range-compositing-policy-v1') ||
       compositingPolicy.mathVersion !== 'cuda-aligned-composite-v1' || compositingPolicy.executed !== true ||
       compositingPolicy.requestedMode !== compositingPolicy.appliedMode ||
       !['NEW-OFF','NEW-ON'].includes(compositingPolicy.appliedMode) ||
@@ -724,6 +744,7 @@ export function buildProductionEvaluationInputContract({
     compositingPolicy: compositingPolicy == null ? null :
       cloneBoundedPlainValue(compositingPolicy, 'compositing-policy'),
     adoptedBundle: adoptedBundle == null ? null : cloneBoundedPlainValue(adoptedBundle, 'adopted-bundle'),
+    ...(interactiveCamera===null?{}:{interactiveCamera:cloneBoundedPlainValue(interactiveCamera,'interactive-camera')}),
     productionWorksetIdentity: workset,
     appliedConfig,
     projection,

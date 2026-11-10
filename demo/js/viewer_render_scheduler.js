@@ -6,7 +6,8 @@ export function createRenderScheduler({
   onScheduleRequest,
   onFrameStarted,
   onFrameCompleted,
-  onFrameError
+  onFrameError,
+  onFrameSettled
 }) {
   function summarizeRenderError(error) {
     return {
@@ -25,6 +26,7 @@ export function createRenderScheduler({
     lastRenderFailed: false,
     scheduledFrameCount: 0,
     completedFrameCount: 0,
+    cancelledFrameCount: 0,
     nextRequestSequence: 1,
     queuedRequest: null,
     activeRequest: null,
@@ -63,6 +65,7 @@ export function createRenderScheduler({
       lastCompletedRequest: state.lastCompletedRequest,
       scheduledFrameCount: state.scheduledFrameCount,
       completedFrameCount: state.completedFrameCount,
+      cancelledFrameCount: state.cancelledFrameCount,
       readOnlySnapshot: true
     });
   }
@@ -164,11 +167,17 @@ export function createRenderScheduler({
       state.activeFrameState = { ...schedulerFrameState };
       notify(onFrameStarted, { ...schedulerFrameState });
 
+      let terminalError=null;
       try {
         schedulerFrameState.renderFrameInvoked = true;
         const renderResult = await renderFrame({
           schedulerFrameState
         });
+        if (renderResult == null || renderResult.schedulerDisposition === 'superseded') {
+          state.cancelledFrameCount += 1;
+          state.lastCompletedRequest = {...activeRequest,status:'superseded'};
+          return;
+        }
         state.lastRenderError = null;
         state.lastRenderFailed = false;
         schedulerFrameState.renderFrameCompleted = true;
@@ -197,6 +206,12 @@ export function createRenderScheduler({
           renderResult
         });
       } catch (error) {
+        terminalError=error;
+        if(error?.name==='InteractiveSuperseded') {
+          state.cancelledFrameCount += 1;
+          state.lastCompletedRequest = {...activeRequest,status:'superseded'};
+          return;
+        }
         state.lastRenderError = summarizeRenderError(error);
         state.lastRenderFailed = true;
         schedulerFrameState.renderFrameError = state.lastRenderError;
@@ -217,6 +232,7 @@ export function createRenderScheduler({
         state.rendering = false;
         state.activeRequest = null;
         state.activeFrameState = null;
+        notify(onFrameSettled,{schedulerFrameState:{...schedulerFrameState},error:terminalError});
 
         if (
           state.queuedRequest ||

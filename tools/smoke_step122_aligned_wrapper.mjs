@@ -14,7 +14,7 @@ import { resolveCompositingPolicy, compositingFrameFields, compositingExecutionE
 
 globalThis.crypto ??= webcrypto;
 const root=resolve(process.argv[2]);
-assert.ok(['step122-numerical-alignment-fix1','step122-sort-alignment-fix1','step122-normal-on-implement1','step122-normal-on-fix1','step122-normal-on-fix2','step122-normal-on-png-fix1','step122-normal-on-png-fix2'].some(task=>
+assert.ok(root.startsWith('/home/demo/work/reports/webgpu-4dgs-viewer/phase3/step123/step123-fix2/cpu-fixtures/')||['step122-numerical-alignment-fix1','step122-sort-alignment-fix1','step122-normal-on-implement1','step122-normal-on-fix1','step122-normal-on-fix2','step122-normal-on-png-fix1','step122-normal-on-png-fix2'].some(task=>
   root.startsWith('/home/demo/work/reports/webgpu-4dgs-viewer/phase3/step122/'+task+'/')));
 await mkdir(root); // exclusive, keep every fixture and failure result
 const copy=x=>JSON.parse(JSON.stringify(x));

@@ -51,7 +51,7 @@ def validate_candidate(value, *, current=True, _normal=False):
         require(value['preparation']==preparation_plan(value['preparation']['directory']), 'normal_preparation')
     else:
         c.keys(value['preparation'],'directory delivery_update_required execution_authorized')
-    require(c.safe_path(value['preparation']['directory']).is_relative_to(c.REPORTS) and
+    require(c.candidate_directory(value['preparation']['directory'],normal=_normal) and
         value['preparation']['delivery_update_required'] is True and value['preparation']['execution_authorized'] is False,
         'unapproved_preparation')
     require(bool(value['source_delivery']) and all(k.startswith('/js/') and set(v)=={'size','sha256'}

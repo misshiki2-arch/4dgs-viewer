@@ -1,3 +1,7 @@
+import { requireNormalProbeScope } from './webgpu_normal_probe_scope.js';
+import { INTERACTIVE_NORMAL_RECEIPT, requireInteractiveTerminal, interactiveTerminalFailureReason } from './common_4dgs_interactive_receipt.js';
+import { InteractiveSuperseded } from './common_4dgs_interactive_operations.js';
+import { releaseSubmittedFrameResources } from './webgpu_submission_cleanup.js';
 import {
   buildWebGpuTileDepthOrderingContract,
   buildWebGpuTileListCompositorContract,
@@ -6,6 +10,7 @@ import {
 } from './common_4dgs_record_contracts.js';
 import {
   buildOpaqueWebGpuPngAlphaNormalizationEvidence,
+  downloadBlob,
   downloadCanvasPng
 } from './debug_download_utils.js';
 import {
@@ -38,6 +43,27 @@ import { resolveCompositingPolicy, compositingFrameFields } from './common_4dgs_
 const ORDERING_SUMMARY_UINT_COUNT = 28;
 const viewerCanvasWebGpuContextState = new WeakMap();
 const viewerCanvasTileCompositorOutputState = new WeakMap();
+const lostOutputDevices = new WeakSet();
+const watchedOutputDevice = new WeakMap();
+function currentOutputCache(canvas,cached) {
+  return !!cached && !lostOutputDevices.has(cached.device) &&
+    viewerCanvasTileCompositorOutputState.get(canvas)===cached;
+}
+function retainOutputCache(canvas,cached) {
+  if (lostOutputDevices.has(cached.device)) return;
+  viewerCanvasTileCompositorOutputState.set(canvas,cached);
+  if (watchedOutputDevice.get(canvas)===cached.device) return;
+  watchedOutputDevice.set(canvas,cached.device);
+  const device=cached.device;
+  // Loss invalidates retained presentation/capture too, not just acquisition.
+  device.lost?.then(() => {
+    lostOutputDevices.add(device);
+    if (viewerCanvasTileCompositorOutputState.get(canvas)?.device===device) {
+      viewerCanvasTileCompositorOutputState.get(canvas).outputTexture?.destroy?.();
+      viewerCanvasTileCompositorOutputState.delete(canvas);
+    }
+  });
+}
 
 export function canOwnProductionTileCompositorPresentation(
   viewerCanvasState = null
@@ -287,6 +313,59 @@ function createCanvasFromRgbaReadback(
   return snapshotCanvas;
 }
 
+// Read-only admission of the retained publication; no readback or GPU call.
+export function cachedWebGpuOutputMatchesSnapshot(canvas, snapshot) {
+  const cached=viewerCanvasTileCompositorOutputState.get(canvas),p=snapshot?.productionIdentity;
+  return !!(cached?.device && cached.outputTexture && currentOutputCache(canvas,cached) &&
+    cached.canonicalOutputCompletionReady && cached.lastValidProductionOutput &&
+    p?.productionGeneration>0 && cached.generation===p.productionGeneration &&
+    p.presentedGeneration===p.productionGeneration &&
+    [[cached.frameIdentity,p.productionFrameIdentity],[cached.presentedFrameIdentity,p.presentedFrameIdentity]]
+      .every(([a,b])=>compareWebGpuPresentationFrameIdentity(a,b,{requiredKeys:[
+        'generation','datasetCameraLabel','datasetFrameNumber','datasetTime','referenceCameraLabel',
+        'outputWidth','outputHeight','cameraIdentity','cameraRevision','controlsGeneration',
+        'compositingRequestIdentity']}).matches));
+}
+
+// Explicit zero-reference persistence. Keep the legacy nonblank metrics intact.
+// Source/current/generation and raw alpha, not a black PNG, distinguish a drawn
+// zero output from the presentation pass's opaque clear or a fallback.
+export async function observeZeroReferencePersistence({viewerCanvasState,snapshot}={}) {
+  const canvas=viewerCanvasState?.canvas,cached=viewerCanvasTileCompositorOutputState.get(canvas);
+  const current=()=>{
+    if(viewerCanvasState?.isCurrentScene?.()!==true||!currentOutputCache(canvas,cached)||
+      !cachedWebGpuOutputMatchesSnapshot(canvas,snapshot)||cached.productionWorkClassification!=='zero-reference')
+      throw Error('interactive:zero-persistence-owner');
+  };
+  current();
+  const samples=[];
+  for(let i=0;i<8;i++) {
+    await new Promise(resolve=>requestAnimationFrame(resolve));current();
+    const p=await presentCachedWebGpuTileCompositorOutputHeartbeat({viewerCanvasState,
+      canvasWidth:canvas.width,canvasHeight:canvas.height,frameCount:1});
+    current();
+    if(p.presentationHeartbeatReady!==true||p.policyNeutralPresentationContract?.productionBlackPresentationReady!==true||
+      p.presentationFrameSamples?.length!==1)throw Error('interactive:zero-persistence-presentation');
+    const s=p.presentationFrameSamples[0],stats=s.pixelStats;
+    if(stats?.nonzeroPixelCount!==0||stats?.alphaZeroPixelCount!==canvas.width*canvas.height||
+      s.frameIdentity?.generation!==cached.generation||s.frameIdentity?.compositingRequestIdentity!==cached.sourceRequestIdentity)
+      throw Error('interactive:zero-persistence-pixels');
+    samples.push(s);
+  }
+  return {schema:'interactive-zero-persistence-v1',productionBlackPresentationReady:true,
+    generation:cached.generation,requestIdentity:cached.sourceRequestIdentity,samples,
+    presentationAllSampledFramesNonBlank:false,productionDispatchCount:0};
+}
+
+// Bounded metadata observation for the capability-bound probe only. No cache
+// mutation, texture exposure or additional normal-display readback.
+export function observeNormalProbeCache(token,device,canvas,requestIdentity) {
+  requireNormalProbeScope(token,device,canvas,requestIdentity);
+  const c=viewerCanvasTileCompositorOutputState.get(canvas);
+  return {present:!!c,valid:!!c&&currentOutputCache(canvas,c),deviceMatches:!!c&&c.device===device,
+    requestIdentity:c?.sourceRequestIdentity??null,generation:c?.generation??null};
+}
+
 export async function captureCachedWebGpuTileCompositorOutputPng({
   viewerCanvasState = null,
   canvas = null,
@@ -298,7 +377,7 @@ export async function captureCachedWebGpuTileCompositorOutputPng({
   const cached = viewerCanvas
     ? viewerCanvasTileCompositorOutputState.get(viewerCanvas)
     : null;
-  if (!cached?.device || !cached?.outputTexture) {
+  if (!cached?.device || !cached?.outputTexture || !currentOutputCache(viewerCanvas,cached)) {
     return {
       blob: null,
       fileName: name,
@@ -314,6 +393,8 @@ export async function captureCachedWebGpuTileCompositorOutputPng({
     size: bytesPerRow * height,
     usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
   });
+  let readback;
+  try {
   const encoder = cached.device.createCommandEncoder({
     label: 'capture-cached-webgpu-tile-compositor-output-png'
   });
@@ -327,10 +408,10 @@ export async function captureCachedWebGpuTileCompositorOutputPng({
     await cached.device.queue.onSubmittedWorkDone();
   }
   await readbackBuffer.mapAsync(GPUMapMode.READ);
-  const readback = new Uint8Array(readbackBuffer.getMappedRange().slice(0));
+  readback = new Uint8Array(readbackBuffer.getMappedRange().slice(0));
   readbackBuffer.unmap();
-  if (typeof readbackBuffer.destroy === 'function') {
-    readbackBuffer.destroy();
+  } finally {
+    await releaseSubmittedFrameResources(cached.device,[readbackBuffer]);
   }
   const outputStats = summarizeTextureReadback(readback, bytesPerRow, width, height);
   const preNormalizationPixelEvidence = summarizeTextureReadback(
@@ -348,7 +429,14 @@ export async function captureCachedWebGpuTileCompositorOutputPng({
       forceOpaqueAlpha: true
     }
   );
-  const result = await downloadCanvasPng(snapshotCanvas, name, { download });
+  // Publication/download follows the asynchronous encoding and cache read-back.
+  const result = await downloadCanvasPng(snapshotCanvas, name, { download:false });
+  if (!currentOutputCache(viewerCanvas,cached)) {
+    if(lostOutputDevices.has(cached.device)) throw new Error('capture:output-cache-changed:device-lost');
+    if(cached.frameIdentity?.cameraMode==='interactive') throw new InteractiveSuperseded('capture:output-cache-changed');
+    throw new Error('capture:output-cache-changed');
+  }
+  if (download) downloadBlob(result.blob,result.fileName);
   const postNormalizationPixelEvidence = result.encodedPngPixelEvidence ?? null;
   const alphaNormalizationEvidence =
     buildOpaqueWebGpuPngAlphaNormalizationEvidence({
@@ -514,7 +602,11 @@ async function presentTileCompositorTextureToCurrentTexture({
   frameIdentity = null,
   canonicalOutputCompletionReady = null,
   productionWorkClassification = null,
-  onPresentedFrame = null
+  onPresentedFrame = null,
+  pixelObservation = true,
+  normalCompletion = !pixelObservation,
+  firstPresentationWitness = false,
+  normalProbe = null
 }) {
   registerFinalCanvasPresentationPath(viewerCanvasState, {
     pathIdentity: FINAL_CANVAS_PRESENTATION_PATHS.TILE_COMPOSITOR,
@@ -529,6 +621,8 @@ async function presentTileCompositorTextureToCurrentTexture({
   const presentationEventKind =
     productionPresentationEventKindForSource(presentationSource);
   const viewerCanvas = viewerCanvasState?.canvas ?? null;
+  const probe=normalProbe===null?null:requireNormalProbeScope(normalProbe,device,viewerCanvas,sourceRequestIdentity);
+  let probeOperation='setup';
   const summary = {
     compositorOutputPresentedToCurrentTexture: false,
     compositorCurrentTextureRenderPassSubmitted: false,
@@ -583,6 +677,10 @@ async function presentTileCompositorTextureToCurrentTexture({
 
   let validationScopePushed = false;
   let activeWriteToken = null;
+  let currentTextureReadbackBuffer = null;
+  let witnessBuffer=null,witness=null,witnessTransferred=false;
+  let deviceLost = lostOutputDevices.has(device);
+  device.lost?.then(() => { deviceLost = true; });
   try {
     const validationScopeSupported =
       typeof device.pushErrorScope === 'function' &&
@@ -591,6 +689,8 @@ async function presentTileCompositorTextureToCurrentTexture({
       device.pushErrorScope('validation');
       validationScopePushed = true;
     }
+    if(normalCompletion && (!validationScopeSupported || typeof device.queue.onSubmittedWorkDone!=='function' ||
+        viewerCanvasState?.isCurrentScene?.()!==true)) throw Error('interactive:presentation-admission');
     const currentTextureFormat = getPreferredWebGpuCanvasFormat();
     const currentTextureWidth = Math.max(
       1,
@@ -601,15 +701,25 @@ async function presentTileCompositorTextureToCurrentTexture({
       Math.round(viewerCanvas.height ?? canvasHeight ?? outputHeight)
     );
     const currentTextureBytesPerRow = alignTo(currentTextureWidth * 4, 256);
-    const currentTextureReadbackBuffer = device.createBuffer({
+    currentTextureReadbackBuffer = pixelObservation ? device.createBuffer({
       size: currentTextureBytesPerRow * currentTextureHeight,
       usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
-    });
+    }) : null;
+    if(firstPresentationWitness) {
+      if(!normalCompletion||frameCount!==1)throw Error('normal-probe:witness-mode');
+      witnessBuffer=device.createBuffer({size:currentTextureBytesPerRow*currentTextureHeight,
+        usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+      let consumed=false;
+      witness={width:currentTextureWidth,height:currentTextureHeight,bytesPerRow:currentTextureBytesPerRow,
+        format:currentTextureFormat,orientation:'top-left',
+        async read(){if(consumed)throw Error('normal-probe:witness-consumed');consumed=true;
+          try{await device.queue.onSubmittedWorkDone();await witnessBuffer.mapAsync(GPUMapMode.READ);
+            const bytes=new Uint8Array(witnessBuffer.getMappedRange().slice(0));witnessBuffer.unmap();return bytes;
+          }finally{await releaseSubmittedFrameResources(device,[witnessBuffer]);}},
+        async release(){if(!consumed){consumed=true;await releaseSubmittedFrameResources(device,[witnessBuffer]);}}};
+    }
     const context = viewerCanvas.getContext?.('webgpu') ?? null;
     if (!context) {
-      if (typeof currentTextureReadbackBuffer.destroy === 'function') {
-        currentTextureReadbackBuffer.destroy();
-      }
       return summary;
     }
 
@@ -677,13 +787,18 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
       },
       primitive: { topology: 'triangle-list' }
     });
+    const presentationLayout=presentationPipeline.getBindGroupLayout(0);
+    probeOperation='candidate-view';
+    const outputView=outputTexture.createView();
+    probeOperation='candidate-bind';
     const presentationBindGroup = device.createBindGroup({
-      layout: presentationPipeline.getBindGroupLayout(0),
+      layout: presentationLayout,
       entries: [
         { binding: 0, resource: sampler },
-        { binding: 1, resource: outputTexture.createView() }
+        { binding: 1, resource: outputView }
       ]
     });
+    probeOperation='presentation-commands';
     let previousCurrentTexture = null;
     let previousCurrentTextureView = null;
     for (let frame = 0; frame < frameCount; frame += 1) {
@@ -692,6 +807,7 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
         sourceRequestIdentity,
         productionGeneration: outputGeneration
       });
+      if(normalCompletion && viewerCanvasState?.isCurrentScene?.()!==true) throw new InteractiveSuperseded('before-present');
       const currentTexture = context.getCurrentTexture();
       const currentTextureView = currentTexture.createView();
       if (previousCurrentTexture === currentTexture ||
@@ -718,7 +834,7 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
       presentationPass.setBindGroup(0, presentationBindGroup);
       presentationPass.draw(3);
       presentationPass.end();
-      presentationEncoder.copyTextureToBuffer(
+      if(pixelObservation) presentationEncoder.copyTextureToBuffer(
         { texture: currentTexture },
         {
           buffer: currentTextureReadbackBuffer,
@@ -731,6 +847,9 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
           depthOrArrayLayers: 1
         }
       );
+      if(firstPresentationWitness) presentationEncoder.copyTextureToBuffer({texture:currentTexture},
+        {buffer:witnessBuffer,bytesPerRow:currentTextureBytesPerRow,rowsPerImage:currentTextureHeight},
+        {width:currentTextureWidth,height:currentTextureHeight,depthOrArrayLayers:1});
       device.queue.submit([presentationEncoder.finish()]);
       summary.presentationFrameCount += 1;
       summary.compositorPresentationFrameCount += 1;
@@ -738,12 +857,27 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
       if (typeof device.queue.onSubmittedWorkDone === 'function') {
         await device.queue.onSubmittedWorkDone();
       }
+      if(normalCompletion) {
+        if(deviceLost) throw Error('interactive:device-lost');
+        if(viewerCanvasState?.isCurrentScene?.()!==true)
+          throw new InteractiveSuperseded('presentation');
+        const frame=summarizeWebGpuPresentationFrameIdentity({...frameIdentity,generation:outputGeneration,
+          outputWidth:currentTextureWidth,outputHeight:currentTextureHeight});
+        recordFinalCanvasPresentationEvent(viewerCanvasState,{writeToken:activeWriteToken,
+          presentationPathIdentity:FINAL_CANVAS_PRESENTATION_PATHS.TILE_COMPOSITOR,eventKind:presentationEventKind,
+          presentationSource,sourceRequestIdentity,productionGeneration:outputGeneration,presentedGeneration:outputGeneration,
+          frameIdentity:frame,sourcePixelResult:'unknown',canvasWriteAttempted:true,canvasWriteSubmitted:true,
+          canvasWriteCompleted:true,staleSource:false,presentationFailed:false});
+        activeWriteToken=null;onPresentedFrame?.({frameIdentity:frame});
+        if(!pixelObservation)continue;
+      }
       await currentTextureReadbackBuffer.mapAsync(GPUMapMode.READ);
       const currentTextureReadback = new Uint8Array(
         currentTextureReadbackBuffer.getMappedRange().slice(0)
       );
       currentTextureReadbackBuffer.unmap();
       summary.compositorCurrentTextureReadbackCompleted = true;
+      if(firstPresentationWitness)summary.inlinePixels={bytes:currentTextureReadback,bytesPerRow:currentTextureBytesPerRow,format:currentTextureFormat};
       const readbackSummary = summarizeTextureReadback(
         currentTextureReadback,
         currentTextureBytesPerRow,
@@ -754,6 +888,7 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
         readbackSummary.nonzeroPixelCount > 0;
       summary.presentationFrameSamples.push({
         frame,
+        pixelStats: readbackSummary,
         nonzeroPixelCount: readbackSummary.nonzeroPixelCount,
         nonzeroPixelRatio: readbackSummary.nonzeroPixelRatio,
         frameHash: readbackSummary.frameHash,
@@ -806,13 +941,12 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
     summary.currentTextureViewFreshPerPresentation =
       summary.presentationFrameCount === frameCount &&
       summary.currentTextureViewReusedAcrossFrames === false;
-    if (typeof currentTextureReadbackBuffer.destroy === 'function') {
-      currentTextureReadbackBuffer.destroy();
-    }
     if (validationScopeSupported) {
       const scopedValidationError = await device.popErrorScope();
       validationScopePushed = false;
       if (scopedValidationError) {
+        probeOperation='validation-scope';
+        if(normalCompletion) throw scopedValidationError;
         summary.webgpuValidationErrorDetected = true;
         summary.presentationErrorName =
           scopedValidationError.name ?? 'GPUValidationError';
@@ -857,14 +991,24 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
         });
       }
     }
+    if(normalCompletion&&deviceLost)throw Error('interactive:device-lost');
+    if(firstPresentationWitness)witnessTransferred=true;
   } catch (error) {
+    if(probe)probe.failureError=error;
+    if(probe)probe.failure={requestIdentity:sourceRequestIdentity,generation:outputGeneration,outputTextureIdentity,
+      origin:probeOperation,kind:typeof GPUValidationError!=='undefined'&&error instanceof GPUValidationError?'gpu-validation':'other',
+      message:String(error?.message??error).slice(0,2048),
+      action:probe.action?{...probe.action,sameOutput:probe.actionOutput===outputTexture}:null};
     if (validationScopePushed && typeof device.popErrorScope === 'function') {
       try {
-        await device.popErrorScope();
-      } catch (_scopeError) {
-        // Ignore cleanup errors; the original presentation failure is reported below.
+        const scopedError = await device.popErrorScope();
+        if (scopedError && error instanceof InteractiveSuperseded) error = scopedError;
+      } catch (scopeError) {
+        if (error instanceof InteractiveSuperseded) error = scopeError;
       }
     }
+    if(deviceLost && error instanceof InteractiveSuperseded) error = Error('interactive:device-lost');
+    if(error instanceof InteractiveSuperseded)throw error;
     summary.compositorOutputPresentedToCurrentTexture = false;
     summary.presentationErrorName = error?.name ?? 'Error';
     summary.presentationErrorMessage = error?.message ?? String(error);
@@ -935,9 +1079,25 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
         queueSubmitFailureDetected:
           summary.queueSubmitFailureDetected === true
       });
+    if(normalCompletion) throw error;
     return summary;
+  } finally {
+    if(witness&&!witnessTransferred)await witness.release();
+    if(currentTextureReadbackBuffer)
+      await releaseSubmittedFrameResources(device,[currentTextureReadbackBuffer]);
   }
 
+  if(normalCompletion && deviceLost) {
+    await witness?.release();
+    throw Error('interactive:device-lost');
+  }
+  if(normalCompletion) return {
+    schema:INTERACTIVE_NORMAL_RECEIPT,queueCompleted:summary.compositorCurrentTextureRenderPassSubmitted===true&&
+      summary.presentationFrameCount===1&&summary.currentTextureViewFreshPerPresentation===true,
+    validationError:summary.webgpuValidationErrorDetected===true||!!summary.presentationErrorMessage,
+    pixelObservation:pixelObservation?'observed':'unobserved',persistenceObservation:'unobserved',
+    ...(firstPresentationWitness?{witness,inlinePixels:summary.inlinePixels??null}:{})
+  };
   summary.currentTextureUsesWebGpuTileCompositorOutput =
     summary.compositorPresentationFrameCount > 0;
   const nonzeroRatios = summary.presentationFrameSamples.map(
@@ -1089,7 +1249,7 @@ function cacheTileCompositorOutputTexture({
     previous.outputTexture.destroy();
   }
   const generation = (previous?.generation ?? 0) + 1;
-  viewerCanvasTileCompositorOutputState.set(canvas, {
+  retainOutputCache(canvas, {
     device,
     outputTexture,
     outputWidth,
@@ -1145,6 +1305,7 @@ export async function presentCachedWebGpuTileCompositorOutputHeartbeat({
     : null;
   const heartbeatDevice = device ?? cached?.device ?? null;
   const lastValidCompositorOutputCached =
+    currentOutputCache(viewerCanvas,cached) &&
     !!cached?.outputTexture &&
     !!heartbeatDevice &&
     cached?.device === heartbeatDevice &&
@@ -1186,6 +1347,10 @@ export async function presentCachedWebGpuTileCompositorOutputHeartbeat({
           : Date.now();
     }
   });
+  if (!currentOutputCache(viewerCanvas,cached)) return {
+    presentationHeartbeatReady:false,presentationHeartbeatRan:true,
+    lastValidCompositorOutputCached:false,reason:'output-cache-changed'
+  };
   const presentationNonBlankFrameCount = presentation.presentationFrameSamples.filter(
     (sample) => sample.nonzeroPixelCount > 0
   ).length;
@@ -1235,7 +1400,10 @@ export async function buildWebGpuTileListCompositor({
   canvasHeight,
   viewerCanvasState = null,
   metadata = null,
-  compositingPolicy = resolveCompositingPolicy()
+  compositingPolicy = resolveCompositingPolicy(),
+  normalObservation = false,
+  normalProbe = null,
+  latency = null
 } = {}) {
   const resources = gpuOwnedTileListLayout?.gpuResources;
   const sourceContract = gpuOwnedTileListLayout?.contract;
@@ -1290,6 +1458,11 @@ export async function buildWebGpuTileListCompositor({
     metadata?.step112ProjectionParityEvidence ?? {};
   const step113CovarianceJacobianConicEvidence =
     metadata?.step113CovarianceJacobianConicEvidence ?? {};
+  const probe=normalProbe===null?null:requireNormalProbeScope(normalProbe,device,viewerCanvas,
+    viewerCanvasState?.schedulerFrameState?.requestIdentity);
+  if(probe&&!normalObservation)throw Error('normal-probe:normal-mode');
+  if(probe){probe.stage='compositor';probe.allocation={recordCount:resources.recordCount,tileCount:resources.tileCount,
+    referenceCapacity:resources.referenceCapacity};}
   const boundedExecution = await executeBoundedProductionTileSortAndCompositor({
     compositingPolicy,
     device,
@@ -1300,7 +1473,9 @@ export async function buildWebGpuTileListCompositor({
     // before terminal execution/output completion is known.  Clean frames
     // continue to present the cached texture through the heartbeat path.
     outputTextureOverride: null,
-    onProductionSubmitted: async ({ outputTexture: submittedOutputTexture }) => {
+    pixelObservation: !normalObservation || probe?.caseName==='O',
+    latency: normalObservation ? latency : null,
+    onProductionSubmitted: normalObservation ? null : async ({ outputTexture: submittedOutputTexture }) => {
       if (!currentTextureGuardAllowed || viewerCanvasState?.isCurrentScene?.() === false) return null;
       const cacheResult = cacheTileCompositorOutputTexture({
         canvas: viewerCanvas,
@@ -1344,6 +1519,125 @@ export async function buildWebGpuTileListCompositor({
       return { cacheResult, presentation };
     }
   });
+  if(normalObservation) {
+    if(compositingPolicy.purpose!=='interactive')throw Error('interactive:normal-policy');
+    return finishNormal(boundedExecution);
+  }
+  return finishStrict(boundedExecution);
+
+  async function finishNormal(execution) {
+    const startedAtMs=performance.now();
+    let promoted=false, lost=false,handedOff=false,faultDestroyed=false,probeWitness=null;
+    device.lost?.then(()=>{lost=true;});
+    const current=()=>{
+      if(lost||lostOutputDevices.has(device))throw Error('interactive:device-lost');
+      if(viewerCanvasState?.isCurrentScene?.()!==true)throw new InteractiveSuperseded('normal-output');
+    };
+    try {
+      if(probe){probe.stage='terminal-check';probe.executionPlan=execution.executionPlanObserver;}
+      const summary=readCompositorSummary(execution.compositorSummary),ordering=readOrderingSummary(execution.orderingSummaryRaw);
+      let terminal;
+      try {terminal=requireInteractiveTerminal(execution,resources,summary,ordering);}
+      catch(error){if(probe){probe.failureError=error;probe.failure={requestIdentity:probe.requestIdentity,origin:'terminal-validator',
+        reason:interactiveTerminalFailureReason(error)};}throw error;}
+      if(probe){probe.terminal={...terminal,executionPlan:execution.executionPlanObserver,observations:{
+        requestIdentity:probe.requestIdentity,outputPassSubmitted:execution.outputPassSubmitted,
+        outputTextureWriteCompleted:execution.outputTextureWriteCompleted,
+        compositedReferenceCount:summary.compositedReferenceCount,overflowCount:summary.overflowCount,
+        ...Object.fromEntries(['sortOrderViolationCount','droppedReferenceCount','overflowReferenceCount','overflowTileCount',
+          'unsortedFallbackTileCount','sortedReferenceCount','sourceReferenceCount'].map(k=>[k,ordering[k]]))}};probe.stage='terminal';}
+      current();
+      if(!currentTextureGuardAllowed)throw Error('interactive:presentation-owner');
+      const generation=(previousCachedOutput?.generation??0)+1;
+      const frameIdentity=summarizeWebGpuPresentationFrameIdentity({...compositorFrameIdentity,generation,outputWidth,outputHeight});
+      const candidate={device,outputTexture:execution.outputTexture,outputWidth,outputHeight,generation,
+        outputTextureIdentity:`webgpu-tile-compositor-output:${generation}:${outputWidth}x${outputHeight}`,
+        frameIdentity,requestedStateIdentity:frameIdentity,sourceRequestIdentity:viewerCanvasState.schedulerFrameState.requestIdentity,
+        presentedFrameIdentity:null,canonicalOutputCompletionReady:false,lastValidProductionOutput:false,
+        productionWorkClassification:terminal.classification,cachePromotionState:'normal-pending',cachedAtMs:performance.now()};
+      const presentationArgs={device,outputTexture:execution.outputTexture,outputWidth,outputHeight,viewerCanvasState,
+        canvasWidth,canvasHeight,frameCount:1,forceContextRefresh:true,outputGeneration:generation,
+        outputTextureIdentity:candidate.outputTextureIdentity,sourceRequestIdentity:candidate.sourceRequestIdentity,
+        frameIdentity,canonicalOutputCompletionReady:true,productionWorkClassification:terminal.classification,
+        onPresentedFrame:sample=>{candidate.presentedFrameIdentity=sample.frameIdentity;}};
+      if(probe){probe.stage='presentation';if(probe.caseName==='E'){
+        execution.outputTexture.label=probe.candidateLabel;
+        probe.actionOutput=execution.outputTexture;
+        probe.action={requestIdentity:probe.requestIdentity,operation:'destroy-candidate-texture',returned:false,
+          generation,outputTextureIdentity:candidate.outputTextureIdentity,label:execution.outputTexture.label};
+        execution.outputTexture.destroy();faultDestroyed=true;probe.action.returned=true;
+      }}
+      const presentation=await presentTileCompositorTextureToCurrentTexture({...presentationArgs,
+        normalCompletion:true,pixelObservation:probe?.caseName==='O',firstPresentationWitness:!!probe,normalProbe});
+      probeWitness=presentation.witness??null;
+      // A genuine presentation error takes precedence over subsequent stale input.
+      if(presentation.validationError!==false||presentation.queueCompleted!==true)throw Error('interactive:normal-presentation-failed');
+      current();
+      candidate.canonicalOutputCompletionReady=true;candidate.lastValidProductionOutput=true;
+      candidate.cachePromotionState='normal-terminal-promoted';
+      retainOutputCache(viewerCanvas,candidate);promoted=true;
+      if(probe){probe.stage='adopted';probe.adoption.adopted=true;}
+      if(previousCachedOutput?.device===device&&previousCachedOutput.outputTexture!==execution.outputTexture)
+        previousCachedOutput.outputTexture?.destroy?.();
+      const productionIdentity={productionGeneration:generation,presentedGeneration:generation,
+        productionFrameIdentity:frameIdentity,presentedFrameIdentity:candidate.presentedFrameIdentity};
+      const normalReceipt={schema:probe?'normal-output-probe-receipt-v1':INTERACTIVE_NORMAL_RECEIPT,status:'presented',terminalVerified:true,
+        requiredReferenceCount:terminal.requiredReferenceCount,classification:terminal.classification,
+        productionIdentity,presentation:probe?{queueCompleted:presentation.queueCompleted,validationError:presentation.validationError}:presentation,
+        pixelObservation:probe?.caseName==='O'?'observed':'unobserved',persistenceObservation:'unobserved',
+        terminalAtMs:startedAtMs,presentedAtMs:performance.now()};
+      let observed=false;
+      const probeOutput=probe?{
+        output:execution.outputTexture, // internal runner uses object identity; never serialized
+        inlineOutput:execution.textureReadback,inlinePresentation:presentation.inlinePixels,
+        witness:presentation.witness,
+        async capture(){
+          current();if(!currentOutputCache(viewerCanvas,candidate))throw Error('normal-probe:save-cache');
+          const buffer=device.createBuffer({size:execution.bytesPerRow*outputHeight,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+          let raw;
+          try{const e=device.createCommandEncoder();e.copyTextureToBuffer({texture:candidate.outputTexture},
+            {buffer,bytesPerRow:execution.bytesPerRow,rowsPerImage:outputHeight},{width:outputWidth,height:outputHeight,depthOrArrayLayers:1});
+            device.queue.submit([e.finish()]);await device.queue.onSubmittedWorkDone();current();
+            await buffer.mapAsync(GPUMapMode.READ);raw=new Uint8Array(buffer.getMappedRange().slice(0));buffer.unmap();
+          }finally{await releaseSubmittedFrameResources(device,[buffer]);}
+          const png=await captureCachedWebGpuTileCompositorOutputPng({canvas:viewerCanvas,download:false,
+            requestedStateIdentity:frameIdentity});
+          current();if(!currentOutputCache(viewerCanvas,candidate)||png.status!=='success'||
+            png.captureFreshnessKnown!==true||png.capturedOutputGeneration!==generation||png.presentedOutputGeneration!==generation)
+            throw Error('normal-probe:save-recheck');
+          return {raw,bytesPerRow:execution.bytesPerRow,png,requestIdentity:candidate.sourceRequestIdentity,generation};
+        }
+      }:null;
+      handedOff=true;
+      return {normalReceipt,...(probe?{probeOutput}:{}),executionPlanObserver:execution.executionPlanObserver,observe:async()=>{
+        current();
+        if(observed||!currentOutputCache(viewerCanvas,candidate))throw Error('interactive:diagnostic-cache');
+        observed=true;
+        const bytesPerRow=execution.bytesPerRow;
+        const readback=device.createBuffer({size:bytesPerRow*outputHeight,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+        try {
+          const encoder=device.createCommandEncoder();
+          encoder.copyTextureToBuffer({texture:execution.outputTexture},{buffer:readback,bytesPerRow,rowsPerImage:outputHeight},
+            {width:outputWidth,height:outputHeight,depthOrArrayLayers:1});
+          device.queue.submit([encoder.finish()]);await device.queue.onSubmittedWorkDone();current();
+          await readback.mapAsync(GPUMapMode.READ);
+          const textureReadback=new Uint8Array(readback.getMappedRange().slice(0));readback.unmap();current();
+          const presentation=await presentTileCompositorTextureToCurrentTexture(presentationArgs);
+          if(presentation.presentationErrorMessage)throw Error('interactive:diagnostic-presentation-failed');
+          current();
+          return finishStrict({...execution,textureReadback,transientBuffers:[],orderedReferenceBuffer:null,
+            productionPresentation:{cacheResult:{candidateCached:true,cached:true,generation,outputTextureIdentity:candidate.outputTextureIdentity,
+              invalidatedOnDeviceChange:false},presentation}},candidate);
+        } finally {await releaseSubmittedFrameResources(device,[readback]);}
+      }};
+    } finally {
+      if(!handedOff)await probeWitness?.release();
+      await releaseSubmittedFrameResources(device,[...execution.transientBuffers,
+        execution.orderedReferenceBuffer,...(promoted||faultDestroyed?[]:[execution.outputTexture])]);
+    }
+  }
+
+  async function finishStrict(boundedExecution, observedNormalOutput = null) {
   const {
     outputTexture,
     bytesPerRow,
@@ -1467,6 +1761,9 @@ export async function buildWebGpuTileListCompositor({
     currentCacheCandidate?.outputTexture === outputTexture &&
     currentCacheCandidate?.generation === cacheResult?.generation;
   const previousLastValidCacheAvailable =
+    // A normal observation verifies an already adopted output. Its predecessor
+    // was released at adoption and is never a rollback target for this phase.
+    observedNormalOutput === null &&
     previousCachedOutput?.outputTexture != null &&
     previousCachedOutput?.canonicalOutputCompletionReady === true &&
     previousCachedOutput?.lastValidProductionOutput === true;
@@ -1481,6 +1778,8 @@ export async function buildWebGpuTileListCompositor({
       deviceChanged: cacheResult?.invalidatedOnDeviceChange === true
     });
   let outputTextureCachedForHeartbeat = false;
+  if (observedNormalOutput && !currentOutputCache(viewerCanvas,observedNormalOutput))
+    throw Error('interactive:diagnostic-cache-changed');
   if (viewerCanvas && outputTextureCacheDecision.promoteCandidate && viewerCanvasState?.isCurrentScene?.() !== false) {
     currentCacheCandidate.canonicalOutputCompletionReady = true;
     currentCacheCandidate.productionWorkClassification =
@@ -1506,7 +1805,7 @@ export async function buildWebGpuTileListCompositor({
     cacheResult.policyNeutralPresentationContract =
       policyNeutralPresentationContract;
     if (outputTextureCacheDecision.retainPrevious) {
-      viewerCanvasTileCompositorOutputState.set(
+      retainOutputCache(
         viewerCanvas,
         previousCachedOutput
       );
@@ -3043,7 +3342,7 @@ export async function buildWebGpuTileListCompositor({
   const lodStreamingRemainsDisabled = true;
 
   for (const buffer of [...transientBuffers, orderedReferenceBuffer]) {
-    if (typeof buffer.destroy === 'function') {
+    if (typeof buffer?.destroy === 'function') {
       buffer.destroy();
     }
   }
@@ -3786,4 +4085,5 @@ export async function buildWebGpuTileListCompositor({
         : 'webgpu-tile-list-compositor-did-not-consume-gpu-owned-tile-list'
     })
   };
+}
 }

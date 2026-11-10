@@ -24,6 +24,9 @@ LOCAL += ('smoke_step122_aligned_capture.py', 'smoke_step122_aligned_wrapper.mjs
           'smoke_step122_runtime_connection.mjs')
 LOCAL += ('step122_sort_fixture.mjs', 'smoke_step122_sort_alignment.mjs')
 LOCAL += ('normal_range_capture.py', 'smoke_step122_normal_on.mjs', 'smoke_step122_normal_capture.py')
+LOCAL += ('compare_step123_small.mjs','compare_step123_reset.py','smoke_step123_small_numeric.mjs',
+          'smoke_step123_reset_images.py','smoke_step123_app.mjs','smoke_step123_cache.mjs',
+          'smoke_step123_small_diagnostic.mjs','step123_interactive_fixture.mjs')
 
 
 def require(ok, reason):
@@ -47,6 +50,13 @@ def safe_path(path):
     p = Path(path)
     require(p.is_absolute() and '..' not in p.parts, 'absolute_path')
     require(all(not q.is_symlink() for q in (p, *p.parents)), 'symlink')
+    return p
+
+
+def candidate_directory(path, *, normal=False):
+    p = safe_path(path)
+    roots = (REPORTS, REPORTS.parent/'step123') if normal else (REPORTS,)
+    require(p.is_relative_to(REPORTS) or (normal and p != roots[1] and p.is_relative_to(roots[1])), 'candidate_output_scope')
     return p
 
 

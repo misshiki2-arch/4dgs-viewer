@@ -27,8 +27,10 @@ export async function buildNativeWebGpuProductionTileInput({
   device,
   workset,
   stateGpuResources,
-  projectionParams
+  projectionParams,
+  latency = null
 } = {}) {
+  latency?.start('tileHost');
   const recordCount = workset?.candidateIndices?.length ?? 0;
   const sourceWorksetResourceIdentity = workset?.contract?.resourceIdentity ?? null;
   const sourceStateResourceIdentity = stateGpuResources?.resourceIdentity ?? null;
@@ -217,8 +219,11 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   pass.dispatchWorkgroups(Math.max(1, Math.ceil(recordCount / 64)));
   pass.end();
   device.queue.submit([encoder.finish()]);
+  latency?.end('tileHost');
   if (typeof device.queue.onSubmittedWorkDone === 'function') {
+    latency?.start('tileQueueWait');
     await device.queue.onSubmittedWorkDone();
+    latency?.end('tileQueueWait');
   }
   for (const buffer of [projectionBuffer, paramsBuffer]) {
     if (typeof buffer.destroy === 'function') buffer.destroy();

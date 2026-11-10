@@ -1,3 +1,4 @@
+import {validPopulationMapping} from './common_4dgs_population_semantic_comparison_contracts.js';
 import {
   POPULATION_SEMANTIC_ACTUAL_PROVENANCE,
   POPULATION_SEMANTIC_COMPARISON_CONTRACT_NAME,
@@ -455,8 +456,10 @@ export function buildPopulationAlignedSemanticExpectedRecord({
   raw,
   srcIndex,
   buildConfig,
-  projectionParams
+  projectionParams,
+  rasterConvention = 'cuda'
 } = {}) {
+  if (!['cuda','native-center-depth'].includes(rasterConvention)) throw Error('raster-convention');
   const xyzDim = Number(raw?.xyzDim);
   const opacityDim = Number(raw?.opacityDim);
   const scaleXYZDim = Number(raw?.scaleXYZDim);
@@ -622,7 +625,9 @@ export function buildPopulationAlignedSemanticExpectedRecord({
       cudaTileRect != null
     );
   const rasterEligible = rasterEligibilityEvidenceValid && temporalEligible &&
-    cameraPosition[2] > 0.2 &&
+    (rasterConvention==='cuda' ? cameraPosition[2]>0.2 : cameraPosition[2]>1e-6 &&
+      projectedCenter[0]>=0&&projectedCenter[0]<projection.canvasWidth&&
+      projectedCenter[1]>=0&&projectedCenter[1]<projection.canvasHeight&&expectedAlpha>0) &&
     determinant !== 0 &&
     Number.isInteger(radius) && radius > 0 &&
     cudaTileRect?.nonEmpty === true;
@@ -721,7 +726,8 @@ export function buildPopulationAlignedSemanticExpectedRecord({
 }
 
 export function buildExplicitPopulationChunkIndices(inputContract) {
-  if (inputContract?.status !== 'ready') return new Uint32Array(0);
+  if (inputContract?.status !== 'ready'||!validPopulationMapping(inputContract)) return new Uint32Array(0);
+  if(inputContract.sourceIndices)return Uint32Array.from(inputContract.sourceIndices);
   return Uint32Array.from(
     { length: inputContract.appliedRangeCount },
     (_, localRow) => inputContract.appliedRangeStart + localRow
@@ -1190,7 +1196,7 @@ export function comparePopulationAlignedSemanticChunkEvidence({
                 stageMismatches,
                 rowIdentityValid:
                   coverage.coverageComplete === true &&
-                  srcIndex === inputContract?.appliedRangeStart + localRow &&
+                  srcIndex === (inputContract.sourceIndices?.[localRow] ?? inputContract?.appliedRangeStart + localRow) &&
                   legacyActual?.row === localRow
               })
             : 'mismatch';
@@ -1274,7 +1280,7 @@ export function comparePopulationAlignedSemanticChunkEvidence({
     )
   );
   const blockedReasons = [];
-  if (inputContract?.schemaVersion !== POPULATION_SEMANTIC_COMPARISON_SCHEMA_VERSION) {
+  if (!validPopulationMapping(inputContract)) {
     blockedReasons.push('input-contract-schema-drift');
   }
   if (inputContract?.contractName !== POPULATION_SEMANTIC_COMPARISON_CONTRACT_NAME) {
@@ -1293,6 +1299,7 @@ export function comparePopulationAlignedSemanticChunkEvidence({
       stageSummaries,
       scope: 'single-chunk',
       rangeStart: inputContract?.appliedRangeStart,
+      sourceIndices: inputContract?.sourceIndices,
       rangeCount: requestedCount,
       chunkIndex
     })
