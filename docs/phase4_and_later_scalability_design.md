@@ -1,7 +1,7 @@
 # Phase 4以降のscalability・streaming・科学可視化設計
 
-更新日: 2026-10-30 JST（SOG v3提案のblind属性・公開状況を訂正し、Spark Radix・GaussianSplineを未採用候補として追加。Kopanas・既存10月文献を維持）
-状態: 将来設計候補。現在の作業範囲とfreezeは[現在地正本§24](phase3_current_state.md#step122-adopted-range)に従う。本書はPhase 4開始、一般freeze解除、新Step、実装、外部方式の採用を認可しない。
+更新日: 2026-11-06 JST（§9.12へ外部4件を未採用参考候補として追加。既存文献と契約を維持）
+状態: 将来設計候補。現在の作業範囲とfreezeは[現在地正本§24](phase3_current_state.md#step122-adopted-range)と[Step123現在地§25](phase3_current_state.md#step123-interactive-scope)に従う。本書はPhase 4開始、一般freeze解除、新Step、実装、外部方式の採用を認可しない。
 
 ## 1. この文書の目的
 
@@ -341,6 +341,8 @@ SuperSplat独自のProjectedSplatRendererと、そこから利用するEngine Co
 版・licenseの未確認を埋めるための追加探索や移植は行っていない。将来利用時の版固定・license確認は
 別途必要であり、この台帳は導入・再配布の許諾判断ではない。Phase 3の比較条件は
 [比較候補節](phase3_webgpu_backend_design.md#issue-40-comparison-candidates)を参照する。
+
+<a id="phase4-common-evaluation"></a>
 
 ### 9.2 採用前の共通評価軸
 
@@ -753,6 +755,175 @@ Viewerへの効果は未検証である。受取り側の候補評価としてSe
 frame属性列、固定次数運動表現との比較は未検証案であり、現Viewerが毎frame全位置転送を要するとは仮定しない。
 G1は接線方向の幾何学的接続であり、元SPH軌跡や時刻に対する速度・物理量の厳密保存を保証しない。
 学習方式・converterの定式化、制御点生成、追加学習、SPL4再設計は対象外とする。
+
+<a id="tracked-4dgs-reference"></a>
+
+### 9.9 時間対応Gaussian列の参考事例（未採用・本Viewerで未実装／未実測）
+
+**投稿者の自己報告。** Donovan Hutchence / @slimbuck7による自作4DGS実験を、
+[ユーザー提供投稿の確認メモ](../../reports/webgpu-4dgs-viewer/tracked-4dgs-20261102-docsync1/tracked-4dgs-20261102-docsync1-source-note.md)に基づいて登録する。
+scene 10,000 Gaussian・うち顔5,000、1.4MPのRaspberry Pi global-shutter camera 10台、
+frame間追跡が圧縮に役立つという説明は投稿者の自己報告であり、本Viewerの再現結果ではない。
+揺れへのfilter／smoothingは検討段階で、原因・追跡精度・圧縮率・平滑化の効果は未確認。
+原投稿URL・絶対公開日時・動画・再構築方式・公開code／版／licenseも未確認であり、不存在とは断定しない。
+メモ確認日は2026-11-02 JSTで、相対時刻から公開日を補わず、固定65,536点との品質・性能比較や削減率を作らない。
+
+**公式repository上の設計議論。** [SuperSplat Discussion #672](https://github.com/playcanvas/supersplat/discussions/672)
+（表示著者slimbuck、表示開始日2025-11-20）は、中間形式と編集・配信を接続する提案である。
+相談役・CODEXの本文確認日は2026-11-02 JST。群内の同じGaussianを同じindexへ置き、基準I-frameの
+属性をP-frameで更新する案で、各frameを完全なPLYとする案と、変更属性だけを持たせる案を議論している。
+runtime形式の詳細はTODOであり、実装済みcodec、全時系列の永続ID、直前frameとの差分仕様とは扱わない。
+投稿のpipelineがこの提案やSOGの時間拡張を実装した根拠ではなく、[SOG v3の既存記録](#sog-v3-candidate)も変更しない。
+
+**Viewer側の未検証応用案。** [ResStreamGS](#literature-20261027-candidates)、
+[SplatStream](#splatstream)、[GaussianSpline](#literature-20261030-candidates)の既存比較材料へ接続する。
+以下は上流の実証ではなく、Section 5〜8の責務に沿った将来の受取り・復元・表示・検証の観点である。
+
+- 時間対応（Section 5／6）：配列位置、Gaussian identity、SPH物理粒子identityは別である。
+  frame群／window境界、追加・削除、並べ替え、chunk／LoDによる一対多・多対一での対応保持は将来確認する。
+- 復元と常駐（Section 6／7）：keyframe、属性ごとの不変部分／更新部分、復元依存、random seek、
+  区間境界の連続性を扱う。必要なbase／更新が欠けた状態を完全復元としない。
+  true 4D parameterを常駐させ時刻評価する経路と、frameごとの3D属性列／更新経路は別方式として比較する。
+  投稿の「4DGS」がCorrectedと同じ4次元共分散表現やSPL4互換かは未確認であり、現Viewerが毎frame全属性を転送するとは仮定しない。
+- 表現と科学データ（Section 8）：差分表現だけでlosslessとはせず、量子化・数値表現・復元誤差を分ける。
+  smoothingは各時刻の位置・形状等を変え得るため、保存形式だけの変更と区別する。
+  原本／canonical入力、表示用派生payload、科学属性・provenanceの分離を維持し、見た目の時間的一貫性を
+  SPH軌跡・速度・圧力等の保存保証にしない。
+
+将来評価はSection 9.2／10を再利用し、encoded／decoded／resident／temporary bytes、転送量、
+decode／復元／upload時間、seek時の復元cost、画像・時間方向の不連続／誤差、ID・time・科学属性保持を区別する。
+必要性はSection 3.2のreal-time不成立時の再評価に従属し、具体bench・閾値・優先順位を新設しない。
+codec・ID幅・GOP長・schema・API・buffer方式は未決のまま。撮影rig、tracking／training、smoothing法、
+direct converterの定式化をViewerの新機能要件にせず、SPH直接変換をViewer Phase 5と呼ばない。
+この登録はPhase 4開始、一般freeze解除、実装・研究実行を認可せず、Corrected採用範囲・採用B／SPL4／CUDA、
+Step21・完了済みStep122・別作業のStep123設計／4文書同期を変更しない。
+
+<a id="faltwerk-temporal-codec-candidate"></a>
+
+### 9.10 Faltwerk：時間圧縮・復号・シークの参考実装（未採用・本Viewerで未実装／未実測）
+
+相談役取得・CODEX保存資料確認日: 2026-11-04 JST。[一次資料台帳](../../reports/webgpu-4dgs-viewer/faltwerk-20261104-docsync1/faltwerk-20261104-docsync1-source-record.json)の
+公式API取得commitと同一版の[README](https://github.com/edrethardo/Faltwerk/blob/d49a896f650a740b5c8006a52d87bca793307fce/README.md)、[形式仕様](https://github.com/edrethardo/Faltwerk/blob/d49a896f650a740b5c8006a52d87bca793307fce/docs/format-falt.md)、
+[web README](https://github.com/edrethardo/Faltwerk/blob/d49a896f650a740b5c8006a52d87bca793307fce/web/README.md)、[LICENSE](https://github.com/edrethardo/Faltwerk/blob/d49a896f650a740b5c8006a52d87bca793307fce/LICENSE)、[THIRD_PARTY](https://github.com/edrethardo/Faltwerk/blob/d49a896f650a740b5c8006a52d87bca793307fce/THIRD_PARTY.md)を全文確認し、保存byteを照合した。
+以下の公開構成・検証結果は公式文書の説明／自己報告であり、全source監査・独立再現ではない。
+研究prototypeとして、形式、Python参照codec、TypeScript decoder、WebGPUでの曲線評価、
+同一camera／timelineの比較viewerと合成fixture検証が公開されていることを参考価値とする。
+本Viewerへの適合・性能優位・実scene再現性は未検証である。
+
+**形式と復元責務。** 形式仕様は2026-11-02にCurveStream-GS／`.csgs`からFaltwerk／`.falt`へ改称し、
+新magic `FALT`と旧`CSGS`の読取りを区別する。旧形式読取りの維持を新しい全version／flagの動作確認とはしない。
+READMEの32 frame区間は説明例であり、仕様は区間長をheaderに持つ。本ViewerのGOP長や形式唯一の固定長に採用しない。
+製品名の変更とbitstream version／flagsは別のidentityである。
+web READMEの処理は、TypeScript Workerで区間を復号→GPUへupload→各時刻の曲線をcomputeで評価する分担である。
+「WebGPU decoder」という呼称からbitstream全体をGPUで復号すると推論しない。
+
+形式仕様§1のkey区間は前区間を参照せず開始できる一方、non-key区間には前区間の復号状態が必要で、欠落時は拒否する。
+時刻指定ができること、任意区間から独立開始できること、先行復号が不要であることは同義ではない。
+key interval、保持済み状態、cacheの有無によってseek時の仕事量が変わる点をSection 6／7と以下の評価へ接続する。
+
+**一致保証の範囲と記載差。** Python／TypeScriptのbit-exactは、公式が合成fixtureに対して報告した範囲に限る。
+量子化・制御点選択前の元float属性のlossless復元、GPU f32曲線評価／描画画像のbit-exact、
+本Viewerや実sceneの再現性へ拡張しない。形式仕様§1がlosslessとするのは格納された整数の領域であり、前処理の量子化等は別である。
+v6 B-spline節（仕様§11）はWGSL経路をブラウザで実行していないと明記し、v3/v4/v5のpred/follow/rescaleは
+TSへ移植するまで拒否すると記す。一方、同仕様§8〜10は移植・fixture一致を記し、web READMEはversion 1〜6対応を説明する。
+この同一固定版内の記載差は未解消として保持し、実装の対応version／flag組合せやブラウザでの成立を確定しない。
+公開benchmarkの網羅確認、性能優位、WebGL2対応、特定実scene条件の再現も今回の保存資料だけから断定しない。
+未確認を不存在へ読み替えない。
+
+**利用条件の確認範囲。** root LICENSEのcodeはMIT、third-party datasets／modelsはその対象外との記載を確認した。
+依存全体・再配布条件の監査や法務判断は未実施で、参照登録をcodec導入・移植・再配布の承認にはしない。
+
+**Viewer側の未検証応用案。** [GaussianSpline](#literature-20261030-candidates)の時間表現、
+[ResStreamGS／TETRIS-4DGS](#literature-20261027-candidates)の復元・圧縮、
+[時間対応Gaussian列](#tracked-4dgs-reference)のidentity境界へ接続し、Section 9.2／10の評価軸を再利用する。
+重複した方式ランキングや新たな必須benchmark・数値閾値を設けず、次を比較観点とする。
+
+- 圧縮前からの属性／画像／時間方向の誤差、Python／TypeScript等の復号実装間の一致、GPU曲線評価の数値誤差を分ける。
+- cacheなし／あり、key／non-key、前進／後退／大きな時刻移動を区別し、取得bytes、必要復号区間数、
+  decode／復元／upload時間、CPU／GPUの一時・常駐容量、表示到達時間を評価する。
+- 区間境界の連続性、追加／削除、Gaussian ID／元source ID／粒子IDとtime identityの対応を確認候補とする。
+  形式内のsplat IDをSPH粒子identityの保証へ置換しない。
+
+Section 8のcanonical入力、表示用派生payload、科学属性の分離を維持する。SPL4／true4D共分散表現への直接互換、
+任意の既存4DGSの汎用変換、SPH軌跡／速度／圧力等の保持は保証しない。撮影、学習、mesh変換をViewerの実装要件にしない。
+必要性はSection 3.2とPRGに従い、具体codec・schema・API・buffer構成や採用Stage・優先順位は変更しない。
+この独立した候補登録はPhase 4開始・一般freeze解除・実装を認可せず、Phase 3／Step123、完了済みCorrected／Step122、
+採用B／SPL4／CUDAと既存契約を変更しない。
+
+<a id="renderer-bench-measurement-reference"></a>
+
+### 9.11 3dgs-renderer-bench：ブラウザ描画の測定方法の参考（未採用・本Viewerで未実測）
+
+保存資料確認日: 2026-11-05 JST。[一次資料台帳](../../reports/webgpu-4dgs-viewer/renderer-bench-20261105-docsync1/source-record.json)に
+固定した公式commitの[README](https://github.com/WilliamLiu-1997/3dgs-renderer-bench/blob/6e2d4a25f92f0054b1c0bf6a14b00c7f6582113d/README.md)、[harness計測定義](https://github.com/WilliamLiu-1997/3dgs-renderer-bench/blob/6e2d4a25f92f0054b1c0bf6a14b00c7f6582113d/harness/README.md)、
+[lab利用・互換性説明](https://github.com/WilliamLiu-1997/3dgs-renderer-bench/blob/6e2d4a25f92f0054b1c0bf6a14b00c7f6582113d/lab/README.md)、[公開run検証記録](https://github.com/WilliamLiu-1997/3dgs-renderer-bench/blob/6e2d4a25f92f0054b1c0bf6a14b00c7f6582113d/report/validation.json)を根拠とする。
+William Liu氏による静的3DGSの複数ブラウザrenderer比較であり、[GSL](#issue-40-scalability-candidates)も
+[同じGitHubアカウントの公開repository](https://github.com/WilliamLiu-1997/Gaussian-Splat-Lite)である。独立第三者評価とは呼ばず、
+[Spark Radix開発側の既出比較](#literature-20261030-candidates)とは別の外部公開測定として参照する。
+公開規模はvalidation.jsonのv5（nine-backends-four-views-one-frame-in-flight-v5）、9 backend構成・81 runsに従う。
+README類に残る8構成の列挙と混ぜない。Apple M5 Pro上の静的PLY／SH3入力の結果であり、
+RTX機・動的4DGS・本Viewerの速度や画質へ外挿せず、性能順位表は転記しない。
+
+**再利用したい測定手順。** 共通入力、camera軌道、物理解像度、静止／移動、warm-upを揃え、
+frame間隔の分布と実効設定・版・生結果を結び付ける点をSection 9.2／10.4の参考にする。
+設定を可能な範囲で揃えても、各実装の投影・culling・sort精度等の差は残り、画像一致を保証しない。
+GPU処理中のframeは最大1件で、前frameのGPU完了後に次を提出する。FPSはframes／sampled time、
+P50／P95は連続するframeの提出間隔の分位値であり、画面提示時刻や要求から対応frameまでの遅延ではない。
+camera移動と非同期sortはその間も進み、移動時の計測描画は毎回最新sortを待たない。
+labのSPZ入力は共通PLYへの変換後に比較し、変換時間を分離する範囲で、native SPZ loaderの比較ではない。
+
+**容量指標の境界。** CPU値はGC後のmain／live WorkerのJS heap、ArrayBuffer／external backing storage、
+live WorkerのWASM capacityの会計上の合計であり、重複除去した物理常駐量やprocess RSSではない。
+明示的GPU割当はlive buffer・texture・renderbufferの容量を別集計し、計測query bufferを除く。
+driver overhead、alignment、swapchain、residencyは未測定で、Appleの統合メモリ上の値を独立VRAM使用量へ読み替えない。
+
+**本Viewerへの将来案。** 同条件の速度と画像に加え、要求から対応frameの提示までの遅延、
+sort結果のcamera世代、保存対象と提示frameの対応を合わせて見る。これはViewer側の未検証評価案であり、
+公開ベンチが既にこの対応を検証したという主張ではない。固定CUDA参照・操作profileの正しさの受入基準を
+外部順位で置換せず、新しい必須試験・閾値・方式採用を設けない。実サイト／計測codeの監査・独立追試は未実施。
+必要性はSection 3.2とPRGに従い、Phase 4開始・一般freeze解除・実装・研究実行を認可しない。
+Corrected採用範囲、採用B、完了済みStep122、別責務のStep123操作カメラ／無操作起動CPU検証の状態は変更しない。
+
+<a id="literature-20261106-candidates"></a>
+
+### 9.12 AbacusGS／GSPIM／GSCV++／UnityGaussianSplatting 2.0（未採用・本Viewer未実装／未実測）
+
+一次資料確認日: 2026-11-06 JST。以下は論文の主張・公開実装の参考登録であり、本Viewerでの再現結果ではない。
+[小さいsource記録](../../reports/webgpu-4dgs-viewer/phase3/step123/step123-docsync2/phase4-source-record.md)に根拠箇所と利用条件の確認範囲を残す。
+既存[共通評価軸](#phase4-common-evaluation)とSection 10へ接続し、方式ランキング、必須benchmark、採用codec/API/schemaを新設しない。
+
+| 対象・確認版 | 一次資料と公開codeの確認範囲 |
+|---|---|
+| AbacusGS v1 | [論文](https://arxiv.org/html/2611.01534v1) Abstract、§3.3–3.4、§4.2/Table3、§4.4/Table6、§4.5。本文はcode公開予定。公開済み実装・そのlicenseは未確認 |
+| GSPIM v2 | [論文](https://arxiv.org/html/2611.04804v2) III、VI-C、VII-A。[公開repository](https://github.com/MAdrid1011/GSPIM)とroot MIT licenseを確認。論文全結果との対応・依存物全体の利用条件は未監査 |
+| GSCV++ v2 | [論文](https://arxiv.org/html/2611.05359v2) Introduction、V-A、V-B4/TableII/III。確認した論文内に作者codeへの案内は見当たらず、公開実装・licenseは未確認（不存在とは断定しない） |
+| UnityGaussianSplatting v2.0.0 | [release](https://github.com/aras-p/UnityGaussianSplatting/releases/tag/v2.0.0)と同tagのroot MIT licenseを確認。aras-pの外部公開実装でありUnity公式製品ではない。依存物・本Viewer移植の監査は未実施 |
+
+**AbacusGS — 順序近似。** box内の格納順／逆順を用いper-splat sortingを減らすが、可視boxのsortは残り、
+order-aware fine-tuningが必要な静的3DGS方式。Table3のframe時間はCPU orderingで26.8→6.0ms、
+GPU orderingで3.8→2.6msと比較条件が異なる。約4.47倍を本Viewerへ外挿しない。
+ブラウザ例もdesktop CPU throttleとdesktop GPUであり、実携帯機評価ではない。品質差・近似順序を速度と分け、
+true4D状態／動的配置への適合は未検証とする。fine-tuningをViewerや直接変換の必須責務へ追加しない。
+
+**GSPIM — 属性ロード前の時間選別と再利用。** 時間的に有効な集合を先に選別し、window内の属性と安定集合のsortを再利用する参考。
+属性再利用と近似sortの画像誤差を分ける。論文は小さい深度変化でも近接Gaussianの順序交換が起こり得ることを扱う。
+4.15倍はAGX Orin較正GPUモデル・実測GPU段階・PIM cycle simulation等による評価で、通常WebGPU実測ではない。
+camera変更・時刻jumpによる再利用失効と誤差の検査は本Viewer側の将来評価案であり、適合済みではない。
+
+**GSCV++ — 3DGS時系列の属性画像圧縮。** 属性を2D mapへ配置し標準動画codecで圧縮する。
+[Faltwerk](#faltwerk-temporal-codec-candidate)の時間曲線／区間復元、[TETRIS-4DGS](#literature-20261027-candidates)のtrue4Dパラメータ圧縮とは対象表現が異なる。
+入力追跡情報を必須としない説明を、SPH粒子identity保持へ読み替えない。復号0.50/14≒0.035秒は属性画像1枚当たりの平均で、
+約30FPSの説明は属性間の並列復号を前提とする。GS1frame全体やbrowser end-to-endの実測ではない。
+GOP依存・seek、属性復元と画像／科学属性の誤差、decode→upload→表示の費用を既存軸で別々に評価する。
+
+**UnityGaussianSplatting 2.0 — 外部renderer参考。** 複数objectのglobal sortingと、sort不要のstochastic rendering／temporal-reprojection filterを公開している。
+作者はVR/XR実機を持たず経路の破損可能性を述べている。VR/XR、true4D、科学属性の適合を保証せず、外部出力を固定CUDA正解基準へ置換しない。
+時間filterの品質・履歴依存を含む本Viewerでの有用性は未検証である。
+
+必要性はSection 3.2とPRGに従う。これらをStep123の依存・成功条件、Phase4開始・優先実装へ昇格させない。
+既存SOG v3／Spark Radix／GaussianSpline／時間対応例／Faltwerk／renderer-benchの記録、architecture・Stage・acceptanceは維持する。
+canonicalな4DGS入力と科学属性を置換せず、再構成学習とSPH直接変換の内部設計はそれぞれ別ownerのまま。
+公開codeやroot licenseの確認だけで導入・再配布を認可しない。
 
 ## 10. acceptance contract
 
