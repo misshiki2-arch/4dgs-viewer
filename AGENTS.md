@@ -13,6 +13,12 @@ The long-term development goal is to evolve the GPU path step by step without br
 - Viewer Phase and Step identifiers remain local to this repository and must not be reused for the direct converter or the research program.
 - LOD, streaming, and compression are not current mandatory implementations. Re-evaluate them as separately authorized responsibilities only if measured real-time use does not hold.
 
+## Viewer phase responsibilities
+
+- Phase 3 owns normal WebGPU rendering and operation/display/save correctness. Phase 4 covers scalability and acceleration with the existing quality, approximation-error, resource and necessity criteria.
+- Viewer Phase 5 **Scientific Visualization（科学可視化）** is a user-approved future planning scope for displaying and querying directly converted SPH data in free-viewpoint and time-series use. Its policy and evaluation boundary are owned by [the Phase 5 design section](docs/phase4_and_later_scalability_design.md#viewer-phase5-scientific-visualization).
+- This planning approval starts no implementation or Step and changes neither Phase 3/4 acceptance nor Step124. Converter research and acceptance follow their own plan; Viewer phase order is not a prerequisite for them. Viewer Phase 5 is distinct from direct conversion itself and from Corrected's Phase 5.
+
 ## Scope of this file
 This file defines repository-wide rules.
 Use this file for project-level instructions that should remain valid across multiple steps.

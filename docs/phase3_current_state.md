@@ -83,6 +83,11 @@ direct converterとはcanonical format、manifest、provenance、粒子identity�
 LOD、streaming、compressionは現在の必須実装ではなく、real-time利用が実測上成立しない場合に限り、
 別途認可する独立責務として再評価する。
 
+将来のViewer Phase区分と承認済みのPhase 5「科学可視化」は
+[将来設計書§3.3](phase4_and_later_scalability_design.md#viewer-phase5-scientific-visualization)を参照する。
+直接変換結果の表示・照会を扱う計画上の位置付けであり、Phase 3の現在地・完了条件、Phase 4の既存評価、
+既存Stepの記録・進行中のStep124を変更せず、実装開始を認可しない。
+
 ## 3. 維持する責務分担
 
 - WebGPU は将来の標準 production backend を所有する。

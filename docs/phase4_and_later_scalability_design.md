@@ -1,7 +1,7 @@
 # Phase 4以降のscalability・streaming・科学可視化設計
 
-更新日: 2026-11-06 JST（§9.12へ外部4件を未採用参考候補として追加。既存文献と契約を維持）
-状態: 将来設計候補。現在の作業範囲とfreezeは[現在地正本§24](phase3_current_state.md#step122-adopted-range)と[Step123現在地§25](phase3_current_state.md#step123-interactive-scope)に従う。本書はPhase 4開始、一般freeze解除、新Step、実装、外部方式の採用を認可しない。
+更新日: 2026-11-11 JST（§3.3へ承認済みのViewer Phase 5方針を同期。§9の調査履歴・直前のPlayCanvas同期と既存契約を維持）
+状態: 将来設計。§3.3のPhase 5名称・責務・評価範囲は計画として承認済みで、具体手段・外部方式は将来候補。現在の作業範囲とfreezeは[現在地正本§24](phase3_current_state.md#step122-adopted-range)と[Step123現在地§25](phase3_current_state.md#step123-interactive-scope)に従う。本書はPhase 4・5開始、一般freeze解除、新Step、実装、外部方式の採用を認可しない。
 
 ## 1. この文書の目的
 
@@ -112,6 +112,43 @@ LOD、streaming、compressionは現在の必須実装ではない。real-time利
 | exact full-scene | 全source populationの正しさを証明する | silent omissionなし、CUDA full-scene比較合格 |
 | progressive exact | 表示途中は不完全でも、最終的にexactへ収束する | missing / inflightを明示し、収束後にexact gate合格 |
 | budgeted LOD | device / network budget内で対話性能を得る | 近似内容、品質誤差、物理量誤差、poppingを別評価 |
+
+<a id="viewer-phase5-scientific-visualization"></a>
+
+### 3.3 Viewer Phase 5「科学可視化」（計画上の方針承認・未着手）
+
+Viewer Phase 3は通常WebGPU描画と操作・保存の正しさ、Phase 4は大規模化・高速化と各手法の
+品質・資源評価を従来の条件で扱う。Viewer Phase 5は、直接変換されたSPHデータを研究者が
+自由視点・時系列で読み解くための**表示・照会**を担う。今回承認されたのは名称・責務・評価範囲であり、
+Phase 3・4の合否・完了条件、Phase 4の既存近似誤差評価、進行中のStep124へ加除しない。
+
+program全体の目的とownerは§1で参照するPRG-GOAL／ROLE／IFACE／PHASE／REALTIMEに従う。
+SPH直接変換研究そのものをViewer Phase 5へ編入せず、converter・研究program・Corrected独自のPhaseと
+番号・責務を共有しない。converterの研究進行・受入れにViewerのPhase順序を課さない。
+引渡しには[§8の科学属性・identity・由来の明示契約](#8-compressionと科学データの保護)を用いる。
+
+| 評価のowner | 評価する対象 |
+|---|---|
+| 直接変換研究側 | 元のSPH場と変換後に再構成した物理場の同一位置・時刻での誤差、粒子・時刻の対応、データ効率。画像の見た目を物理誤差の代用にしない |
+| Viewer Phase 5 | 選んだ物理量が伝達関数に従って色・不透明度に対応すること、重要時刻・領域の候補を自由視点で確認できること、表示箇所から元の粒子・時刻・値を照会できること |
+
+Viewerの表示・照会評価を、重要候補を抽出する手法の精度や物理場の再構成誤差評価と混同しない。
+Phase 4のLOD・圧縮等が加える近似誤差の評価は§3.2／§10のまま維持する。
+[§11 Stage 6](#stage-6-evaluation-and-scientific-interaction)の属性選択、閾値、断面、probe、時刻比較等は
+この目的に使える将来の手段であり、列挙したすべてを必須機能にはしない。
+
+**流跡線（pathline）の表示候補:** 同一粒子IDの位置を時刻順に結び、例えば各時刻の圧力をその位置に沿って
+色で示す。瞬間の速度場の流線や、集約されたGaussianの中心軌跡とは区別する。
+元粒子との対応と時系列位置を利用できることが前提であり、採否・描画手法・詳細な合格値は未決。
+Spaghetti Splatting等の外部方式の採用・実装や、Phase 3・4の完了条件を意味しない。
+
+**根拠と決定の区別:** 科研費基盤研究（C）研究計画調書 `s-14_20260831_isshiki_v4.pdf` の本文1–2頁は
+1粒子1 Gaussianを基準とする直接変換の目的と、表示側LOD・streaming・描画高速化をその研究範囲外とする境界、
+本文3–4頁は物理場の評価、粒子・時刻の逆引き、物理量と伝達関数による表示、重要時刻・領域候補の自由視点確認を根拠とする。
+これは[今回の同期命令](../../reports/webgpu-4dgs-viewer/phase5-scivis-docsync1/phase5-scivis-docsync1-instruction.txt)に記された
+相談役の原本照合（`G:/マイドライブ/work/研究/科研費/R8/基盤C/`）による。CODEXはWSLから原本を直接読めておらず、
+原本をrepositoryへ転載しない。**Viewer Phase 5の命名と流跡線候補は今回のユーザー決定**であり、申請書の記載と区別する。
+具体実装・新Step・機能受入れは今回の承認に含まれない。
 
 ## 4. 推奨するdata-plane architecture
 
@@ -266,14 +303,16 @@ display payloadを小さくする。4DGS Viewerがシミュレーション結果
 
 ### Scientific payload
 
-- particle / source ID
+- particle / group / source ID
 - time identity
 - velocity、pressure、density、vorticity等の物理属性
 - coordinate / unit metadata
-- original sourceへの対応
+- original sourceへの対応とprovenance
 
 Scientific payloadは、用途に応じてlosslessまたは明示的error-boundedとする。
 表示用SHを削減したことと、物理量を欠落・量子化したことを同じ扱いにしない。
+直接変換結果は、これらの物理属性・単位・座標・粒子／グループID・時刻・由来をcanonical format／manifestの
+明示契約でViewerへ渡す。[Phase 5の表示・照会](#viewer-phase5-scientific-visualization)はこの対応を利用する。
 
 SPL4 v2は現在、record-majorの全属性を一括parseする。将来形式では、SPL4の
 semantic recordを直ちに捨てず、manifest / index / chunk payloadを外側へ加える
@@ -509,6 +548,7 @@ CUDA rendererをproduction Viewerにしない。
 形式をそのままcanonical 4D formatにするのではなく、manifest、chunk descriptor、
 global splat budget、progressive loadの設計を参考にする。
 形式versionと科学属性への接点は[未採用のSOG v3候補](#sog-v3-candidate)を参照する。
+Engine v2.24.0の[LCC2直接読込み](#lcc2-engine-candidate)も同じstreaming比較の対象候補とする。
 
 #### A LoD of Gaussians
 
@@ -536,32 +576,58 @@ CUDA / exact WebGPU / WebGL2の差、projected anisotropy、overdraw、sort inst
 
 SOG、Streamed SOG、SPZ、glTF Gaussian extension等をdecoder候補として比較する。
 open specification、license、browser decode cost、4D属性、source identity、
-scientific payload保持を評価する。LCC / LCC2や閉じた形式は、仕様と合法的decoderが
-確認できる場合だけinteroperability対象にする。
+scientific payload保持を評価する。LCC等の形式は、仕様と利用可能なdecoderの根拠を
+確認してinteroperability対象を判断する。LCC2の公開実装確認と利用条件は下記で分離する。
+
+<a id="lcc2-engine-candidate"></a>
+
+##### LCC2直接読込み（未採用・本Viewerで未実装／未実測）
+
+2026-11-11 JST確認。[Engine v2.24.0 release](https://github.com/playcanvas/engine/releases/tag/v2.24.0)と
+[PR #9885](https://github.com/playcanvas/engine/pull/9885)は、XGRIDS由来の`.lcc2`を直接読むloaderを示す。
+[公式LCC2仕様](https://developer.playcanvas.com/user-manual/gaussian-splatting/formats/lcc2/)では、
+領域の親nodeをより細かい子へ切り替え、SOGまたはSPZのchunkを必要時に要求する。
+同版のSPZ v3対応はrelease記録を参照し、PR #9885単独のSOG対応と区別する。
+loaderはindexの`offset`／`shift`／`scale`を適用せず、collision mesh等も読み込まない。
+科学データ重畳では既知点の座標対応を別途確認する必要がある。
+
+将来の比較はStreamed SOGと同じcamera経路・点数予算で、初期全景が出るまで、詳細が揃うまで、
+転送量、既知点の座標一致を分けて測る。形式の出所はXGRIDS、decoderの出所はPlayCanvas Engineであり、
+公開実装の存在は配布するデータの利用許諾を代替しない。公式資料が示すXGRIDSの帰属表示条件と、
+decoder・依存・対象データそれぞれの利用条件を採用時に確認する。今回その監査・実測は行っていない。
+GPU sort／LoDの関連変更は上記releaseの参照に留め、導入効果やPhase 3採用を意味しない。
 
 <a id="sog-v3-candidate"></a>
 
 ##### SOG v3補足（未採用・本Viewerで未実装／未実測）
 
-相談役確認日・CODEX保存資料確認日: 2026-10-30 JST。取得本文・metadataとbytes identityは
+**調査履歴（2026-10-30 JST）:** 相談役確認日・CODEX保存資料確認日。取得本文・metadataとbytes identityは
 [一次資料台帳](../../reports/webgpu-4dgs-viewer/literature-20261030-docsync1/literature-20261030-docsync1-sources.json)で固定する。
-[公式SOG仕様](https://developer.playcanvas.com/user-manual/gaussian-splatting/formats/sog/)はv2、
-[Issue #362](https://github.com/playcanvas/splat-transform/issues/362)は2026-10-28公開のOpenなv3提案である。
-[Engine PR #9873](https://github.com/playcanvas/engine/pull/9873)の公開・Open／未マージを確認した。
-Issue本文はEngineのblind fields対応を後続予定とし、SplatTransformのPRリンクは今後としている。
+[公式SOG仕様](https://developer.playcanvas.com/user-manual/gaussian-splatting/formats/sog/)は当時v2、
+[Issue #362](https://github.com/playcanvas/splat-transform/issues/362)は2026-10-28公開のOpenなv3提案として確認した。
+[Engine PR #9873](https://github.com/playcanvas/engine/pull/9873)は当時Open／未マージだった。
+当時のIssue本文はEngineのblind fields対応を後続予定とし、SplatTransformのPRリンクは今後としていた。
 参照実装完成は**作者報告**であり、提案schema・PRの存在・製品release・実動作／全属性対応の確認を同一視しない。
-PR本文には旧blind列の説明も残るため、最新の複数field提案への対応完了とは扱わない。code diff監査・動作再現は未実施。
+当時のPR本文には旧blind列の説明も残り、複数field提案への対応完了とは扱わなかった。code diff監査・動作再現は未実施だった。
 [公式repository](https://github.com/playcanvas/splat-transform)の所在確認と、v3実装・依存のlicense監査は別であり、
 後者は未実施。既存台帳の別版の監査を流用しない。SplatTransform製品versionとSOG形式versionも区別する。
 
-以下は提案内容の要点であり、採用契約ではない。
+**現行公開状態（2026-11-11 JST確認）:** 公式仕様はv2/v3の両方を現行とし、
+[Engine v2.24.0](https://github.com/playcanvas/engine/releases/tag/v2.24.0)はv3読込み・1超opacity描画・
+複数の型付きblind属性を含む。[PR #9960](https://github.com/playcanvas/engine/pull/9960)の統合後仕様では、
+shaderが生成accessorで整数をuint/u32、f16/f32等をfloat/f32として読む一方、CPUの`decompress()`は
+blind列を復元しない。明示byte offsetを使った途中版の説明と区別する。
+これは上流の仕様・release・PRの確認であり、本Viewerへの採用・実装・実測ではない。
+既存の別版OSS監査は当時の証拠として残し、同版と依存の監査済み証拠へ流用しない。
 
-| 項目 | 提案上の変更 |
+以下は提案から現行仕様へ照合した要点であり、Viewerの採用契約ではない。
+
+| 項目 | v3の変更と確認範囲 |
 |---|---|
 | 回転 | v2のsmallest-threeから24-bit exponential-map packingへ変更し、既存3画像の未使用alphaへ格納。quats.webpを除去 |
-| opacity | codebook化し、1超の値も扱う案。描画契約への影響は下記で分離 |
+| opacity | 現行仕様は`(sh0.a / 204)²`、範囲0～1.5625。opacityをcodebook参照とした旧記述を訂正。描画契約への影響は下記で分離 |
 | SH | degree 4（DC以外24係数/色、DC込み25）を追加。提案の「4 bands」を通常のband数と混同しない。palette labelは24-bitへ拡張。現行SH0比較の必要条件にはしない |
-| blind | `meta.blind`に複数の`blind_<i>.webp`を列挙し、各画像のGaussian当たり4バイトへ名前・型・byte offset付きfieldを配置。型はu8/u16/u24/u32、f16/f32、unorm8/unorm16。総属性量を4バイトに限定しない |
+| blind | `meta.blind`の各画像は1点当たり最大4バイト。名前・型を持つfieldを記載順にRから詰めるlittle-endian配置で、明示byte offsetは必須ではなく同版Engineは読まない。型はu8/u16/u24/u32、f16/f32、unorm8/unorm16。複数画像により総属性量は4バイトを超えられる |
 | extras | 任意JSON。v2およびStreamed SOGにも追加する案 |
 
 SOG全体の量子化は非可逆であり、lossless WebPが保持するのは量子化後のバイトである。
@@ -583,7 +649,8 @@ blindを落とし、SHをdegree 3までに縮減するため、将来の互換�
 - extrasの任意JSONは意味を自動保証しない。提案ではscene結合時に全入力のextrasが一致する場合だけ
   保持されるため、単位・出典等の必須情報を黙って失わないかを将来確認する。
 
-opacity > 1は保存だけでなく、頂部が平らな分布とfootprint拡張を含む描画提案であり、fragmentの
+opacity > 1は粗いLoDで統合したGaussianの被覆を表すための保存・描画拡張であり、頂部が平らな分布と
+footprint拡張を含む上流実装を、本Viewerの画素合成条件と分けて評価する。fragmentの
 ブレンドalphaをそのまま1超にする意味ではない。提案の「mass」はSPH物理質量・保存量保証ではない。
 Section 4のdecoder／共通contract／renderer分離を維持するが、decoderだけで完結するとは限らず、
 共通描画契約に収まるかは別途評価する。形式名によるrenderer分岐や数式採用は行わない。
@@ -592,7 +659,8 @@ Section 4のdecoder／共通contract／renderer分離を維持するが、decode
 評価はSection 9.2／10へ接続し、SOG v2/v3・SPZ・現行canonical入力とその派生payloadを、
 容量、decode/upload、CPU/GPU一時容量、復元誤差、ID完全一致、LoDによる意味変化で比較する。
 具体bench・閾値・API・bufferは今回設計しない。canonical科学データと配信用派生データの分離、
-true 4D時間属性の未解決部分、direct converterの別ownerを維持し、SPH直接変換をViewer Phase 5とは呼ばない。
+true 4D時間属性の未解決部分、direct converterの別ownerを維持し、SPH直接変換研究そのものをViewer Phase 5とは呼ばない。
+受取側の表示・照会を扱う[Phase 5](#viewer-phase5-scientific-visualization)とは責務が異なる。
 上流の圧縮率・PSNR・回転誤差の数値を本Viewerの効果予測に転用しない。必要性はSection 3.2に従い、
 候補登録だけで実装優先順位を変えず、Phase 4開始・形式採用・実装を認可しない。
 
@@ -712,8 +780,9 @@ buffer構成、分類方式、新APIを決めない。
 - 局所品質評価の着想を、関心領域での物理量誤差やcoverageの評価へ拡張できるか検討する。
   画像patchのPSNRやpruning成功だけで、物理量・粒子identity・保存量の保持を保証しない。
 
-これらの候補登録はViewerのPhase 4開始、SPHをViewerの「Phase 5」とする新設、
+これらの候補登録はViewerのPhase 4開始、SPH直接変換研究をViewerの「Phase 5」へ編入すること、
 direct converter側の設計変更、追加学習、外部rendererの採用を意味しない。
+受取側の[Phase 5の承認方針](#viewer-phase5-scientific-visualization)と、この過去の候補登録を区別する。
 優先順位は既存Section 3.2の必要性判断と、Section 9.2／10に基づく将来の比較で決める。
 Corrected採用範囲の完了、採用B／SPL4／CUDA Reference、Step21の入力受入れ・SH0接続、
 Step122の限定比較・改良契約は変更しない。
@@ -794,7 +863,8 @@ runtime形式の詳細はTODOであり、実装済みcodec、全時系列の永�
 decode／復元／upload時間、seek時の復元cost、画像・時間方向の不連続／誤差、ID・time・科学属性保持を区別する。
 必要性はSection 3.2のreal-time不成立時の再評価に従属し、具体bench・閾値・優先順位を新設しない。
 codec・ID幅・GOP長・schema・API・buffer方式は未決のまま。撮影rig、tracking／training、smoothing法、
-direct converterの定式化をViewerの新機能要件にせず、SPH直接変換をViewer Phase 5と呼ばない。
+direct converterの定式化をViewerの新機能要件にせず、SPH直接変換研究そのものをViewer Phase 5と呼ばない。
+受取側の表示・照会の[Phase 5方針](#viewer-phase5-scientific-visualization)は、当時の候補登録とは別のユーザー決定である。
 この登録はPhase 4開始、一般freeze解除、実装・研究実行を認可せず、Corrected採用範囲・採用B／SPL4／CUDA、
 Step21・完了済みStep122・別作業のStep123設計／4文書同期を変更しない。
 
@@ -1027,6 +1097,10 @@ Issue #40による追加計測候補は、LOD探索/選択時間と、取消・�
 - physical attribute selection
 - threshold、slice、probe、time comparison
 - source / particle identity inspection
+
+科学的な表示・照会の候補は[Phase 5の方針](#viewer-phase5-scientific-visualization)へ接続する。
+このStage番号はPhase番号ではなく、列挙した機能すべての実装を必須にしない。
+Phase 4の品質・資源・近似誤差評価は従来の責務として維持する。
 
 SPH direct converterの研究は、このViewer側Stageとは別計画で進め、canonical
 format / chunk contractを接点にする。
