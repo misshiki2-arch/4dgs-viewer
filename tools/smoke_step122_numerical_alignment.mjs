@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { parseSync } from '@babel/core';
 import { resolveCompositingPolicy, compositingFrameFields, compositingExecutionEvidence,
   validateCompositingResources, COMPOSITING_MATH_VERSION as MATH } from '../demo/js/common_4dgs_compositing_policy.js';
 import { buildAlignedCompositorWgsl, executeBoundedProductionTileSortAndCompositor }
@@ -116,7 +117,78 @@ passed.push('real-dispatch-entry-resource-rejection-before-GPU-allocation');
 // Real production wiring is inspected here; run selected snapshot/capture smoke
 // separately. These assertions do not simulate presentation or shader numbers.
 const source=await readFile(new URL('../demo/js/webgpu_production_frame_data_path.js',import.meta.url),'utf8');
-assert.ok(source.indexOf('resolveCompositingPolicy({')<source.indexOf('await acquireProductionDevice('));
-assert.ok(source.indexOf('validateCompositingResources(device')<source.indexOf('await buildWebGpu4DStatePositionsForCandidates'));
-assert.ok(source.includes('requestMetadata?.compositingPolicyRequest'));
-console.log(JSON.stringify({passed,cpuOnly:true,shaderExecuted:false,normalOnAccepted:false},null,2));
+const entryName='runNativeWebGpuProductionFrameDataPath';
+const requiredCalls=['resolveCompositingPolicy','acquireProductionDevice',
+  'validateCompositingResources','buildWebGpu4DStatePositionsForCandidates'];
+// Reuse the declared Babel dependency for syntax only: no project config,
+// transform, import, or execution of the inspected production module.
+function walkBody(node,visit,parent=null) {
+  if(!node || typeof node!=='object')return;
+  if(Array.isArray(node)){for(const child of node)walkBody(child,visit,parent);return;}
+  // A nested function/method is a different execution body, not this entry.
+  if(/Function|Method|Class/.test(node.type))return;
+  visit(node,parent);
+  for(const value of Object.values(node))if(value && typeof value==='object')walkBody(value,visit,node);
+}
+function checkNormalEntry(text) {
+  const ast=parseSync(text,{sourceType:'module',babelrc:false,configFile:false});
+  const entries=ast.program.body.filter(node=>node.type==='ExportNamedDeclaration'
+    && node.declaration?.type==='FunctionDeclaration' && node.declaration.id?.name===entryName);
+  assert.equal(entries.length,1,'normal entry must exist exactly once');
+  const entry=entries[0].declaration,calls=new Map(requiredCalls.map(name=>[name,[]]));
+  walkBody(entry.body,(node,parent)=>{
+    if(node.type==='CallExpression' && node.callee.type==='Identifier' && calls.has(node.callee.name))
+      calls.get(node.callee.name).push({node,parent});
+  });
+  for(const [name,matches] of calls)assert.equal(matches.length,1,`normal entry call must exist exactly once: ${name}`);
+  const [policy,device,resources,state]=requiredCalls.map(name=>calls.get(name)[0]);
+  assert.ok(policy.node.start<device.node.start,'normal entry policy before device');
+  assert.ok(resources.node.start<state.node.start,'normal entry resources before state');
+  assert.equal(policy.node.arguments[0]?.type,'ObjectExpression','policy object argument');
+  for(const call of [device,state])assert.equal(call.parent.type,'AwaitExpression','await device/state call');
+  assert.equal(resources.node.arguments[0]?.name,'device','validate device resources');
+  let metadata=false;
+  walkBody(policy.node.arguments,node=>{
+    if(node.type==='OptionalMemberExpression' && node.optional && !node.computed
+      && node.property.name==='compositingPolicyRequest' && !node.object.computed
+      && ['MemberExpression','OptionalMemberExpression'].includes(node.object.type)
+      && node.object.property.name==='requestMetadata')metadata=true;
+  });
+  assert.ok(metadata,'normal entry policy must receive request metadata');
+  return {entry,calls};
+}
+const {entry,calls}=checkNormalEntry(source);
+passed.push('real-normal-entry-policy-device-resources-state-order-and-metadata');
+// Negative controls are in-memory source variants; production files stay intact.
+const rejected=[];
+function reject(name,text,reason) {
+  assert.throws(()=>checkNormalEntry(text),reason,name);rejected.push(name);
+}
+function renameCalls(replacements) {
+  let text=source;
+  const edits=Object.entries(replacements).map(([name,replacement])=>({
+    node:calls.get(name)[0].node.callee,replacement})).sort((a,b)=>b.node.start-a.node.start);
+  for(const {node,replacement} of edits)text=text.slice(0,node.start)+replacement+text.slice(node.end);
+  return text;
+}
+reject('missing-normal-entry',source.slice(0,entry.id.start)+'unrelatedEntry'+source.slice(entry.id.end),/normal entry must exist/);
+for(const name of requiredCalls)reject(`missing-${name}`,
+  renameCalls({[name]:'unrelatedCall'})+`\nasync function decoy_${name}(){ await ${name}({}); }\n`,
+  new RegExp(`normal entry call must exist exactly once: ${name}`));
+reject('reversed-policy-device',renameCalls({resolveCompositingPolicy:'acquireProductionDevice',
+  acquireProductionDevice:'resolveCompositingPolicy'}),/policy before device/);
+reject('reversed-resources-state',renameCalls({validateCompositingResources:'buildWebGpu4DStatePositionsForCandidates',
+  buildWebGpu4DStatePositionsForCandidates:'validateCompositingResources'}),/resources before state/);
+const policyCall=calls.get('resolveCompositingPolicy')[0].node;
+const policyText=source.slice(policyCall.start,policyCall.end);
+assert.ok(policyText.includes('requestMetadata?.compositingPolicyRequest'));
+reject('metadata-only-in-another-function',source.slice(0,policyCall.start)
+  +policyText.replace('requestMetadata?.compositingPolicyRequest','requestMetadata?.unrelatedRequest')
+  +source.slice(policyCall.end)+'\nfunction metadataDecoy(){return frame.requestMetadata?.compositingPolicyRequest;}\n',
+  /policy must receive request metadata/);
+const body=source.slice(entry.body.start+1,entry.body.end-1);
+const replaceBody=text=>source.slice(0,entry.body.start+1)+text+source.slice(entry.body.end-1);
+reject('calls-only-in-another-function',replaceBody('')+`\nasync function decoy(){${body}}\n`,/normal entry call must exist/);
+reject('calls-only-in-nested-function',replaceBody(`async function decoy(){${body}}`),/normal entry call must exist/);
+passed.push('normal-entry-static-negative-controls');
+console.log(JSON.stringify({passed,rejected,cpuOnly:true,shaderExecuted:false,normalOnAccepted:false},null,2));

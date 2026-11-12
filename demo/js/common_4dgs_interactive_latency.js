@@ -1,5 +1,5 @@
 // Host wall clocks only. No GPU work, timers, semantic input or render decision.
-export const INTERACTIVE_LATENCY_SCHEMA = 'interactive-operation-latency-v1';
+export const INTERACTIVE_LATENCY_SCHEMA = 'interactive-operation-latency-v2';
 export const LATENCY_SPANS = Object.freeze(['stateHost','stateQueueWait','tileHost','tileQueueWait',
   'layoutHost','sortHost','compositeHost','terminalQueueWait','terminalReadback']);
 const MARKS = ['inputEndAtMs','committedAtMs','requestIssuedAtMs','frameStartedAtMs',
@@ -44,16 +44,25 @@ export function verifyInteractiveLatency(value, {operation,expected,receipt}) {
   }
   const w=value.work;
   check(WORK.every(k=>Number.isSafeInteger(w[k])&&w[k]>=0),'work-integer');
+  // The caller supplies the independently verified pre-render request (the saved
+  // consumer also binds it to its candidate). Do not derive N from work itself:
+  // adjacent counts can produce the same chunk count and allocation capacity.
+  const selection=expected.binding?.provenance?.selection;
+  check(Number.isSafeInteger(selection?.start)&&selection.start>=0&&
+    Number.isSafeInteger(selection?.count)&&selection.count>0&&
+    Number.isSafeInteger(selection.start+selection.count)&&w.recordCount===selection.count&&
+    receipt.input?.provenance?.selection?.start===selection.start&&
+    receipt.input?.provenance?.selection?.count===selection.count,'input-record-count');
   const C=w.referenceCapacity,R=w.requiredReferenceCount,P=w.requiredPaddedReferenceCapacity,
     W=w.maxComputeWorkgroupsPerDimension,T=w.tileCount;
   check(C>0&&W>0&&T>0&&w.recordCount>0&&R<=P&&P<=C&&
     C===Math.max(1,Math.min(Math.floor(w.limitingReferenceBytes/16),w.recordCount*T))&&
-    R===receipt.requiredReferenceCount&&w.maxReferencesPerTile<=R&&
+    R===receipt.requiredReferenceCount&&w.maxReferencesPerTile<=Math.min(R,w.recordCount,C)&&
     w.maxReferenceChunksPerTile===Math.ceil(w.maxReferencesPerTile/64)&&
     (R!==0||P===0&&w.maxReferencesPerTile===0),'work-capacity');
   const levels=Math.ceil(Math.log2(C)),batches=Math.ceil(C/(64*W));
   // This finite profile uses 16x16 tiles, four 8x8 workgroups per tile.
-  const chunks=Math.ceil(C/64),perSubmit=Math.max(1,Math.floor(W/(4*T)));
+  const chunks=Math.ceil(Math.min(selection.count,C)/64),perSubmit=Math.max(1,Math.floor(W/(4*T)));
   check(w.sortCapacityLimit===2**levels&&w.sortSeedSubmissionCount===batches&&
     w.sortValidationSubmissionCount===batches&&w.sortCompareSubmissionCount===batches*levels*(levels+1)/2&&
     w.indirectDispatchCount===chunks&&w.chunkQueueSubmitCount===Math.ceil(chunks/perSubmit),'work-issued');
@@ -79,7 +88,8 @@ export function createInteractiveLatency(operation, frame, now=()=>performance.n
   return Object.freeze({
     matches(op,requestIdentity){return op?.sequence===state.operationSequence&&requestIdentity===state.requestIdentity;},
     bind(token){guarded(()=>{open();check(!expected&&token.requestIdentity===state.requestIdentity,'token');
-      expected={requestIdentity:token.requestIdentity,cameraIdentity:token.cameraIdentity};state.cameraIdentity=token.cameraIdentity;});},
+      expected=copy(token.request);check(expected?.requestIdentity===token.requestIdentity&&
+        expected.cameraIdentity===token.cameraIdentity,'token-request');state.cameraIdentity=token.cameraIdentity;});},
     mark(key,value){guarded(()=>mark(key,value===undefined?now():value));},
     start(key){guarded(()=>{open();check(LATENCY_SPANS.includes(key)&&state.spans[key]===null,'start:'+key);
       const at=now();check(time(at),'clock');state.spans[key]={startMs:at,endMs:null};state.lastStage=key;});},

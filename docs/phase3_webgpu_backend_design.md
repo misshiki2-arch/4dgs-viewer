@@ -1,4 +1,4 @@
-> **Current-state notice:** This is the long-form Phase 3 design and Step history. [CURRENT_STATE §24](phase3_current_state.md#step122-adopted-range) owns adopted-B fixed-range acceptance and Step122 completion (2026-11-02 JST), with preserved evidence and limits. The [Step122 fixed-range contract](#step122-adopted-compositing) owns implemented numerical/state/policy/frame and near-to-far ordering semantics. [Step123](#step123-interactive-camera) owns implemented operation-end rendering, capture-world +Z orbit and display/save contracts; [CURRENT_STATE §25](phase3_current_state.md#step123-interactive-scope) owns the bounded user functional acceptance (2026-11-10 JST), Prepare6/8/10 evidence, waiting-time limits and pending document review, user research Git and completion processing. This acceptance, synchronization and historical Current / Next passages authorize no further source work or execution. The general freeze remains outside the accepted scopes.
+> **Current-state notice:** This is the long-form Phase 3 design and Step history. [CURRENT_STATE §24](phase3_current_state.md#step122-adopted-range) owns adopted-B fixed-range acceptance and Step122 completion (2026-11-02 JST), with preserved evidence and limits. The [Step122 fixed-range contract](#step122-adopted-compositing) owns implemented numerical/state/policy/frame and near-to-far ordering semantics. [Step123](#step123-interactive-camera) owns implemented operation-end rendering, capture-world +Z orbit and display/save contracts; [CURRENT_STATE §25](phase3_current_state.md#step123-interactive-scope) owns its accepted scope and completion (2026-11-10 JST), Prepare6/8/10 evidence and historical waiting-time limits. [Step124](#step124-host-composite-bound) owns the safe host composite command bound; [CURRENT_STATE §26](phase3_current_state.md#step124-host-composite-scope) owns its bounded user functional acceptance (2026-11-12 JST), paired evidence, limits and pending document review, user research Git and completion processing. This acceptance, synchronization and historical Current / Next passages authorize no further source work or execution. The general freeze remains outside the accepted scopes.
 
 # Phase 3 WebGPU Backend Design
 
@@ -4732,7 +4732,8 @@ The user functionally accepted this scope on 2026-11-10 JST for inspecting one
 settled pose at a time, with the known waiting time. Implemented capture-world +Z
 orbit, pan/dolly/reset, explicit same-pose saving and the shared-path regression
 are supported by Prepare6/8/10. The final visual approval adds no new measurement
-or save trial. Document review, user research Git and completion processing remain.
+or save trial. Document review, user research Git/push and completion processing
+are complete according to the [Step123 completion record](../../reports/webgpu-4dgs-viewer/phase3/step123/step123-completion1/step123-completion-report.md).
 At Design3/Docsync4 synchronization the new method/axis was unimplemented or
 unvalidated; Prepare5 demonstrated the former axis only. Preserve those historical
 states, raw flags and earlier failures rather than relabelling them as current success.
@@ -5062,8 +5063,10 @@ with no next number; they are not silently assigned to Phase4.
 Real-device latency was unmeasured at Design3 synchronization. CURRENT_STATE §25
 separates the historical Prepare5 measurements from the later Prepare6/8 host-clock
 measurements and the user's acceptance of one-pose-at-a-time use. The dominant
-measured composite host interval is a prioritized follow-up candidate, not a GPU-only
-duration, proven speedup or numeric performance target.
+measured composite host interval was the Step123 follow-up candidate, not a GPU-only
+duration or numeric performance target. The subsequent bounded command reduction
+and same-reset comparison belong to [Step124](#step124-host-composite-bound);
+they do not replace the historical Prepare6/8 measurements.
 Saved CPU preparation of about 100 seconds,
 1.50GB read and 2.53GiB peak RSS is not browser/GPU frame time; an error every
 2–3 seconds is not FPS. Keep 120 seconds as a processing-monitor upper bound from
@@ -5083,3 +5086,76 @@ extra production for timing. Full population, time playback, arbitrary intrinsic
 viewport, general optimization, Phase4, new UI/picker and training remain outside
 this finite scope. Report cause confidence and a bounded next proposal for review
 without automatic fixes, retries or rule changes.
+
+<a id="step124-host-composite-bound"></a>
+## Step124 Safe Host Composite Command Bound
+
+The implemented change uses the existing shared compositor and GPU plan. Its
+fixed-range functional acceptance, measured results and remaining work are owned
+by [CURRENT_STATE §26](phase3_current_state.md#step124-host-composite-scope).
+The accepted comparison uses adopted B's range `[524288,589824)`, 65,536 records,
+time16.6, 1280×720 and the same reset pose/config. It does not establish full-scene,
+other-operation or continuous-interaction performance.
+
+### Bound and application conditions
+
+Let N be the verified resident input record count, C the total padded reference
+capacity, n(t) a tile's actual reference count, and S=64 the existing reference
+chunk size. Count/scatter register each input record at most once in any one
+tile; a ready GPU plan also requires padded references to fit C. Therefore
+`n(t) <= min(N,C)` and `Kactual <= Ksafe = ceil(min(N,C)/64)`.
+Use Ksafe for host chunk uniforms and ascending indirect command issuance.
+Do not use the observed maximum of 21–22 chunks, a particular camera or the
+fixed test population as a hard-coded bound. If count/scatter ever permits
+duplicate contributions from one record to the same tile, this proof must be
+re-evaluated before reusing the bound.
+
+Before shared-sort submission and additional GPU allocation, validate positive
+bounded integer N/C/tile count and the same resource/input/plan identities,
+plan version/readiness, capacity, chunk size and topology. Missing or conflicting
+bindings fail closed; taking the smaller of inconsistent values is not recovery.
+These host checks do not replace GPU overflow, ordering or terminal validation.
+GPU plan generation and the capacity-sized indirect buffer retain
+`Kcap = ceil(C/64)`. The host omits only the suffix that must be zero work in a
+valid plan, without reading Kactual back for a CPU dispatch decision.
+
+For N=65,536 and C=8,388,608, host commands change from 131,072 to 1,024.
+The existing four-chunk submission budget yields 32,768 to 256 chunk submissions;
+clear/output/finalize submissions remain separate. This is not a reduction of C
+to N or a change in the per-submission budget. A valid zero-reference frame still
+executes clear/output/terminal and can produce fresh black output.
+
+### Preserved rendering, presentation and measurement contracts
+
+- Keep sort generation/order, positive depth and equal-depth source/resident-row
+  ordering, 64-reference C/T continuation, alpha cap0.99, 1/255 skip,
+  pre-contribution testT<0.0001 termination and reference-evidence accounting.
+  GPU capacity/overflow, reference counts, ordering, completion and output-write
+  checks remain mandatory; partial work cannot become successful presentation.
+- Preserve terminal checks → current-request check → same-device presentation →
+  queue/error checks → recheck/promotion. Primary failures, stale requests and
+  device loss retain their distinct handling and save restrictions. Frame
+  resources remain alive until same-device completion or loss.
+- Explicit saving observes the valid presented request/camera/generation and
+  starts no new production. Fixed-reference capture and interactive reset capture
+  remain distinct. Preserve legacy SH2, fixed profiles, production/diagnostic
+  device separation and production readback-none; add no intermediate CPU control
+  readback, retry, timer or fallback for the new bound.
+- `interactive-operation-latency-v2` binds work.recordCount to the independently
+  verified request selection and receipt, then checks the Ksafe issue counts.
+  Preserve the existing clocks, spans and field meanings. Reject wrong counts,
+  unknown versions and mixed v1/v2 records. Old v1 evidence retains its original
+  version-bound reader; there is no implicit old-count fallback in the new one.
+  Timing observations do not control rendering or replace primary failures.
+
+Shared-path small GPU diagnostics, same-range fixed CUDA regression and
+same-generation reset PNG readback established the drawing/save boundary in the
+first paired validation. The additional four JSON records establish repeated
+waiting-time evidence only. CURRENT_STATE maps the first 15 originals and the
+additional four originals to their separate saved results, counts the first pair
+once, and distinguishes evidence-time flags from the later user acceptance.
+The three-pair result applies to the recorded reset conditions, not GPU-only
+execution time or all acquisitions' proven adapter identity. The remaining
+terminal queue wait and full-population follow-up are recorded there; no further
+implementation, execution, Phase 4/5 change or direct-converter work is authorized
+by this contract synchronization.

@@ -1,6 +1,6 @@
 # Phase 3 Current State
 
-更新基準: 2026-11-10 / Step122採用範囲完了・Step123採用範囲のユーザー機能受入れ済み（文書review・研究Git・完了処理待ち）
+更新基準: 2026-11-12 / Step122・Step123採用範囲完了・Step124固定条件のユーザー機能受入れ済み（文書review・研究Git・完了処理待ち）
 対象ブランチ: `phase3-webgpu-compute-prototype`
 履歴上の基準コミット: `c137ae4 Step121: complete 524288-record semantic parity`
 
@@ -11,8 +11,9 @@ Correctedは採用範囲で完了。Viewerの画像全体・全点・対話／�
 Viewer全般のfreezeは維持する。Step122の採用B固定65,536点は実装・CPU/実GPU検証・保存画像比較を経て、
 2026-10-30 JSTにvalidation-onlyの数値・画像整合、2026-11-01 JSTに同じ固定profileの通常ON機能をユーザー受入れ済みとした。
 [§24の限定受入れ・完了証拠・残課題](#step122-adopted-range)により、2026-11-02 JSTにStep122は採用範囲で完了した。
-[Step123](#step123-interactive-scope)は、採用B固定65,536点を一姿勢ずつ確認する通常WebGPUの操作終了後描画として、2026-11-10 JSTにユーザー機能受入れ済みとなった。撮影ワールド＋Zの小orbit・pan・dolly・reset、明示保存、共有合成の回帰と待ち時間の根拠・限界は§25へ集約する。
-機能受入れ後の一括文書同期を行った現在地であり、相談役文書review・ユーザー研究Git/push・完了処理は残る。全点・連続対話／性能の受入れ、Phase 3全体の完了、Phase4開始・全面解除へ拡張しない。
+[Step123](#step123-interactive-scope)は、採用B固定65,536点を一姿勢ずつ確認する通常WebGPUの操作終了後描画として、2026-11-10 JSTにユーザー機能受入れ・文書review・研究Git/push・完了処理を終えた。撮影ワールド＋Zの小orbit・pan・dolly・reset、明示保存、共有合成の回帰と当時の待ち時間の根拠・限界は§25へ集約する。
+[Step124](#step124-host-composite-scope)は2026-11-12 JSTに、同じ固定65,536点・reset条件で描画・保存の正しさを維持した合成命令削減と待ち短縮をユーザー機能受入れ済みとした。3対の提示待ち中央値は旧8.645秒→新3.266秒、完了待ちは旧8.645秒→新3.267秒。根拠と約3.2秒の終端待ち等の残条件は§26にまとめる。
+現在はStep124の一括文書同期後の相談役文書review待ちであり、ユーザー研究Git/push・完了処理は残る。後続第一候補は固定視点・固定時刻での全点厳密描画と同条件の全点参照による検証。方式・開始、全点・連続対話／性能の受入れ、Phase 3全体の完了・達成率、Phase4開始・全面解除は決定しない。
 
 ### Corrected main統合後の参照先（2026-11-02）
 
@@ -1456,11 +1457,11 @@ program-wide ownerは§2のPRGのまま。直接変換の物理属性・単位�
 線形RGBとDC係数の関係を明示し、物理属性を置換しない。converter・汎用属性基盤・色編集UI・高次数学習は別owner/別改良責務であり、今回追加しない。
 
 <a id="step123-interactive-scope"></a>
-## 25. Step123 固定populationの操作終了後描画 — 採用範囲の機能受入れ済み
+## 25. Step123 固定populationの操作終了後描画 — 採用範囲完了
 
 2026-11-10 JST、[ユーザー最終目視・機能受入れ記録](../../reports/webgpu-4dgs-viewer/phase3/step123/step123-docsync5/step123-user-functional-acceptance.md)により、採用範囲のStep123は機能完了となった。
 初期構図・注視点を維持した撮影ワールド＋Z周回、pan・dolly・resetと提示／明示保存の結合、共有合成の必要な回帰を確認したうえで、既知の待ち時間を伴う一姿勢ずつの確認用途として受け入れられた。
-最終目視を新しい計測・PNG保存試験として数えない。機能受入れと、以下の文書review・研究Git・完了処理、Phase 3全体の受入れを区別する。
+最終目視を新しい計測・PNG保存試験として数えない。同日の[完了報告](../../reports/webgpu-4dgs-viewer/phase3/step123/step123-completion1/step123-completion-report.md)により、文書review・ユーザー研究Git/push・remote照合・進捗反映と独立読戻しも完了した。Phase 3全体の受入れとは区別する。
 Design3／Docsync4時点の未実装・未検証記述、Prepare5の従来軸の成果、旧失敗と生JSONの当時のflagsは履歴として保全し、新軸の成功へ書き換えない。
 
 目的は、採用Bの固定65,536点で、固定参照と操作modeを分離し、操作終了後の確定cameraを既存WebGPU productionへ正しく反映することである。
@@ -1519,16 +1520,53 @@ pan・dolly・resetは約4.49～4.72秒だった。Prepare8の後3操作の約89
 この既知の待ちを伴う一姿勢ずつの確認用途は、上記ユーザー記録により受入れ済み。最終目視で新しい待ち時間・画像試験を得たとはしない。
 
 Phase 3後続には、滑らかな連続追従・慣性中表示・応答速度と、全点・他時刻等の拡張が残る。
-応答速度を扱う場合の優先候補は、Prepare8で支配的だった合成ホスト区間、特に確保容量に沿った命令構築・投入範囲の点検である。
+Step123受入れ時の応答速度の優先候補は、Prepare8で支配的だった合成ホスト区間、特に確保容量に沿った命令構築・投入範囲の点検だった。
 保存記録の有効最大tile chunk 21～22に対し、間接命令131,072件・chunk用queue.submit 32,768件という差が根拠となる。
-これは最適化の採用や効果の実証ではなく、必須検査・同版回帰を保つ後続判断材料である。GPU時間・主因・性能目標を推測で確定せず、不要な追加計装や性能修正を今回の受入れ条件へ戻さない。
+この時点では最適化の採用や効果の実証ではなく、必須検査・同版回帰を保つ後続判断材料だった。その後の限定実装・同条件比較と受入れは[Step124](#step124-host-composite-scope)を参照する。上記の過去値を新しい同条件対照へ転用せず、GPU時間・主因・性能目標を推測で確定しない。
 次Step番号・実装開始・Phase 3全体の完了・Phase4開始・研究全体の進捗率は決定しない。
 
 通常の再確認入口と固定CUDA回帰入口は[backendのprofile案内](phase3_webgpu_backend_design.md#step123-entry-profiles)で区別する。
 全姿勢の画素比較やPNG取得は要求せず、Prepare6の同世代保存とPrepare8の通常receipt、Prepare10の共有合成・固定回帰を各範囲で利用する。
 過去の生JSONに残るaccepted=false等は当時の判定を示すため変更しない。機能受入れは別の承認記録による。
 
-現在はADV-DOC-01の機能受入れ後の一括同期を終え、相談役の文書review待ち。
-review後に累積差分・既存WIP・commit対象を確認し、研究Git/pushはユーザーが行う。
-push反映確認後、相談役が全体・Phaseの進捗と残条件を一括照合・反映する完了処理が残る。
-Docsync2/3/4の途中同期や旧失敗を保全し、本同期から実装・再検証・Git writeへ自己移行しない。
+Docsync5当時はADV-DOC-01の一括同期後の文書review・研究Git・完了処理待ちだったが、上記完了報告で解消した。
+Docsync2/3/4の途中同期・旧失敗・過去値を保全し、Step124の残条件をStep123の未完了へ戻さない。
+
+<a id="step124-host-composite-scope"></a>
+## 26. Step124 共有合成のホスト命令削減 — 固定条件の機能受入れ済み
+
+2026-11-12 JST、[ユーザー機能受入れ記録](../../reports/webgpu-4dgs-viewer/phase3/step124/step124-docsync1/step124-user-functional-acceptance.md)により、描画・明示保存の正しさを維持した合成命令削減とreset要求確定から提示までの待ち短縮を受け入れた。
+範囲は採用Bのsource range `[524288,589824)`、65,536点、時刻16.6、1280×720、同じreset姿勢・投影・27項目設定。Step123の操作・座標・保存契約を維持する。
+実装契約と安全上限の根拠は[backend Step124](phase3_webgpu_backend_design.md#step124-host-composite-bound)が所有する。観測した最大区間数を上限として採用せず、入力数と容量から証明できる範囲だけホスト命令を削減した。
+
+### 成果と証拠の対応
+
+| 対象 | 確認済み成果と出典 |
+|---|---|
+| 設計・実装・CPU | [Design1](../../reports/webgpu-4dgs-viewer/phase3/step124/step124-design1/step124-design1-report.md)と[相談役方針](../../reports/webgpu-4dgs-viewer/phase3/step124/step124-design1/step124-design1-advisor-policy.md)、[Implement1](../../reports/webgpu-4dgs-viewer/phase3/step124/step124-implement1/step124-implement1-report.md)、[Fix1](../../reports/webgpu-4dgs-viewer/phase3/step124/step124-fix1/step124-fix1-report.md)。安全上限接続・計測版分離を実装し、既存CPU試験の検索対象の不備を限定修正。旧失敗を保全し、未到達回帰も後続成功で解消 |
+| 発行量と入力維持 | 実機3対で間接命令131,072→1,024件、区間のqueue投入32,768→256回。必要参照121,073件を維持。描画数式・sort順・GPU側容量／完了検査は変更なし。件数の128分の1を速度128倍とは扱わない |
+| 初回の描画・保存 | [初回報告](../../reports/webgpu-4dgs-viewer/phase3/step124/step124-paired-validation1/step124-paired-validation1-report.md)と[原本15件の対応](../../reports/webgpu-4dgs-viewer/phase3/step124/step124-paired-validation1/intake-plan.json)。変更版の小GPU診断（実入力7点・合成3例・通常経路N/O/ZとC/E/L予定拒否）、固定回帰、reset明示保存が成立 |
+| 固定カメラ対同範囲CUDA | [固定比較結果](../../reports/webgpu-4dgs-viewer/phase3/step124/step124-prepare-validation1/new-support/fixed-comparison.json)は全RGB最大差1 LSB、1 LSB超0画素、有効5パッチ基準内・既定除外2点。raw完全一致・操作姿勢・全点の比較ではない |
+| reset明示保存 | [読戻し結果](../../reports/webgpu-4dgs-viewer/phase3/step124/step124-prepare-validation1/new-reset/interactive-saved/binding-result.json)で提示要求・camera・production/presented世代に対応するPNGを確認。`fixedCudaComparable=false`、`imageAgreementVerified=false`を維持 |
+| 追加待ち時間測定 | [追加4 JSONの対応・正式保存](../../reports/webgpu-4dgs-viewer/phase3/step124/step124-paired-validation2/intake-plan.json)と[比較報告](../../reports/webgpu-4dgs-viewer/phase3/step124/step124-paired-validation2/step124-paired-validation2-report.md)。各原本・保存コピーを結合し独立読戻し成功。追加4件は待ち時間反復測定であり、新しいPNG／小診断／固定比較の成功へ付け替えない |
+
+初回旧→新を一度だけ含め、追加の第2対は新→旧、第3対は旧→新として3対を集計した。
+数値のauthorityは[3対集計](../../reports/webgpu-4dgs-viewer/phase3/step124/step124-prepare-validation2/three-pair-comparison.json)と[独立確認](../../reports/webgpu-4dgs-viewer/phase3/step124/step124-paired-validation2/result-summary.json)。
+以下は秒、小数第3位表示。提示は同一要求のqueue完了・検査後のreceipt時計であり、物理displayのscanout時計ではない。
+
+| 主時計 | 旧中央値 | 新中央値 | 旧測定範囲 | 新測定範囲 | 中央値差（旧−新） |
+|---|---:|---:|---|---|---:|
+| 要求確定→提示 | 8.645 | 3.266 | 8.387–11.530 | 3.235–3.298 | 5.378 |
+| 要求確定→完了 | 8.645 | 3.267 | 8.387–11.532 | 3.236–3.299 | 5.378 |
+
+両時計とも全3対で短縮し、実行順を逆にした第2対でも成立。中央値差は旧・新それぞれの測定範囲幅を上回り、新版最大値は旧版最小値を厳密に下回る。初回の大きい旧値も除外・補正していない。
+ユーザーの目視所見は「問題なし」。3対の運用判定であり、統計的有意差や一般の性能保証とはしない。
+同じEdge設定で、[ユーザー補足](../../reports/webgpu-4dgs-viewer/phase3/step124/step124-paired-validation1/step124-paired-validation1-user-observation.md)により初回旧版のみvendor=nvidiaを確認した。初回新版と追加4回は未再照会で、明示観測の矛盾はないが全取得の実GPU同一性は未証明。
+初回報告の当時の保留判断や、生JSON・集計の`accepted=false`等は書き換えない。[追加結果の相談役レビュー](../../reports/webgpu-4dgs-viewer/phase3/step124/step124-paired-validation2/step124-paired-validation2-advisor-result-review.md)を経た今回の受入れは、冒頭のユーザー承認記録に結ぶ。
+
+### 残条件・後続候補・停止線
+
+新版の終端キュー待ち約3.2秒は既知の残条件。合成host区間の短縮と終端待ちの増加が同時に観測されたが、GPU単体時間・支配する個別処理は未特定。入力終了→要求確定は未観測であり、初期ロード・他操作・連続操作への速度効果も未評価である。
+後続の第一候補は、承認済み方針どおり固定視点・固定時刻での全3,248,901点の厳密描画と、同条件の全点参照による検証。今回の部分範囲CUDA参照を全点の正解へ転用しない。方式・後続Step番号・開始は未決定で、時刻変更・連続対話・一般応答性やPhase 3全体の完了・達成率を今回確定しない。
+座標・操作仕様、Phase 4/5、SPH直接変換の設計は不変。旧成果物・失敗証跡・既存WIPを維持する。
+Step124の機能受入れ後の一括同期を行い、現在は相談役の文書review待ち。review後のユーザー研究Git/push、remote確認と相談役による進捗反映・完了処理は残る。この同期から追加実装・研究再実行・Git writeへ進まない。

@@ -7,7 +7,8 @@ import {webcrypto} from 'node:crypto';
 import {root,context as c,raf,load,setup,profile,adopted} from './step123_interactive_fixture.mjs';
 import {transport} from './step123_gpu_transport_fixture.mjs';
 const O=process.argv[2];assert.ok(O,'explicit fresh output directory required');await mkdir(O,{recursive:false});
-const parent=resolve(O,'..'),support=await import(parent+'/normal-operations.mjs');
+// Read the preserved helper in place; CPU output need not live in old evidence.
+const parent=resolve(process.argv[3]??resolve(O,'..')),support=await import(parent+'/normal-operations.mjs');
 const {identity,begin}=await import(parent+'/entry.mjs');globalThis.crypto??=webcrypto;
 const latency=await load(root+'/common_4dgs_interactive_latency.js'),normal=await load(root+'/common_4dgs_interactive_receipt.js');
 const runtime=await load(root+'/webgpu_production_frame_data_path.js');
@@ -43,10 +44,11 @@ for(const refs of [0,1]){
  assert.deepEqual(on.t.trace,off.t.trace);assert.deepEqual(on.t.events,off.t.events);assert.deepEqual(on.t.counts(),off.t.counts());
  assert.deepEqual(on.result.normalReceipt,off.result.normalReceipt);
  assert.equal(on.measurement.status,'complete',JSON.stringify(on.measurement));
- const w=on.measurement.work,C=3*3600,bits=14,issued=Math.ceil(C/64),q=Math.floor(65535/(160*90));
+ const w=on.measurement.work,C=3*3600,bits=14,issued=1,q=Math.floor(65535/(160*90));
  assert.equal(w.referenceCapacity,C);assert.equal(w.requiredReferenceCount,refs);assert.equal(w.requiredPaddedReferenceCapacity,refs);
  assert.equal(w.sortCompareSubmissionCount,bits*(bits+1)/2);assert.equal(w.indirectDispatchCount,issued);
- assert.equal(w.chunkQueueSubmitCount,Math.ceil(issued/q));assert.notEqual(w.indirectDispatchCount,w.chunkQueueSubmitCount);
+ assert.equal(w.chunkQueueSubmitCount,1);assert.equal(w.chunkQueueSubmitCount,Math.ceil(issued/q));
+ assert.equal(w.recordCount,on.token.request.binding.provenance.selection.count);
  assert.equal(on.t.trace.filter(v=>v[0]==='dispatchWorkgroupsIndirect').length,issued);
  assert.equal(on.t.events.filter(v=>v[0]==='submit'&&v[1]==='phase3-bounded-production-compositeReferenceChunk-encoder').length,w.chunkQueueSubmitCount);
  assert.equal(on.t.trace.filter(v=>v[0]==='mapAsync').length,3);assert.equal(on.t.counts().copies,0);assert.equal(on.t.counts().draws,1);
@@ -57,7 +59,8 @@ for(const refs of [0,1]){
  const args={operation:on.last,expected:on.token.request,receipt:on.result.normalReceipt};
  for(const change of [m=>m.requestIdentity='other',m=>m.productionGeneration++,m=>delete m.spans.sortHost,
   m=>m.spans.stateHost.endMs=null,m=>m.spans.stateHost.startMs=-1,m=>m.marks.settledAtMs--,
-  m=>m.work.chunkQueueSubmitCount++,m=>m.work.extra=0,m=>m.clockDomain='date-now']){
+  m=>m.work.chunkQueueSubmitCount++,m=>m.work.extra=0,m=>m.clockDomain='date-now',
+  m=>m.schema='interactive-operation-latency-v1',m=>m.work.recordCount--]){
   const bad=structuredClone(on.measurement);change(bad);assert.throws(()=>latency.verifyInteractiveLatency(bad,args));}
  assert.equal(on.m.finish(on.last).status,'invalid','duplicate finalization distinct from zero duration');
 }
@@ -106,7 +109,7 @@ c.controls=c.scene.resetInteractiveControls(x.s.initial,c.submitInteractiveInput
 let timer=null;c.setTimeout=(fn,ms)=>{timer={fn,at:clock+ms};return 1;};c.clearTimeout=()=>{timer=null;};
 c.scheduler=c.makeAppScheduler();c.installInteractiveOperations();
 const debug={getInteractiveOperationState:()=>c.getInteractiveOperationState(),getInteractiveRequestedInput:()=>c.structuredClone(c.interactiveFrame?.request)};
-const pbytes=await readFile(parent+'/../step123-prepare-validation6/public/candidate.json');
+const pbytes=await readFile(process.argv[4]??(parent+'/../step123-prepare-validation6/public/candidate.json'));
 const candidate={schema:'step123-normal-preparation-v1',profile:'adopted-b-interactive-range',status:'prepared-not-executed',
  kind:'cpu-model',parentCandidate:await identity(pbytes),browserExecutionAuthorized:false,initial:structuredClone(x.s.initial),
  input:{authority:structuredClone(x.s.provenance.asset),selection:structuredClone(x.s.provenance.selection)},dependencies:{},publicMembers:{}};

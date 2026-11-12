@@ -7,6 +7,8 @@ import {
   splitProductionGpuWork
 } from './common_4dgs_production_gpu_execution_contracts.js';
 import {
+  PRODUCTION_TILE_EXECUTION_PLAN_CHUNK_SIZE,
+  PRODUCTION_TILE_EXECUTION_PLAN_CONTRACT_VERSION,
   PRODUCTION_TILE_EXECUTION_PLAN_STATUS,
   PRODUCTION_TILE_EXECUTION_PLAN_WORD,
   readProductionTileExecutionPlanObserver
@@ -35,6 +37,32 @@ function createBuffer(device, data, usage, label = undefined) {
 
 function submitProductionStage(device, encoder) {
   device.queue.submit([encoder.finish()]);
+}
+
+// Count/scatter register each input record at most once in any one tile.
+// A ready plan also fits in C, so every tile is covered by ceil(min(N,C)/64).
+// Validate the host lineage before allocating or submitting shared sort work;
+// the GPU plan and its capacity-sized indirect buffer remain unchanged.
+function compositorHostChunkCount(resources) {
+  const { recordCount: n, referenceCapacity: c, tileCount: t,
+    executionPlanContract: plan, executionPlanTopology: topology } = resources ?? {};
+  const uint = v => Number.isSafeInteger(v) && v > 0 && v <= 0xffffffff;
+  const chunkSize = PRODUCTION_TILE_EXECUTION_PLAN_CHUNK_SIZE;
+  if (![n, c, t].every(uint) ||
+      plan?.contractVersion !== PRODUCTION_TILE_EXECUTION_PLAN_CONTRACT_VERSION ||
+      plan.gpuExecutionPlanReady !== true || plan.recordCount !== n ||
+      plan.referenceCapacity !== c || plan.tileCount !== t || !uint(plan.planIdentity) ||
+      typeof resources.layoutResourceIdentity !== 'string' || !resources.layoutResourceIdentity ||
+      plan.resourceIdentity !== `${resources.layoutResourceIdentity}:execution-plan` ||
+      plan.sourceTileInputResourceIdentity !==
+        (resources.inputResourceIdentity ?? resources.layoutResourceIdentity) ||
+      topology?.referenceCapacity !== c || topology.tileCount !== t ||
+      topology.chunkSize !== chunkSize || plan.chunkSize !== chunkSize ||
+      topology.maximumReferenceChunkCount !== Math.ceil(c / chunkSize) ||
+      plan.maximumReferenceChunkCount !== topology.maximumReferenceChunkCount) {
+    throw new Error('bounded-compositor:host-plan-binding');
+  }
+  return Math.ceil(Math.min(n, c) / chunkSize);
 }
 
 // Shared submission path, also used on a separately owned diagnostic device.
@@ -346,6 +374,7 @@ export async function executeBoundedProductionTileSortAndCompositor({
       outputWidth===1280&&outputHeight===720&&outputTextureOverride===null&&onProductionSubmitted===null))
     throw Error('bounded-compositor:diagnostic-state-scope');
   validateCompositingResources(device, outputWidth, outputHeight);
+  const maximumReferenceChunkCount = compositorHostChunkCount(resources);
   latency?.start('sortHost');
   const { referenceCapacity, executionLimits, orderedReferenceBuffer,
     orderedReferenceBufferBytes, orderingSummaryData, orderingSummaryBuffer,
@@ -378,11 +407,6 @@ export async function executeBoundedProductionTileSortAndCompositor({
     referenceCapacity, outputWidth, outputHeight, outputWidth, outputHeight
   ]);
   const paramsBuffer = createBuffer(device, paramsData, GPUBufferUsage.UNIFORM);
-  const maximumReferenceChunkCount = Math.max(
-    1,
-    resources.executionPlanTopology?.maximumReferenceChunkCount ??
-      Math.ceil(referenceCapacity / executionLimits.compositorReferenceChunkSize)
-  );
   const uniformAlignment = Math.max(
     256,
     Number(device?.limits?.minUniformBufferOffsetAlignment) || 256
