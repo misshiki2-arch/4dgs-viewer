@@ -1,4 +1,4 @@
-> **Current-state notice:** This is the long-form Phase 3 design and Step history. [CURRENT_STATE §24](phase3_current_state.md#step122-adopted-range) owns adopted-B fixed-range acceptance and Step122 completion (2026-11-02 JST), with preserved evidence and limits. The [Step122 fixed-range contract](#step122-adopted-compositing) owns implemented numerical/state/policy/frame and near-to-far ordering semantics. [Step123](#step123-interactive-camera) owns implemented operation-end rendering, capture-world +Z orbit and display/save contracts; [CURRENT_STATE §25](phase3_current_state.md#step123-interactive-scope) owns its accepted scope and completion (2026-11-10 JST), Prepare6/8/10 evidence and historical waiting-time limits. [Step124](#step124-host-composite-bound) owns the safe host composite command bound; [CURRENT_STATE §26](phase3_current_state.md#step124-host-composite-scope) owns its bounded user functional acceptance (2026-11-12 JST), paired evidence, limits and pending document review, user research Git and completion processing. This acceptance, synchronization and historical Current / Next passages authorize no further source work or execution. The general freeze remains outside the accepted scopes.
+> **Current-state notice:** This is the long-form Phase 3 design and Step history. [CURRENT_STATE §24](phase3_current_state.md#step122-adopted-range) owns adopted-B fixed-range acceptance and Step122 completion (2026-11-02 JST), with preserved evidence and limits. The [Step122 fixed-range contract](#step122-adopted-compositing) owns implemented numerical/state/policy/frame and near-to-far ordering semantics. [Step123](#step123-interactive-camera) owns implemented operation-end rendering, capture-world +Z orbit and display/save contracts; [CURRENT_STATE §25](phase3_current_state.md#step123-interactive-scope) owns its accepted scope and completion (2026-11-10 JST), Prepare6/8/10 evidence and historical waiting-time limits. [Step124](#step124-host-composite-bound) owns the safe host composite command bound; [CURRENT_STATE §26](phase3_current_state.md#step124-host-composite-scope) owns its fixed-range acceptance, completion (2026-11-12 JST), paired evidence and limits. [Step125](#step125-fixed-full-contract) owns fixed-full evaluation, ordering and save binding; [CURRENT_STATE §27](phase3_current_state.md#step125-fixed-full-scope) owns its functional acceptance (2026-11-17 JST), three evidence sets and remaining limits. Step125 document review, user research Git and completion processing remain pending. This acceptance, synchronization and historical Current / Next passages authorize no further source work or execution. The general freeze remains outside the accepted scopes.
 
 # Phase 3 WebGPU Backend Design
 
@@ -49,14 +49,21 @@ performance/LOD work. The separately authorized and now accepted finite normal
 profile is documented below; this design reference is not a general runtime
 enablement authorization.
 
+The [Step125 fixed-full contract](#step125-fixed-full-contract) implements item 5
+for the adopted-B fixed camera/time scope. It preserves the distinction between
+complete-population evaluation and simultaneous residency. Its bounded
+acceptance starts neither item 6 nor general full-scene interaction/performance.
+
 ## 2. Backend Responsibilities
 
 ### WebGPU Normal Backend
 
 WebGPU owns the new normal rendering path. In the current Phase 3 state this
-means storage-buffer fixed records, bounded tile composite outputs, true native
+includes storage-buffer fixed-range records and Step125's row-indexed float32
+texture for fixed-full evaluation, bounded tile composite outputs, true native
 bounded color samples, constrained display adapter output, and guarded viewer
-canvas presentation.
+canvas presentation. The full texture accessor does not replace the existing
+buffer profiles or extend their accepted operation scope.
 
 WebGPU success must be supported by explicit runtime signals:
 
@@ -5156,6 +5163,99 @@ additional four originals to their separate saved results, counts the first pair
 once, and distinguishes evidence-time flags from the later user acceptance.
 The three-pair result applies to the recorded reset conditions, not GPU-only
 execution time or all acquisitions' proven adapter identity. The remaining
-terminal queue wait and full-population follow-up are recorded there; no further
+terminal queue wait and the historical full-population follow-up are recorded
+there; the latter's subsequent fixed-scope acceptance is owned by Step125 below. No further
 implementation, execution, Phase 4/5 change or direct-converter work is authorized
 by this contract synchronization.
+
+<a id="step125-fixed-full-contract"></a>
+## Step125 Fixed-Full Evaluation, Global Ordering and Explicit Save
+
+The adopted `adopted-b-fixed-full` normal profile covers adopted B's complete
+population at the fixed view04/time16.6, 1280×720, black background, active SH0/0
+scope. [CURRENT_STATE §27](phase3_current_state.md#step125-fixed-full-scope)
+owns the user acceptance, small-GPU/fixed-range/full-run evidence and remaining
+limits. This section owns the implemented contract, not a new runtime grant.
+The [Design1](../../reports/webgpu-4dgs-viewer/phase3/step125/step125-design1/step125-design1-report.md),
+[Implement1](../../reports/webgpu-4dgs-viewer/phase3/step125/step125-implement1/step125-implement1-report.md),
+[Fix4](../../reports/webgpu-4dgs-viewer/phase3/step125/step125-fix4/step125-fix4-report.md)
+and [Implement2](../../reports/webgpu-4dgs-viewer/phase3/step125/step125-implement2/step125-implement2-report.md)
+record the adopted path, closure of earlier CPU failures and capture/diagnostic
+connection. Earlier reports and failures remain historical evidence.
+
+### Complete row evaluation with bounded resident state
+
+[The full-scene contract](../demo/js/common_4dgs_full_scene.js) derives chunk
+capacity and texture dimensions from the source population and effective device
+limits. It rejects unsupported sizes/limits and source-row precision loss; the
+current float32 row identity requires N below 2^24. Do not hard-code the observed
+chunk count or interpret a chunk as the accepted scene population.
+[The frame owner](../demo/js/webgpu_full_scene_frame.js) reuses the existing state
+evaluation and projection for sequential source-row ranges, with no cached
+workset substitution. Each chunk is bound to the actual raw input, workset,
+state and device, and its temporary state survives until its queue work completes.
+
+Each original row owns three vec4f records in one `rgba32float` 2D tile-input
+texture. Addressing is `3 * originalRow + component`; the shared
+[texture accessor](../demo/js/webgpu_tile_input_storage.js) uses integer
+`textureLoad` at mip 0 with an unfilterable-float binding. There is no sampler,
+interpolation, quantization or color conversion. Evaluated rows rejected by
+projection/bounds still write their invalid record and count toward coverage.
+The [full-input owner](../demo/js/webgpu_full_tile_input.js) requires all expected
+chunk writes to finish before sealing the input; same-sized wrong chunks cannot
+substitute for the required range/state identity. This retains evaluated tile
+inputs for all rows, not all raw/state/covariance resources simultaneously.
+
+GPU bitmap/count coverage requires evaluated=N and duplicate/missing/out-of-range
+counts all zero. The coverage gate follows plan finalization and precedes indirect
+generation/scatter, so a later ready flag cannot erase a coverage failure.
+The bounded terminal coverage readback must also pass before presentation.
+Host range bookkeeping alone is not proof that GPU work covered every row.
+
+### One tile order and continuous composition across input chunks
+
+Count/scan/scatter reuse the existing GPU layout with the full texture accessor;
+references retain original source-row identity. Each tile has one global order:
+positive depth near-to-far, equal depth by original row ascending, padding last.
+Input-chunk boundaries cannot reset order or independently composite images.
+Existing 64-reference C/T/done continuation traverses the globally sorted list,
+preserving alpha cap, skip and pre-contribution termination semantics from
+[Step122](#step122-adopted-compositing). Input chunks and compositor reference
+chunks are different boundaries.
+
+Keep required/padded/capacity validation, integer bounds, scatter/sort accounting,
+ordering, drop/overflow/fallback rejection, terminal completion and output-write
+checks. Step124's host bound uses the full record count N and reference capacity
+C (`ceil(min(N,C)/64)`), not resident chunk capacity or an observed CUDA count.
+No intermediate visible list or sort readback controls CPU dispatch. Coverage
+and terminal status are bounded checks; normal pixel observation remains absent
+until an explicit capture. GPU allocation/error-scope failures, device loss and
+stale requests prevent successful presentation/save; resource ownership remains
+separate from in-flight use, with release after same-device completion or loss.
+
+### Presented-frame binding, saving and profile boundaries
+
+After global completion and coverage checks, the normal path checks the current
+request, presents on the same device, awaits queue/error checks and rechecks
+before promoting the output. The full receipt binds the request/scope, source
+selection, frame/config/projection, production/presented generation and output
+texture identity. The [full capture binding](../demo/js/common_4dgs_full_capture.js)
+only accepts that successful current presentation. Explicit saving starts no
+new production and cannot substitute a diagnostic or old cached image; changes
+during asynchronous capture/encoding fail the current-frame checks.
+
+Saved JSON and PNG are bound to each other and to the external expected input,
+source/delivery provenance, reference index and acquisition. PNG alpha-only
+opaque normalization preserves RGB; top-down/no-flip and the existing RGB8
+comparison rules remain unchanged. Independent readers verify saved bytes and
+bindings. The full-population CUDA reference and fixed-range CUDA reference are
+distinct and cannot be substituted for one another. Evidence-time
+`accepted=false` stays unchanged; user acceptance is a separate authority.
+
+The existing buffer-based fixed-range and interactive profiles, legacy SH2,
+production/diagnostic device separation and explicit diagnostic observations
+remain separate. Fixed-full success does not activate full-population free
+viewpoint, multiple times or continuous operations. Numerical results, user
+observations, the unresolved internal tile-reference count difference and the
+remaining document/Git/completion work belong to CURRENT_STATE §27. This
+contract neither promises raw equivalence nor advances Phase 4/5.

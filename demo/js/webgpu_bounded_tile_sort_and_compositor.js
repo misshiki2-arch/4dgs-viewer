@@ -1,3 +1,7 @@
+import { createFrameResourceOwner } from './webgpu_submission_cleanup.js';
+import { FULL_PROFILE, requireFullCoverage } from './common_4dgs_full_scene.js';
+import { markFullCoverageSubmitted, markFullCoverageCompleted } from './webgpu_full_tile_input.js';
+import { tileInputReadWgsl, tileInputReadLayout, tileInputReadBinding } from './webgpu_tile_input_storage.js';
 import { assertCompositingPolicy, resolveCompositingPolicy, validateCompositingResources,
   compositingExecutionEvidence } from './common_4dgs_compositing_policy.js';
 import {
@@ -35,8 +39,8 @@ function createBuffer(device, data, usage, label = undefined) {
   return buffer;
 }
 
-function submitProductionStage(device, encoder) {
-  device.queue.submit([encoder.finish()]);
+function submitProductionStage(owner, encoder) {
+  owner.submit([encoder.finish()]);
 }
 
 // Count/scatter register each input record at most once in any one tile.
@@ -67,7 +71,7 @@ function compositorHostChunkCount(resources) {
 
 // Shared submission path, also used on a separately owned diagnostic device.
 // No readback or compositor policy is part of sorting.
-export function executeBoundedProductionTileSort({ device, resources } = {}) {
+export function executeBoundedProductionTileSort({ device, resources, resourceOwner = null } = {}) {
   const referenceCapacity = Math.max(1, resources.referenceCapacity);
   const requiredPaddedReferenceCapacity = referenceCapacity;
   const requiredReferenceCount = referenceCapacity;
@@ -84,27 +88,29 @@ export function executeBoundedProductionTileSort({ device, resources } = {}) {
     executionLimits.referenceBatchSize
   );
 
+  const owner = resourceOwner ?? createFrameResourceOwner(device);
+  try {
   const orderedReferenceBufferBytes = Math.max(16, referenceCapacity * 16);
-  const orderedReferenceBuffer = device.createBuffer({
+  const orderedReferenceBuffer = owner.createBuffer({
     label: 'phase3-bounded-production-depth-sorted-reference-buffer',
     size: orderedReferenceBufferBytes,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST
   });
   const orderingSummaryData = new Uint32Array(ORDERING_SUMMARY_UINT_COUNT);
   const orderingSummaryBuffer = createBuffer(
-    device,
+    owner,
     orderingSummaryData,
     GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
     'phase3-bounded-production-ordering-summary-buffer'
   );
   const orderingParamsData = new Uint32Array(8);
   const orderingParamsBuffer = createBuffer(
-    device,
+    owner,
     orderingParamsData,
     GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     'phase3-bounded-production-ordering-params-buffer'
   );
-  const orderingSummaryReadbackBuffer = device.createBuffer({
+  const orderingSummaryReadbackBuffer = owner.createBuffer({
     size: orderingSummaryData.byteLength,
     usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
   });
@@ -326,6 +332,7 @@ fn validateOrderedReferences(@builtin(global_invocation_id) id: vec3u) {
       bitonicK,
       bitonicJ
     ]);
+    owner.submitted();
     device.queue.writeBuffer(orderingParamsBuffer, 0, orderingParamsData);
     const encoder = device.createCommandEncoder({
       label: `phase3-bounded-production-${entryPoint}-encoder`
@@ -337,7 +344,7 @@ fn validateOrderedReferences(@builtin(global_invocation_id) id: vec3u) {
     pass.setBindGroup(0, orderingBindGroup);
     pass.dispatchWorkgroups(Math.max(1, Math.ceil((batch.end - batch.start) / 64)));
     pass.end();
-    submitProductionStage(device, encoder);
+    submitProductionStage(owner, encoder);
   }
   for (const batch of referenceBatches) {
     submitOrdering('seedOrderedReferences', batch);
@@ -356,10 +363,15 @@ fn validateOrderedReferences(@builtin(global_invocation_id) id: vec3u) {
     sortValidationSubmissionCount += 1;
   }
 
+  if (!resourceOwner) owner.detach();
   return { referenceCapacity, executionLimits, orderedReferenceBuffer,
     orderedReferenceBufferBytes, orderingSummaryData, orderingSummaryBuffer,
     orderingParamsBuffer, orderingSummaryReadbackBuffer, sortCapacityLimit,
     sortSeedSubmissionCount, sortCompareSubmissionCount, sortValidationSubmissionCount };
+  } catch (error) {
+    if (!resourceOwner) void owner.release(error);
+    throw error;
+  }
 }
 
 export async function executeBoundedProductionTileSortAndCompositor({
@@ -368,23 +380,27 @@ export async function executeBoundedProductionTileSortAndCompositor({
   latency = null
 } = {}) {
   assertCompositingPolicy(compositingPolicy);
-  if(pixelObservation!==true && !(pixelObservation===false && compositingPolicy.purpose==='interactive' && !diagnosticStateObservation && onProductionSubmitted===null)) throw Error('bounded-compositor:observation-policy');
+  if(pixelObservation!==true && !(pixelObservation===false && (compositingPolicy.purpose==='interactive'||compositingPolicy.profile===FULL_PROFILE) && !diagnosticStateObservation && onProductionSubmitted===null)) throw Error('bounded-compositor:observation-policy');
   if(diagnosticStateObservation && !(compositingPolicy.purpose==='interactive' &&
       Number.isSafeInteger(resources?.recordCount)&&resources.recordCount>0&&resources.recordCount<=16 &&
       outputWidth===1280&&outputHeight===720&&outputTextureOverride===null&&onProductionSubmitted===null))
     throw Error('bounded-compositor:diagnostic-state-scope');
   validateCompositingResources(device, outputWidth, outputHeight);
   const maximumReferenceChunkCount = compositorHostChunkCount(resources);
+  const owner = createFrameResourceOwner(device);
+  let failure = null;
+  try {
+  if (compositingPolicy.profile === FULL_PROFILE) owner.openScopes();
   latency?.start('sortHost');
   const { referenceCapacity, executionLimits, orderedReferenceBuffer,
     orderedReferenceBufferBytes, orderingSummaryData, orderingSummaryBuffer,
     orderingParamsBuffer, orderingSummaryReadbackBuffer, sortCapacityLimit,
     sortSeedSubmissionCount, sortCompareSubmissionCount, sortValidationSubmissionCount
-  } = executeBoundedProductionTileSort({ device, resources });
+  } = executeBoundedProductionTileSort({ device, resources, resourceOwner: owner });
   latency?.end('sortHost');
   latency?.start('compositeHost');
 
-  const outputTexture = outputTextureOverride ?? device.createTexture({
+  const outputTexture = outputTextureOverride ?? owner.createTexture({
     label: 'phase3-bounded-production-tile-compositor-output-texture',
     size: { width: outputWidth, height: outputHeight },
     format: 'rgba8unorm',
@@ -393,20 +409,20 @@ export async function executeBoundedProductionTileSortAndCompositor({
   });
   const outputTextureReused = outputTextureOverride != null;
   const bytesPerRow = alignTo(outputWidth * 4, 256);
-  const textureReadbackBuffer = pixelObservation ? device.createBuffer({
+  const textureReadbackBuffer = pixelObservation ? owner.createBuffer({
     size: bytesPerRow * outputHeight,
     usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
   }) : null;
   const summaryData = new Float32Array(COMPOSITOR_SUMMARY_FLOAT_COUNT);
   const summaryBuffer = createBuffer(
-    device, summaryData,
+    owner, summaryData,
     GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC
   );
   const paramsData = new Float32Array([
     resources.tileCount, resources.tileCols, resources.tileRows,
     referenceCapacity, outputWidth, outputHeight, outputWidth, outputHeight
   ]);
-  const paramsBuffer = createBuffer(device, paramsData, GPUBufferUsage.UNIFORM);
+  const paramsBuffer = createBuffer(owner, paramsData, GPUBufferUsage.UNIFORM);
   const uniformAlignment = Math.max(
     256,
     Number(device?.limits?.minUniformBufferOffsetAlignment) || 256
@@ -431,39 +447,41 @@ export async function executeBoundedProductionTileSortAndCompositor({
     executionParamsView.setUint32(byteOffset + 12, 118, true);
   }
   const executionParamsBuffer = createBuffer(
-    device, executionParamsData,
+    owner, executionParamsData,
     GPUBufferUsage.UNIFORM
   );
-  const accumulationBuffer = device.createBuffer({
+  const accumulationBuffer = owner.createBuffer({
     label: 'phase3-bounded-production-pixel-accumulation-buffer',
     size: Math.max(16, outputWidth * outputHeight * 16),
     usage: GPUBufferUsage.STORAGE | (diagnosticStateObservation ? GPUBufferUsage.COPY_SRC : 0)
   });
-  const doneBuffer = device.createBuffer({
+  const doneBuffer = owner.createBuffer({
     label: 'phase3-bounded-production-pixel-done-buffer',
     size: Math.max(4, outputWidth * outputHeight * 4),
     usage: GPUBufferUsage.STORAGE | (diagnosticStateObservation ? GPUBufferUsage.COPY_SRC : 0)
   });
   const evidenceData = new Uint32Array(11);
   const evidenceBuffer = createBuffer(
-    device, evidenceData,
+    owner, evidenceData,
     GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
   );
-  const summaryReadbackBuffer = device.createBuffer({
+  const summaryReadbackBuffer = owner.createBuffer({
     size: summaryData.byteLength,
     usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
   });
-  const executionPlanReadbackBuffer = device.createBuffer({
+  const executionPlanReadbackBuffer = owner.createBuffer({
     size: 16 * Uint32Array.BYTES_PER_ELEMENT,
     usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
   });
+  const coverageReadbackBuffer=resources.fullTileInput?owner.createBuffer({label:'full-scene-coverage-terminal-readback',
+    size:16,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ}):null;
   const compositorShader = device.createShaderModule({
     label: 'phase3-bounded-production-tile-compositor-wgsl',
-    code: buildAlignedCompositorWgsl(compositingPolicy.appliedMode === 'NEW-ON')
+    code: buildAlignedCompositorWgsl(compositingPolicy.appliedMode === 'NEW-ON', {textureInput:!!resources.inputTexture})
   });
   const compositorBindGroupLayout = device.createBindGroupLayout({
     entries: [
-      { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },
+      tileInputReadLayout(!!resources.inputTexture),
       { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },
       { binding: 2, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },
       { binding: 3, visibility: GPUShaderStage.COMPUTE, storageTexture: { access: 'write-only', format: 'rgba8unorm' } },
@@ -493,7 +511,7 @@ export async function executeBoundedProductionTileSortAndCompositor({
   const compositorBindGroup = device.createBindGroup({
     layout: compositorBindGroupLayout,
     entries: [
-      { binding: 0, resource: { buffer: resources.inputBuffer } },
+      tileInputReadBinding(resources),
       { binding: 1, resource: { buffer: resources.tileTableBuffer } },
       { binding: 2, resource: { buffer: orderedReferenceBuffer } },
       { binding: 3, resource: outputTexture.createView() },
@@ -527,7 +545,7 @@ export async function executeBoundedProductionTileSortAndCompositor({
     pass.setBindGroup(0, compositorBindGroup, [0]);
     pass.dispatchWorkgroups(...dispatch);
     pass.end();
-    submitProductionStage(device, encoder);
+    submitProductionStage(owner, encoder);
   }
   submitCompositor('clearProductionAccumulation', pixelDispatch);
   let compositorChunkSubmissionCount = 0;
@@ -568,7 +586,7 @@ export async function executeBoundedProductionTileSortAndCompositor({
       compositorChunkSubmissionCount += 1;
     }
     pass.end();
-    submitProductionStage(device, encoder);
+    submitProductionStage(owner, encoder);
     chunkQueueSubmitCount += 1;
   }
   submitCompositor('writeProductionOutput', pixelDispatch);
@@ -600,7 +618,11 @@ export async function executeBoundedProductionTileSortAndCompositor({
       resources.executionPlanBuffer, 0, executionPlanReadbackBuffer, 0,
       16 * Uint32Array.BYTES_PER_ELEMENT
     );
-    submitProductionStage(device, encoder);
+    if(coverageReadbackBuffer)encoder.copyBufferToBuffer(resources.fullTileInput.coverageBuffer,
+      resources.fullTileInput.plan.coverageWords*4,coverageReadbackBuffer,0,16);
+    const commands=[encoder.finish()];
+    if(coverageReadbackBuffer)markFullCoverageSubmitted(resources.fullTileInput,device);
+    owner.submit(commands);
   }
   latency?.end('compositeHost');
   const productionPresentationPromise =
@@ -617,7 +639,10 @@ export async function executeBoundedProductionTileSortAndCompositor({
     latency?.start('terminalQueueWait');
     await device.queue.onSubmittedWorkDone();
     latency?.end('terminalQueueWait');
+    owner.completed();
+    if(coverageReadbackBuffer)markFullCoverageCompleted(resources.fullTileInput,device);
   }
+  await owner.checkErrors();
   latency?.start('terminalReadback');
   await summaryReadbackBuffer.mapAsync(GPUMapMode.READ);
   const compositorSummary = new Float32Array(
@@ -644,6 +669,16 @@ export async function executeBoundedProductionTileSortAndCompositor({
     executionPlanRaw,
     resources.executionPlanContract
   );
+  let fullCoverage=null;
+  if(coverageReadbackBuffer) {
+    await coverageReadbackBuffer.mapAsync(GPUMapMode.READ);
+    const words=new Uint32Array(coverageReadbackBuffer.getMappedRange().slice(0));coverageReadbackBuffer.unmap();
+    fullCoverage={words:Array.from(words)};
+    // Return evidence even for failure; the normal terminal owner rejects it
+    // before presentation and retires the candidate resources.
+    try{fullCoverage={...requireFullCoverage(words,resources.fullTileInput.plan),verified:true};}
+    catch(error){fullCoverage.error=error.message;fullCoverage.verified=false;}
+  }
   latency?.end('terminalReadback');
   latency?.work({recordCount:resources.recordCount,tileCount:resources.tileCount,referenceCapacity,
     limitingReferenceBytes:Math.min(device.limits.maxStorageBufferBindingSize,device.limits.maxBufferSize),
@@ -709,7 +744,7 @@ export async function executeBoundedProductionTileSortAndCompositor({
       ? null
       : 'production-sort-or-compositor-bounded-execution-incomplete'
   });
-  return {
+  const result = {
     compositingPolicy: compositingExecutionEvidence(compositingPolicy, allStagesCompleted,
       compositorSummary[40], outputWidth * outputHeight),
     outputTexture,
@@ -730,6 +765,7 @@ export async function executeBoundedProductionTileSortAndCompositor({
     boundedExecutionContract,
     executionPlanRaw,
     executionPlanObserver,
+    fullCoverage,
     outputPassSubmitted,
     outputTextureWriteCompleted,
     productionPresentation,
@@ -746,13 +782,18 @@ export async function executeBoundedProductionTileSortAndCompositor({
       doneBuffer,
       evidenceBuffer,
       summaryReadbackBuffer,
-      executionPlanReadbackBuffer
+      executionPlanReadbackBuffer,coverageReadbackBuffer
     ].filter(Boolean)
   };
+  owner.detach();
+  return result;
+  } catch (error) { failure = error; throw error; } finally {
+    await owner.release(failure);
+  }
 }
 
 // Same WGSL is used by production and the later isolated diagnostic fixture.
-export function buildAlignedCompositorWgsl(terminationEnabled = false) {
+export function buildAlignedCompositorWgsl(terminationEnabled = false, {textureInput = false} = {}) {
   if (typeof terminationEnabled !== 'boolean') throw new Error('compositor-mode');
   return `
 struct Params {
@@ -771,7 +812,7 @@ struct ExecutionParams {
   referenceCount: u32,
   statusCode: u32,
 };
-@group(0) @binding(0) var<storage, read> tileInputs: array<vec4f>;
+${tileInputReadWgsl(textureInput)}
 @group(0) @binding(1) var<storage, read> tileTable: array<vec4f>;
 @group(0) @binding(2) var<storage, read> orderedReferences: array<vec4f>;
 @group(0) @binding(3) var outputTexture: texture_storage_2d<rgba8unorm, write>;
@@ -852,9 +893,9 @@ fn compositeReferenceChunk(
     for (var slot = execution.referenceChunkStart; slot < chunkEnd; slot += 1u) {
       let splatRef = orderedReferences[offset + slot];
       let base = u32(max(splatRef.x, 0.0)) * 3u;
-      let a = tileInputs[base + 0u];
-      let b = tileInputs[base + 1u];
-      let c = tileInputs[base + 2u];
+      let a = readTileInput(base + 0u);
+      let b = readTileInput(base + 1u);
+      let c = readTileInput(base + 2u);
       atomicAdd(&evidence[0], 1u);
       atomicAdd(&executionPlan[${PRODUCTION_TILE_EXECUTION_PLAN_WORD.compositedReferenceCount}u], 1u);
       if (splatRef.z != 0.0) { atomicStore(&evidence[1], 1u); }
@@ -880,9 +921,9 @@ fn compositeReferenceChunk(
   for (var slot = execution.referenceChunkStart; slot < chunkEnd; slot += 1u) {
     let splatRef = orderedReferences[offset + slot];
     let sampleBase = u32(max(splatRef.x, 0.0)) * 3u;
-    let a = tileInputs[sampleBase + 0u];
-    let b = tileInputs[sampleBase + 1u];
-    let c = tileInputs[sampleBase + 2u];
+    let a = readTileInput(sampleBase + 0u);
+    let b = readTileInput(sampleBase + 1u);
+    let c = readTileInput(sampleBase + 2u);
     let weight = gaussianWeight(pixel, a.xy, sampleConic(b, max(a.z, 1.0)));
     let sampleAlpha = clamp(c.w * weight, 0.0, 0.99);
     if (sampleAlpha < (1.0 / 255.0)) { continue; }

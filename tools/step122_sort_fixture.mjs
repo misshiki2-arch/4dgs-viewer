@@ -65,8 +65,14 @@ export function expectedSortedFixture(fixture) {
 }
 
 export function compareSortedDiagnostic(raw,fixture) {
-  const s=fixture.input,e=expectedSortedFixture(fixture);
   need(raw?.schema==='small-compositing-diagnostic-result-v2'&&raw.status==='observed-requires-independent-comparison'&&!raw.failure,'result');
+  return compareSortedDiagnosticFrames(raw,fixture);
+}
+
+// Numerical/frame checks shared only after a version-specific reader admits
+// the record. This does not change v2 admission or its scalar expectations.
+export function compareSortedDiagnosticFrames(raw,fixture) {
+  const s=fixture.input,e=expectedSortedFixture(fixture);
   need(raw.productionDeviceUsed===false&&raw.productionDeviceAcceptedAsInput===false&&raw.cleanupCompleted===true,'ownership');
   need(raw.accepted===false&&raw.normalOnAccepted===false&&raw.comparisonComplete===false,'not-acceptance');
   need(raw.frames.length===s.modes.length,'frame-count');

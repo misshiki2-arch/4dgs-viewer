@@ -32,7 +32,15 @@ for(const kind of ['success','superseded','validation-and-stale','loss-and-stale
  screenSpaceCamera:token.binding.camera.screenSpaceCamera,viewerCanvasState:state,normalObservation:true,metadata:{deterministicState:x.s.deterministicState(token)}});
  // Attach immediately so intentionally rejected fence cannot be unhandled.
  const outcome=running.then(value=>({value}),error=>({error}));
- await presenting.promise;const owned=[...new Set([...outer,...inner])];assert.ok(outer.length>10);assert.ok(inner.length>10);
+ await presenting.promise;const owned=[...new Set([...outer,...inner])];
+ // State outputs (3), tile input (1), layout outputs (5) transfer to the frame.
+ // Count/scan scratch now retires at layout completion, before sort/presentation.
+ assert.equal(new Set(outer).size,9);assert.ok(inner.length>10);
+ for(const label of ['phase3-production-count-tile-table-placeholder-buffer',
+  'phase3-production-tile-plan-scan-a-buffer','phase3-production-tile-plan-scan-b-buffer']){
+  const scratch=t.buffers.filter(b=>b.d.label===label);assert.equal(scratch.length,1);
+  assert.equal(scratch[0].destroyCount,1,'completed layout scratch is already retired');
+ }
  assert.ok(owned.every(r=>r.destroyCount===0),'all owned frame resources still live during presentation');
  if(kind!=='success')current=false;
  if(kind==='validation-and-stale')t.hooks.pop=()=>Object.assign(Error('fixture GPU validation'),{name:'GPUValidationError'});

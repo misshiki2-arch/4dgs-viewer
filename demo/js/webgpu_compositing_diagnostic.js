@@ -3,6 +3,8 @@
 import { buildAlignedCompositorWgsl, executeBoundedProductionTileSort } from './webgpu_bounded_tile_sort_and_compositor.js';
 import { PRODUCTION_DEPTH_ORDER, PRODUCTION_SORT_ALGORITHM } from './common_4dgs_record_contracts.js';
 import { validateCompositingResources } from './common_4dgs_compositing_policy.js';
+import { tileInputReadLayout } from './webgpu_tile_input_storage.js';
+import { prepareTextureDiagnosticInput } from './webgpu_texture_diagnostic_input.js';
 import { PRODUCTION_TILE_EXECUTION_PLAN_WORD as WORD,
   PRODUCTION_TILE_EXECUTION_PLAN_STATUS as STATUS,
   PRODUCTION_TILE_EXECUTION_PLAN_MAGIC as MAGIC }
@@ -10,10 +12,11 @@ import { PRODUCTION_TILE_EXECUTION_PLAN_WORD as WORD,
 
 function check(ok, reason) { if(!ok) throw new Error('compositing-diagnostic:'+reason); }
 export function validateCompositingDiagnosticInput(input) {
-  const sorted = input?.schema === 'small-compositing-diagnostic-v2';
+  const texture = input?.schema === 'small-compositing-diagnostic-v3';
+  const sorted = texture || input?.schema === 'small-compositing-diagnostic-v2';
   check(input && JSON.stringify(Object.keys(input).sort())===JSON.stringify(
     ['schema','executionAuthorized','width','height','records','chunkSize','modes',
-      ...(sorted?['tiles','tileCols','tileRows']:[])].sort()),'fields');
+      ...(sorted?['tiles','tileCols','tileRows']:[]),...(texture?['textureWidth','inputChunkSize']:[])].sort()),'fields');
   check((sorted||input.schema==='small-compositing-diagnostic-v1') && input.executionAuthorized===true,'authorization');
   for(const value of [input.width,input.height]) check(Number.isSafeInteger(value)&&value>=2&&value<=32,'viewport');
   check(Array.isArray(input.records)&&input.records.length>=(sorted?0:1)&&input.records.length<=128,'record-count');
@@ -21,6 +24,11 @@ export function validateCompositingDiagnosticInput(input) {
   check(Number.isSafeInteger(input.chunkSize)&&input.chunkSize>0&&input.chunkSize<=64,'chunk-size');
   check(Array.isArray(input.modes)&&input.modes.length>0&&input.modes.length<=4&&
     input.modes.every(x=>x==='NEW-OFF'||x==='NEW-ON'),'mode');
+  if(texture) {
+    check(input.records.length>0,'texture-record-count');
+    check(Number.isInteger(input.textureWidth)&&input.textureWidth>=2&&input.textureWidth<=64,'texture-width');
+    check(Number.isInteger(input.inputChunkSize)&&input.inputChunkSize>=1&&input.inputChunkSize<=64,'input-chunk');
+  }
   if(sorted) {
     // Bounded fixture grid, no claim of general resize support. Input tiles are
     // scatter order, never sorted/expected references supplied to the GPU.
@@ -43,12 +51,15 @@ export async function runCompositingDiagnostic(options={}) {
   check(Object.keys(options).every(k=>['input','requestAdapter'].includes(k)),'options-no-production-resource');
   const {input,requestAdapter=()=>globalThis.navigator?.gpu?.requestAdapter()}=options;
   const spec=validateCompositingDiagnosticInput(input);
-  const sorted=spec.schema==='small-compositing-diagnostic-v2';
+  const textureInput=spec.schema==='small-compositing-diagnostic-v3';
+  const sorted=textureInput||spec.schema==='small-compositing-diagnostic-v2';
   let device=null;
   const owned=[];
   const result={schema:sorted?'small-compositing-diagnostic-result-v2':'small-compositing-diagnostic-result-v1',status:'blocked',frames:[],
     productionDeviceUsed:false,productionDeviceAcceptedAsInput:false,accepted:false,
     comparisonComplete:false,normalOnAccepted:false,cleanupCompleted:false};
+  if(textureInput)Object.assign(result,{schema:'small-compositing-diagnostic-result-v3',
+    executionKind:Object.hasOwn(options,'requestAdapter')?'cpu-transport':'webgpu',input:spec});
   try {
     const adapter=await requestAdapter();check(adapter&&typeof adapter.requestDevice==='function','adapter');
     device=await adapter.requestDevice({label:'step122-fresh-compositing-diagnostic',
@@ -61,20 +72,22 @@ export async function runCompositingDiagnostic(options={}) {
       new Uint8Array(b.getMappedRange()).set(new Uint8Array(data.buffer,data.byteOffset,data.byteLength));b.unmap();return b;
     };
     const n=spec.records.length,pixels=spec.width*spec.height;
-    const rows=buffer(new Float32Array(n?spec.records.flat():Array(12).fill(0)),storage,'diagnostic-records');
+    const rows=textureInput?null:buffer(new Float32Array(n?spec.records.flat():Array(12).fill(0)),storage,'diagnostic-records');
     const tiles=sorted?spec.tiles:[spec.records.map((_,i)=>i)];
     const tileCols=sorted?spec.tileCols:1,tileRows=sorted?spec.tileRows:1;
     const tableValues=[],refValues=[];let capacity=0,referenceCount=0;
     for(const tile of tiles) {
       const padded=sorted?(tile.length?2**Math.ceil(Math.log2(tile.length)):0):tile.length;
       tableValues.push(capacity,tile.length,padded,84);
-      for(const row of tile)refValues.push(row,0,sorted?spec.records[row][3]:n-row,sorted?spec.records[row][6]:n-row);
-      for(let i=tile.length;i<padded;i++)refValues.push(0,0,0,0);
+      for(const row of tile)refValues.push(row,0,textureInput?0:sorted?spec.records[row][3]:n-row,textureInput?0:sorted?spec.records[row][6]:n-row);
+      for(let i=tile.length;i<padded;i++)refValues.push(textureInput?-1:0,0,0,0);
       capacity+=padded;referenceCount+=tile.length;
     }
     const table=buffer(new Float32Array(tableValues),storage,'diagnostic-tile');
-    const references=buffer(new Float32Array(refValues.length?refValues:[0,0,0,0]),storage,
+    const references=buffer(new Float32Array(refValues.length?refValues:[textureInput?-1:0,0,0,0]),storage,
       sorted?'diagnostic-unsorted-references':'diagnostic-ordered-slots');
+    const textureRows=textureInput?prepareTextureDiagnosticInput({device,spec,buffer,owned,references,capacity:Math.max(1,capacity)}):null;
+    if(textureRows)result.inputStorage=textureRows.storage;
     const texture=device.createTexture({label:'diagnostic-output',size:[spec.width,spec.height],format:'rgba8unorm',
       usage:GPUTextureUsage.STORAGE_BINDING|GPUTextureUsage.COPY_SRC});owned.push(texture);
     const summary=buffer(new Float32Array(44),storage,'diagnostic-summary');
@@ -89,8 +102,8 @@ export async function runCompositingDiagnostic(options={}) {
       scatteredReferenceCount:referenceCount,sortedReferenceCount:sorted?0:referenceCount,compactOffsetTableReady:1,planIdentity:1}))planWords[WORD[key]]=value;
     const plan=buffer(planWords,storage,'diagnostic-plan');
     const done=buffer(new Uint32Array(pixels),storage,'diagnostic-done');
-    const resources=[rows,table,references,texture,summary,params,accumulation,execution,evidence,plan,done];
-    const layout=device.createBindGroupLayout({entries:resources.map((_,binding)=>({binding,visibility:GPUShaderStage.COMPUTE,
+    const resources=[textureRows?.texture??rows,table,references,texture,summary,params,accumulation,execution,evidence,plan,done];
+    const layout=device.createBindGroupLayout({entries:resources.map((_,binding)=>binding===0&&textureInput?tileInputReadLayout(true):({binding,visibility:GPUShaderStage.COMPUTE,
       ...(binding===3?{storageTexture:{access:'write-only',format:'rgba8unorm'}}:
         {buffer:{type:[5,7].includes(binding)?'uniform':binding<3?'read-only-storage':'storage'}})}))});
     const pipelineLayout=device.createPipelineLayout({bindGroupLayouts:[layout]});
@@ -110,8 +123,8 @@ export async function runCompositingDiagnostic(options={}) {
           sort.orderingSummaryReadbackBuffer,
           buffer(new Uint8Array(planWords.byteLength),GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST,'diagnostic-plan-readback')];
       }
-      const group=device.createBindGroup({layout,entries:resources.map((r,binding)=>({binding,resource:binding===3?r.createView():{buffer:r}}))});
-      const shader=device.createShaderModule({label:'same-production-compositing-wgsl',code:buildAlignedCompositorWgsl(mode==='NEW-ON')});
+      const group=device.createBindGroup({layout,entries:resources.map((r,binding)=>({binding,resource:binding===3||(binding===0&&textureInput)?r.createView():{buffer:r}}))});
+      const shader=device.createShaderModule({label:'same-production-compositing-wgsl',code:buildAlignedCompositorWgsl(mode==='NEW-ON',{textureInput})});
       const pipelines={};
       for(const entryPoint of ['clearProductionAccumulation','compositeReferenceChunk','writeProductionOutput','finalizeSummary'])
         pipelines[entryPoint]=device.createComputePipeline({layout:pipelineLayout,compute:{module:shader,entryPoint}});
@@ -147,6 +160,12 @@ export async function runCompositingDiagnostic(options={}) {
           orderedReferences:observed[0],orderingSummary:observed[1],executionPlan:observed[2],
           tileTable:tableValues,productionSortSubmitted:true});
       }
+    }
+    if(textureRows) {
+      const b=buffer(new Uint8Array(Math.max(1,capacity)*48),GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST,'diagnostic-observation-readback');
+      const encoder=device.createCommandEncoder();encoder.copyBufferToBuffer(textureRows.observed,0,b,0,Math.max(1,capacity)*48);
+      device.queue.submit([encoder.finish()]);await device.queue.onSubmittedWorkDone();
+      await b.mapAsync(GPUMapMode.READ);result.observedReferenceInputs=Array.from(new Float32Array(b.getMappedRange().slice(0)));b.unmap();
     }
     const error=await device.popErrorScope();check(!error,'gpu-validation');
     result.status='observed-requires-independent-comparison';

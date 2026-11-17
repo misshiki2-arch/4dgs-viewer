@@ -1,3 +1,5 @@
+import { createFrameResourceOwner } from './webgpu_submission_cleanup.js';
+import { submitFullCoverageGate } from './webgpu_full_tile_input.js';
 import {
   buildProductionTileExecutionPlanContract,
   buildProductionTileExecutionPlanBindGroupEntries,
@@ -37,6 +39,8 @@ function createUniformBuffer(device, values, label) {
 export function createProductionTileExecutionPlanResources({
   device,
   tileCountsBuffer,
+  resourceOwner = null,
+  fullTileInput = null,
   tileCount,
   recordCount,
   referenceCapacity,
@@ -50,38 +54,40 @@ export function createProductionTileExecutionPlanResources({
     tileCount,
     referenceCapacity
   });
+  const owner = resourceOwner ?? createFrameResourceOwner(device);
+  try {
   const scanUsage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST;
   const scanWordCount = topology.tileCount * SCAN_WORD_STRIDE;
   const scanBuffers = [
     createZeroBuffer(
-      device, scanWordCount, scanUsage,
+      owner, scanWordCount, scanUsage,
       'phase3-production-tile-plan-scan-a-buffer'
     ),
     createZeroBuffer(
-      device, scanWordCount, scanUsage,
+      owner, scanWordCount, scanUsage,
       'phase3-production-tile-plan-scan-b-buffer'
     )
   ];
   const tileTableBuffer = createZeroBuffer(
-    device,
+    owner,
     topology.tileCount * 4,
     GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
     'phase3-production-gpu-plan-tile-table-buffer'
   );
   const tileChunkTableBuffer = createZeroBuffer(
-    device,
+    owner,
     topology.tileCount * 2,
     GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
     'phase3-production-gpu-plan-tile-chunk-table-buffer'
   );
   const planBuffer = createZeroBuffer(
-    device,
+    owner,
     PRODUCTION_TILE_EXECUTION_PLAN_WORD_COUNT,
     GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
     'phase3-production-gpu-execution-plan-buffer'
   );
   const compositorIndirectBuffer = createZeroBuffer(
-    device,
+    owner,
     topology.maximumReferenceChunkCount * 3,
     GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT,
     'phase3-production-gpu-plan-compositor-indirect-buffer'
@@ -228,7 +234,7 @@ fn buildCompositorDispatches(@builtin(global_invocation_id) id: vec3u) {
     scanOffset = 0,
     workItemCount = topology.tileCount
   }) => {
-    const paramsBuffer = createUniformBuffer(device, [
+    const paramsBuffer = createUniformBuffer(owner, [
       topology.tileCount,
       recordCount,
       topology.referenceCapacity,
@@ -262,7 +268,7 @@ fn buildCompositorDispatches(@builtin(global_invocation_id) id: vec3u) {
     pass.setBindGroup(0, bindGroup);
     pass.dispatchWorkgroups(Math.ceil(workItemCount / 64));
     pass.end();
-    device.queue.submit([encoder.finish()]);
+    owner.submit([encoder.finish()]);
   };
 
   submitStage({
@@ -286,6 +292,7 @@ fn buildCompositorDispatches(@builtin(global_invocation_id) id: vec3u) {
     source: scanBuffers[current],
     destination: scanBuffers[current === 0 ? 1 : 0]
   });
+  if(fullTileInput)submitFullCoverageGate(device,fullTileInput,planBuffer);
   submitStage({
     entryPoint: 'buildCompositorDispatches',
     source: scanBuffers[current],
@@ -316,6 +323,7 @@ fn buildCompositorDispatches(@builtin(global_invocation_id) id: vec3u) {
     capacityOverflowFailClosed: true,
     silentDropAllowed: false
   });
+  if (!resourceOwner) owner.detach();
   return {
     topology,
     contract,
@@ -325,4 +333,8 @@ fn buildCompositorDispatches(@builtin(global_invocation_id) id: vec3u) {
     tileChunkTableBuffer,
     transientBuffers: [...scanBuffers, ...paramsBuffers]
   };
+  } catch (error) {
+    if (!resourceOwner) void owner.release(error);
+    throw error;
+  }
 }

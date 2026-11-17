@@ -28,6 +28,9 @@ export function createCaptureAdmission() {
   }
   return {
     reset() { current = null; },
+    isCurrentRequest(id,raw,loadGeneration) {
+      return current?.id===id&&current.raw===raw&&current.loadGeneration===loadGeneration&&current.status!=='failed';
+    },
     scheduled(request, raw, generation) {
       if (!heartbeat(request)) pending(request.requestIdentity, raw, generation);
     },

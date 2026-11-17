@@ -67,7 +67,8 @@ export function selectActiveProductionResidentWorkset({
   device,
   canvasWidth,
   canvasHeight,
-  productionResidentSelectionRequest = null
+  productionResidentSelectionRequest = null,
+  cache = true
 } = {}) {
   const sceneRecordCount = resolveSceneRecordCount(raw);
   const resourceCapacityRecords = resolveResourceCapacityRecords(device);
@@ -96,7 +97,7 @@ export function selectActiveProductionResidentWorkset({
   const cached = raw && worksetCache.get(raw);
   if (
     residentSelectionContract.productionResidentSelectionReady === true &&
-    cached?.cacheKey === cacheKey
+    cache && cached?.cacheKey === cacheKey
   ) return cached.workset;
 
   const resourceIdentity =
@@ -127,7 +128,7 @@ export function selectActiveProductionResidentWorkset({
     contract
   };
   if (
-    raw &&
+    cache && raw &&
     residentSelectionContract.productionResidentSelectionReady === true
   ) worksetCache.set(raw, { cacheKey, workset });
   return workset;

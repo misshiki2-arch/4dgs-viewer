@@ -1,3 +1,5 @@
+import { runFullSceneFrame } from './webgpu_full_scene_frame.js';
+import { isFullAdoptedScene } from './common_4dgs_normal_on.js';
 import { releaseSubmittedFrameResources } from './webgpu_submission_cleanup.js';
 import { prepareInteractiveSmallDiagnostic } from './webgpu_interactive_small_diagnostic.js';
 import { createNormalOutputDiagnosticOwner } from './webgpu_normal_output_diagnostic.js';
@@ -157,6 +159,8 @@ export async function runNativeWebGpuProductionFrameDataPath({
     throw new InteractiveSuperseded('before-native-dispatch');
   // Check added storage resources before any evaluation/layout dispatch.
   validateCompositingResources(device, canvasWidth, canvasHeight);
+  if(isFullAdoptedScene(raw))return runFullSceneFrame({device,raw,buildConfig,projectionContract,canvasWidth,canvasHeight,
+    viewerCanvasState,metadata,adoptedBundle,compositingPolicy});
   const workset = selectActiveProductionResidentWorkset({
     raw,
     device,

@@ -96,7 +96,7 @@ assert.equal(buildWebGpuTileListCompositorContract().parallelSortAlgorithm,PRODU
 assert.equal(buildWebGpuTileDepthOrderingContract({orderHandling:'depth-aware-compositor-sort-key-descending'}).orderHandling,
   'depth-aware-compositor-sort-key-descending'); // explicit old schema/fields remain readable
 const production=await readFile(new URL('../demo/js/webgpu_bounded_tile_sort_and_compositor.js',import.meta.url),'utf8');
-assert.match(production,/\} = executeBoundedProductionTileSort\(\{ device, resources \}\)/);
+assert.match(production,/\} = executeBoundedProductionTileSort\(\{ device, resources, resourceOwner: owner \}\)/);
 assert.ok(production.includes('(orderingSummaryRaw[20] ?? 0) === 0'));
 const consumer=await readFile(new URL('../demo/js/webgpu_tile_list_compositor.js',import.meta.url),'utf8');
 assert.ok(!consumer.includes('descending-sort-key'));assert.match(consumer,/parallelSortAlgorithm: PRODUCTION_SORT_ALGORITHM/);

@@ -1,3 +1,19 @@
+import { createFrameResourceOwner } from './webgpu_submission_cleanup.js';
+// Private provenance is issued by the evaluator that actually consumed the
+// arrays. Coverage alone cannot detect equal-sized source-interval swaps.
+const stateWorksets = new WeakMap();
+export function assertProductionStateWorkset(resources, workset, device, raw) {
+  const origin = stateWorksets.get(resources);
+  if (!origin || origin.workset !== workset || origin.raw !== raw || origin.device !== device ||
+      origin.indices !== workset.candidateIndices || origin.packed !== workset.rawXyzOpacity ||
+      origin.identity !== workset.contract.resourceIdentity || resources.recordCount !== origin.count ||
+      resources.sourceWorksetResourceIdentity !== origin.identity ||
+      resources.statePositionBuffer !== origin.buffers[0] || resources.renderAttributeBuffer !== origin.buffers[1] ||
+      resources.footprintPayloadBuffer !== origin.buffers[2] ||
+      !workset.candidateIndices.every((v,i)=>v===origin.start+i))
+    throw Error('full-scene:state-workset-binding');
+  return origin;
+}
 import {
   buildWebGpu4DStateSourceContract,
   buildWebGpuGaussianAttributeEvaluationContract,
@@ -266,12 +282,16 @@ export async function buildWebGpu4DStatePositionsForCandidates({
   readbackPolicy = 'diagnostic',
   keepGpuResources = false,
   sourceWorksetResourceIdentity = null,
+  sourceWorkset = null,
   step113DiagnosticRowIndices = null,
   populationSemanticDiagnostic = false,
   latency = null
 }) {
   latency?.start('stateHost');
   const productionGpuOnly = readbackPolicy === 'none';
+  if (sourceWorkset && (sourceWorkset.candidateIndices !== candidateIndices || sourceWorkset.rawXyzOpacity !== rawXyzOpacity ||
+      sourceWorkset.contract.resourceIdentity !== sourceWorksetResourceIdentity ||
+      !candidateIndices.every((v,i)=>v===candidateIndices[0]+i))) throw Error('full-scene:evaluator-workset');
   const populationSemanticDiagnosticEnabled =
     populationSemanticDiagnostic === true && !productionGpuOnly;
   const count = candidateIndices?.length ?? 0;
@@ -318,6 +338,10 @@ export async function buildWebGpu4DStatePositionsForCandidates({
     step113DiagnosticRows,
     (row) => `${row >>> 0}u`
   ).join(', ');
+  const owner = createFrameResourceOwner(device);
+  let failure = null;
+  try {
+  if (sourceWorkset) owner.openScopes();
   const shader = device.createShaderModule({
     label: 'phase3-step81-partial-4d-state-and-attribute-evaluator-wgsl',
     code: `
@@ -717,20 +741,20 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     layout: 'auto',
     compute: { module: shader, entryPoint: 'main' }
   });
-  const rawBuffer = createBuffer(device, rawXyzOpacity, GPUBufferUsage.STORAGE);
-  const timeScaleBuffer = createBuffer(device, timeScale, GPUBufferUsage.STORAGE);
+  const rawBuffer = createBuffer(owner, rawXyzOpacity, GPUBufferUsage.STORAGE);
+  const timeScaleBuffer = createBuffer(owner, timeScale, GPUBufferUsage.STORAGE);
   const attributeInputBuffer = createBuffer(
-    device,
+    owner,
     attributeInput,
     GPUBufferUsage.STORAGE
   );
   const rotationInputBuffer = createBuffer(
-    device,
+    owner,
     rotationInput,
     GPUBufferUsage.STORAGE
   );
   const projectionParamsBuffer = createBuffer(
-    device,
+    owner,
     projectionParamInput,
     GPUBufferUsage.STORAGE
   );
@@ -756,35 +780,35 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   );
   const outputUsage = GPUBufferUsage.STORAGE |
     (productionGpuOnly ? 0 : GPUBufferUsage.COPY_SRC);
-  const outputBuffer = device.createBuffer({
+  const outputBuffer = owner.createBuffer({
     size: outputByteLength,
     usage: outputUsage
   });
-  const attributeOutputBuffer = device.createBuffer({
+  const attributeOutputBuffer = owner.createBuffer({
     size: attributeOutputByteLength,
     usage: outputUsage
   });
-  const footprintOutputBuffer = device.createBuffer({
+  const footprintOutputBuffer = owner.createBuffer({
     size: footprintOutputByteLength,
     usage: outputUsage
   });
   const paramsBuffer = createBuffer(
-    device,
+    owner,
     buildStateEvaluatorParams({
       count,
       buildConfig
     }),
     GPUBufferUsage.UNIFORM
   );
-  const readbackBuffer = productionGpuOnly ? null : device.createBuffer({
+  const readbackBuffer = productionGpuOnly ? null : owner.createBuffer({
     size: outputByteLength,
     usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
   });
-  const attributeReadbackBuffer = productionGpuOnly ? null : device.createBuffer({
+  const attributeReadbackBuffer = productionGpuOnly ? null : owner.createBuffer({
     size: attributeOutputByteLength,
     usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
   });
-  const footprintReadbackBuffer = productionGpuOnly ? null : device.createBuffer({
+  const footprintReadbackBuffer = productionGpuOnly ? null : owner.createBuffer({
     size: footprintOutputByteLength,
     usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
   });
@@ -803,21 +827,6 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     ]
   });
 
-  const diagnosticOwnedBuffers = [
-    rawBuffer,
-    timeScaleBuffer,
-    attributeInputBuffer,
-    rotationInputBuffer,
-    projectionParamsBuffer,
-    outputBuffer,
-    attributeOutputBuffer,
-    footprintOutputBuffer,
-    paramsBuffer,
-    readbackBuffer,
-    attributeReadbackBuffer,
-    footprintReadbackBuffer
-  ].filter(Boolean);
-  try {
   const encoder = device.createCommandEncoder();
   const pass = encoder.beginComputePass();
   pass.setPipeline(pipeline);
@@ -841,26 +850,18 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
       footprintOutputByteLength
     );
   }
-  device.queue.submit([encoder.finish()]);
+  owner.submit([encoder.finish()]);
   latency?.end('stateHost');
   latency?.start('stateQueueWait');
   await device.queue.onSubmittedWorkDone();
   latency?.end('stateQueueWait');
+  owner.completed();
+  await owner.checkErrors();
 
   if (productionGpuOnly) {
     const resourceIdentity =
       `production-state-resource-${nextProductionStateResourceIdentity++}`;
-    for (const buffer of [
-      rawBuffer,
-      timeScaleBuffer,
-      attributeInputBuffer,
-      rotationInputBuffer,
-      projectionParamsBuffer,
-      paramsBuffer
-    ]) {
-      if (typeof buffer.destroy === 'function') buffer.destroy();
-    }
-    return {
+    const result = {
       statePositions: new Float32Array(0),
       renderAttributes: new Float32Array(0),
       footprintPayload: new Float32Array(0),
@@ -960,6 +961,13 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
           reason: null
         })
     };
+    if (sourceWorkset && result.gpuResources) stateWorksets.set(result.gpuResources, {
+      workset:sourceWorkset, raw, device, indices:candidateIndices, packed:rawXyzOpacity,
+      identity:sourceWorksetResourceIdentity, start:candidateIndices[0], count,
+      buffers:[outputBuffer,attributeOutputBuffer,footprintOutputBuffer]
+    });
+    if (result.gpuResources) owner.detach([outputBuffer, attributeOutputBuffer, footprintOutputBuffer]);
+    return result;
   }
 
   await readbackBuffer.mapAsync(GPUMapMode.READ);
@@ -1214,11 +1222,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
             : 'webgpu-gaussian-footprint-evaluator-produced-no-valid-payload'
       })
   };
-  } finally {
-    if (!productionGpuOnly) {
-      for (const buffer of diagnosticOwnedBuffers) {
-        if (typeof buffer?.destroy === 'function') buffer.destroy();
-      }
-    }
+  } catch (error) { failure = error; throw error; } finally {
+    await owner.release(failure);
   }
 }

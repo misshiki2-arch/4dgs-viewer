@@ -1,3 +1,6 @@
+import { createFrameResourceOwner } from './webgpu_submission_cleanup.js';
+import { tileInputReadWgsl, tileInputReadLayout, tileInputReadBinding } from './webgpu_tile_input_storage.js';
+import { assertFullTileInput, markFullCoverageCompleted } from './webgpu_full_tile_input.js';
 import {
   buildWebGpuGpuOwnedTileListLayoutContract
 } from './common_4dgs_record_contracts.js';
@@ -92,13 +95,15 @@ export async function buildWebGpuGpuOwnedTileListLayout({
   keepGpuResources = false
 } = {}) {
   const samples = Array.isArray(visibleSamples) ? visibleSamples : [];
+  if(tileInputResource?.texture)assertFullTileInput(tileInputResource,device);
+  const inputTexture=tileInputResource?.texture??null;
   const externalInputBuffer = tileInputResource?.buffer ?? null;
   const externalRecordCount = Math.max(
     0, Math.floor(Number(tileInputResource?.recordCount) || 0)
   );
   if (
     !device ||
-    (samples.length <= 0 && (!externalInputBuffer || externalRecordCount <= 0)) ||
+    (samples.length <= 0 && (!(externalInputBuffer||inputTexture) || externalRecordCount <= 0)) ||
     typeof GPUBufferUsage === 'undefined' ||
     typeof GPUShaderStage === 'undefined'
   ) {
@@ -111,7 +116,7 @@ export async function buildWebGpuGpuOwnedTileListLayout({
     };
   }
 
-  const recordCount = externalInputBuffer ? externalRecordCount : samples.length;
+  const recordCount = (externalInputBuffer||inputTexture) ? externalRecordCount : samples.length;
   const layoutResourceIdentity =
     `gpu-owned-tile-list-resource-${nextGpuOwnedTileListResourceIdentity++}`;
   const tileCols = Math.max(1, Math.ceil(finiteNumberOr(canvasWidth, 1) / tileSize));
@@ -125,17 +130,21 @@ export async function buildWebGpuGpuOwnedTileListLayout({
     recordCount, executionLimits.recordBatchSize
   );
   const referenceCapacity = allocation.allocatedReferenceCapacity;
-  const inputData = externalInputBuffer ? null : packTileInputSamples(samples);
+  const inputData = (externalInputBuffer||inputTexture) ? null : packTileInputSamples(samples);
   const tileCounts = new Uint32Array(tileCount);
 
-  const inputBuffer = externalInputBuffer ??
-    createBuffer(device, inputData, GPUBufferUsage.STORAGE);
+  const owner = createFrameResourceOwner(device);
+  let failure = null;
+  try {
+  if (inputTexture) owner.openScopes();
+  const inputBuffer = inputTexture ? null : externalInputBuffer ??
+    createBuffer(owner, inputData, GPUBufferUsage.STORAGE);
   const tileCountsBuffer = createBuffer(
-    device, tileCounts,
+    owner, tileCounts,
     GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST
   );
   const referenceListBuffer = createEmptyBuffer(
-    device,
+    owner,
     referenceCapacity * REFERENCE_FLOAT_STRIDE * Float32Array.BYTES_PER_ELEMENT,
     GPUBufferUsage.STORAGE,
     'phase3-production-compact-splat-reference-list-buffer'
@@ -157,7 +166,7 @@ struct Params {
   batchEnd: u32,
 };
 
-@group(0) @binding(0) var<storage, read> tileInputs: array<vec4f>;
+${tileInputReadWgsl(!!inputTexture)}
 @group(0) @binding(1) var<storage, read_write> tileCounts: array<atomic<u32>>;
 @group(0) @binding(2) var<storage, read> tileTable: array<vec4f>;
 @group(0) @binding(3) var<storage, read_write> referenceList: array<vec4f>;
@@ -172,7 +181,7 @@ ${buildWebGpuProductionInclusiveBoundsWgslHelper()}
 
 fn tileBounds(row: u32) -> ProductionInclusiveTileBounds {
   let base = row * 3u;
-  let a = tileInputs[base + 0u];
+  let a = readTileInput(base + 0u);
   return productionCudaAlignedInclusiveTileBounds(
     a,
     params.tileSize,
@@ -185,8 +194,8 @@ fn tileBounds(row: u32) -> ProductionInclusiveTileBounds {
 fn countReferences(@builtin(global_invocation_id) id: vec3u) {
   let row = params.batchStart + id.x;
   if (row >= params.batchEnd || row >= params.recordCount) { return; }
-  let a = tileInputs[row * 3u + 0u];
-  let colorAlpha = tileInputs[row * 3u + 2u];
+  let a = readTileInput(row * 3u + 0u);
+  let colorAlpha = readTileInput(row * 3u + 2u);
   if (a.z <= 0.0 || colorAlpha.w <= 0.0) { return; }
   let bounds = tileBounds(row);
   if (bounds.nonEmpty == 0u) { return; }
@@ -204,9 +213,9 @@ fn scatterReferences(@builtin(global_invocation_id) id: vec3u) {
   let row = params.batchStart + id.x;
   if (row >= params.batchEnd || row >= params.recordCount) { return; }
   let base = row * 3u;
-  let a = tileInputs[base + 0u];
-  let b = tileInputs[base + 1u];
-  let colorAlpha = tileInputs[base + 2u];
+  let a = readTileInput(base + 0u);
+  let b = readTileInput(base + 1u);
+  let colorAlpha = readTileInput(base + 2u);
   if (a.z <= 0.0 || colorAlpha.w <= 0.0) { return; }
   let bounds = tileBounds(row);
   if (bounds.nonEmpty == 0u) { return; }
@@ -230,7 +239,7 @@ fn scatterReferences(@builtin(global_invocation_id) id: vec3u) {
   });
   const bindGroupLayout = device.createBindGroupLayout({
     entries: [
-      { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },
+      tileInputReadLayout(!!inputTexture),
       { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
       { binding: 2, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },
       { binding: 3, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
@@ -259,12 +268,12 @@ fn scatterReferences(@builtin(global_invocation_id) id: vec3u) {
       tileSize, tileCols, tileRows, tileCount, referenceCapacity,
       batch.start, batch.end
     ]);
-    const paramsBuffer = createBuffer(device, params, GPUBufferUsage.UNIFORM);
+    const paramsBuffer = createBuffer(owner, params, GPUBufferUsage.UNIFORM);
     temporaryParamsBuffers.push(paramsBuffer);
     const bindGroup = device.createBindGroup({
       layout: bindGroupLayout,
       entries: [
-        { binding: 0, resource: { buffer: inputBuffer } },
+        tileInputReadBinding({inputBuffer,inputTexture}),
         { binding: 1, resource: { buffer: tileCountsBuffer } },
         { binding: 2, resource: { buffer: tileTableBuffer } },
         { binding: 3, resource: { buffer: referenceListBuffer } },
@@ -282,12 +291,24 @@ fn scatterReferences(@builtin(global_invocation_id) id: vec3u) {
     pass.setBindGroup(0, bindGroup);
     pass.dispatchWorkgroups(Math.max(1, Math.ceil((batch.end - batch.start) / 64)));
     pass.end();
-    device.queue.submit([encoder.finish()]);
+    owner.submit([encoder.finish()]);
   }
 
   // Count submissions precede the GPU scan in queue order.  No scene-dependent
   // value is mapped to JavaScript between these stages.
   const pendingCountParams = [];
+  // Count does not read/write these shader bindings. One immutable zero table
+  // and one unused plan binding serve every ordered count submission.
+  const countPlanPlaceholder = createEmptyBuffer(
+    owner, 16 * Uint32Array.BYTES_PER_ELEMENT,
+    GPUBufferUsage.STORAGE,
+    'phase3-production-count-plan-placeholder-buffer'
+  );
+  const countTileTablePlaceholder = createEmptyBuffer(
+    owner, tileCount * 4 * Float32Array.BYTES_PER_ELEMENT,
+    GPUBufferUsage.STORAGE,
+    'phase3-production-count-tile-table-placeholder-buffer'
+  );
   for (const batch of recordBatches) {
     const params = new Uint32Array([
       recordCount,
@@ -296,22 +317,12 @@ fn scatterReferences(@builtin(global_invocation_id) id: vec3u) {
       tileSize, tileCols, tileRows, tileCount, referenceCapacity,
       batch.start, batch.end
     ]);
-    const paramsBuffer = createBuffer(device, params, GPUBufferUsage.UNIFORM);
+    const paramsBuffer = createBuffer(owner, params, GPUBufferUsage.UNIFORM);
     pendingCountParams.push(paramsBuffer);
-    const countPlanPlaceholder = createEmptyBuffer(
-      device, 16 * Uint32Array.BYTES_PER_ELEMENT,
-      GPUBufferUsage.STORAGE,
-      'phase3-production-count-plan-placeholder-buffer'
-    );
-    const countTileTablePlaceholder = createEmptyBuffer(
-      device, tileCount * 4 * Float32Array.BYTES_PER_ELEMENT,
-      GPUBufferUsage.STORAGE,
-      'phase3-production-count-tile-table-placeholder-buffer'
-    );
     const bindGroup = device.createBindGroup({
       layout: bindGroupLayout,
       entries: [
-        { binding: 0, resource: { buffer: inputBuffer } },
+        tileInputReadBinding({inputBuffer,inputTexture}),
         { binding: 1, resource: { buffer: tileCountsBuffer } },
         { binding: 2, resource: { buffer: countTileTablePlaceholder } },
         { binding: 3, resource: { buffer: referenceListBuffer } },
@@ -329,17 +340,15 @@ fn scatterReferences(@builtin(global_invocation_id) id: vec3u) {
     pass.setBindGroup(0, bindGroup);
     pass.dispatchWorkgroups(Math.max(1, Math.ceil((batch.end - batch.start) / 64)));
     pass.end();
-    device.queue.submit([encoder.finish()]);
-    temporaryParamsBuffers.push(
-      countPlanPlaceholder,
-      countTileTablePlaceholder
-    );
+    owner.submit([encoder.finish()]);
   }
-  temporaryParamsBuffers.push(...pendingCountParams);
+  temporaryParamsBuffers.push(countPlanPlaceholder, countTileTablePlaceholder, ...pendingCountParams);
 
   executionPlanResources = createProductionTileExecutionPlanResources({
     device,
     tileCountsBuffer,
+    resourceOwner: owner,
+    fullTileInput:inputTexture?tileInputResource:null,
     tileCount,
     recordCount,
     referenceCapacity,
@@ -356,7 +365,7 @@ fn scatterReferences(@builtin(global_invocation_id) id: vec3u) {
       label: 'phase3-production-bounded-tile-scatter-reset-encoder'
     });
     encoder.clearBuffer(tileCountsBuffer);
-    device.queue.submit([encoder.finish()]);
+    owner.submit([encoder.finish()]);
   }
 
   for (const batch of recordBatches) submitRecordBatch('scatterReferences', batch);
@@ -385,7 +394,7 @@ fn scatterReferences(@builtin(global_invocation_id) id: vec3u) {
     consumerSummary: new Uint32Array(0),
     gpuResources: keepGpuResources
       ? {
-          inputBuffer, tileTableBuffer, referenceListBuffer,
+          inputBuffer, inputTexture, fullTileInput:inputTexture?tileInputResource:null, tileTableBuffer, referenceListBuffer,
           tileChunkTableBuffer: executionPlanResources.tileChunkTableBuffer,
           executionPlanBuffer: executionPlanResources.planBuffer,
           compositorIndirectBuffer:
@@ -461,21 +470,20 @@ fn scatterReferences(@builtin(global_invocation_id) id: vec3u) {
       reason: consumed ? null : 'webgpu-production-gpu-execution-plan-not-ready'
     })
   };
-  const allOwnedBuffers = [
-    externalInputBuffer ? null : inputBuffer,
-    tileCountsBuffer, tileTableBuffer, referenceListBuffer,
-    executionPlanResources.tileChunkTableBuffer,
-    executionPlanResources.planBuffer,
-    executionPlanResources.compositorIndirectBuffer,
-    ...executionPlanResources.transientBuffers,
-    ...temporaryParamsBuffers
-  ];
-  if (!keepGpuResources && typeof device.queue.onSubmittedWorkDone === 'function') {
-    device.queue.onSubmittedWorkDone().then(() => {
-      for (const buffer of allOwnedBuffers) {
-        if (typeof buffer?.destroy === 'function') buffer.destroy();
-      }
-    });
+  // Scratch must finish before ownership transfer/global sort allocation. This
+  // is a queue boundary, not scene-dependent CPU readback.
+  await device.queue.onSubmittedWorkDone();
+  owner.completed();
+  if(inputTexture)markFullCoverageCompleted(tileInputResource,device);
+  await owner.checkErrors();
+  if (keepGpuResources) {
+    owner.detach([externalInputBuffer ? null : inputBuffer, tileTableBuffer,
+      referenceListBuffer, executionPlanResources.tileChunkTableBuffer,
+      executionPlanResources.planBuffer, executionPlanResources.compositorIndirectBuffer]);
+    result.gpuResources.transientBuffers = [];
   }
   return result;
+  } catch (error) { failure = error; throw error; } finally {
+    await owner.release(failure);
+  }
 }

@@ -1,6 +1,6 @@
 # Phase 3 Current State
 
-更新基準: 2026-11-12 / Step122・Step123採用範囲完了・Step124固定条件のユーザー機能受入れ済み（文書review・研究Git・完了処理待ち）
+更新基準: 2026-11-17 / Step122・Step123・Step124採用範囲完了・Step125固定全点のユーザー機能受入れ済み（文書review・研究Git・完了処理待ち）
 対象ブランチ: `phase3-webgpu-compute-prototype`
 履歴上の基準コミット: `c137ae4 Step121: complete 524288-record semantic parity`
 
@@ -13,7 +13,8 @@ Viewer全般のfreezeは維持する。Step122の採用B固定65,536点は実装
 [§24の限定受入れ・完了証拠・残課題](#step122-adopted-range)により、2026-11-02 JSTにStep122は採用範囲で完了した。
 [Step123](#step123-interactive-scope)は、採用B固定65,536点を一姿勢ずつ確認する通常WebGPUの操作終了後描画として、2026-11-10 JSTにユーザー機能受入れ・文書review・研究Git/push・完了処理を終えた。撮影ワールド＋Zの小orbit・pan・dolly・reset、明示保存、共有合成の回帰と当時の待ち時間の根拠・限界は§25へ集約する。
 [Step124](#step124-host-composite-scope)は2026-11-12 JSTに、同じ固定65,536点・reset条件で描画・保存の正しさを維持した合成命令削減と待ち短縮をユーザー機能受入れ済みとした。3対の提示待ち中央値は旧8.645秒→新3.266秒、完了待ちは旧8.645秒→新3.267秒。根拠と約3.2秒の終端待ち等の残条件は§26にまとめる。
-現在はStep124の一括文書同期後の相談役文書review待ちであり、ユーザー研究Git/push・完了処理は残る。後続第一候補は固定視点・固定時刻での全点厳密描画と同条件の全点参照による検証。方式・開始、全点・連続対話／性能の受入れ、Phase 3全体の完了・達成率、Phase4開始・全面解除は決定しない。
+Step124は同日に文書review・ユーザー研究Git/push・remote確認・完了処理を終えた（[§26の完了記録](#step124-host-composite-scope)）。その後続だった固定全点描画は、2026-11-17 JSTに[Step125](#step125-fixed-full-scope)として採用B全3,248,901点・view04・時刻16.6での描画・同世代保存・同条件全点CUDAとの画像整合をユーザー機能受入れ済みとした。
+現在はStep125の一括文書同期後の相談役文書review待ちであり、ユーザー研究Git反映・remote確認・進捗反映・完了処理は残る。全点での自由視点・複数時刻・連続操作の性能と時間的安定性は未評価。次Stepの番号・実施、Phase 3全体の完了・達成率、Phase 4/5への移行・全面解除は決定しない。
 
 ### Corrected main統合後の参照先（2026-11-02）
 
@@ -1567,6 +1568,33 @@ Docsync2/3/4の途中同期・旧失敗・過去値を保全し、Step124の残�
 ### 残条件・後続候補・停止線
 
 新版の終端キュー待ち約3.2秒は既知の残条件。合成host区間の短縮と終端待ちの増加が同時に観測されたが、GPU単体時間・支配する個別処理は未特定。入力終了→要求確定は未観測であり、初期ロード・他操作・連続操作への速度効果も未評価である。
-後続の第一候補は、承認済み方針どおり固定視点・固定時刻での全3,248,901点の厳密描画と、同条件の全点参照による検証。今回の部分範囲CUDA参照を全点の正解へ転用しない。方式・後続Step番号・開始は未決定で、時刻変更・連続対話・一般応答性やPhase 3全体の完了・達成率を今回確定しない。
+Step124受入れ当時の後続第一候補は、固定視点・固定時刻での全3,248,901点の厳密描画と同条件全点参照による検証だった。今回の部分範囲CUDA参照を全点の正解へ転用せず、その後の全点描画・保存・比較の受入れは[Step125](#step125-fixed-full-scope)に結ぶ。Step124の待ち時間・操作実績は当時の部分範囲のまま扱い、全点の時刻変更・連続対話・一般応答性へ外挿しない。
 座標・操作仕様、Phase 4/5、SPH直接変換の設計は不変。旧成果物・失敗証跡・既存WIPを維持する。
-Step124の機能受入れ後の一括同期を行い、現在は相談役の文書review待ち。review後のユーザー研究Git/push、remote確認と相談役による進捗反映・完了処理は残る。この同期から追加実装・研究再実行・Git writeへ進まない。
+Docsync1当時の文書review・研究Git・完了処理待ちは、2026-11-12 JSTの[Step124完了報告](../../reports/webgpu-4dgs-viewer/phase3/step124/step124-completion1/step124-completion-report.md)で解消した。文書review、ユーザー研究Git/push、remote一致確認、Redmine管理票への反映・独立読戻しまで確認済みであり、残る性能課題をStep124未完了へ戻さない。旧報告・数値・当時の判定を保全し、この同期から追加実装・研究再実行・Git writeへ進まない。
+
+<a id="step125-fixed-full-scope"></a>
+## 27. Step125 固定全点描画・同世代保存・全点CUDA整合 — 機能受入れ済み
+
+2026-11-17 JST、[ユーザー機能受入れ記録](../../reports/webgpu-4dgs-viewer/phase3/step125/step125-docsync1/step125-user-functional-acceptance.md)により、採用B全3,248,901点の固定カメラ・固定時刻での描画・同世代保存・全点CUDA整合を受け入れた。範囲はview04、時刻16.6、1280×720、黒背景、active SH0/0の通常描画。§26の固定全点候補が成立した範囲をここに集約する。
+恒久的な分割評価・全区間の順序／合成・保存結合は[backend Step125](phase3_webgpu_backend_design.md#step125-fixed-full-contract)が所有する。全点同時常駐を要件にせず、同じ要求に属する全行の評価と提示結果の保存を確認した。
+
+### 3系統の証拠と結果
+
+| 系統 | 確認済み範囲・結果と根拠 |
+|---|---|
+| 小GPU診断4ケース | 区間をまたぐ深度順・同深度順・64参照境界の合成を共有処理で確認。C/T・RGBA最大差0。[比較報告](../../reports/webgpu-4dgs-viewer/phase3/step125/step125-small-validation1/step125-small-validation1-report.md)・[相談役レビュー](../../reports/webgpu-4dgs-viewer/phase3/step125/step125-small-validation1/step125-small-validation1-advisor-result-review.md)。全点入力の実績とは区別する |
+| 固定65,536点回帰 | 元行 `[524288,589824)` の既存同範囲CUDAに対し、全画面・有効5領域でRGB最大差1 LSB、1 LSB超0画素。既定除外2点は維持。[比較報告](../../reports/webgpu-4dgs-viewer/phase3/step125/step125-fixed-validation1/step125-fixed-validation1-report.md)・[相談役レビュー](../../reports/webgpu-4dgs-viewer/phase3/step125/step125-fixed-validation1/step125-fixed-validation1-advisor-result-review.md) |
+| 全点run1 | JSON・PNGを正式保存し、別processで独立読戻し。既存の同条件全点CUDA `references/04` と比較し、全画面RGB最大差1 LSB、1 LSB超0画素。物体・重なり・下部は最大1 LSB、物体矩形外の背景は差0。[比較報告](../../reports/webgpu-4dgs-viewer/phase3/step125/step125-full-validation1/step125-full-validation1-report.md)・[相談役レビュー](../../reports/webgpu-4dgs-viewer/phase3/step125/step125-full-validation1/step125-full-validation1-advisor-result-review.md) |
+
+全点の保存・検査対応は[receipt](../../reports/webgpu-4dgs-viewer/phase3/step125/step125-prepare-validation3/full-validation1-saved/receipt.json) → [independent](../../reports/webgpu-4dgs-viewer/phase3/step125/step125-prepare-validation3/full-validation1-saved/independent.json) → [full-reader](../../reports/webgpu-4dgs-viewer/phase3/step125/step125-prepare-validation3/full-validation1-saved/full-reader.json)を参照する。取得時・独立検査時の`accepted=false`と旧報告は当時の証跡として維持し、後日の機能受入れを上記ユーザー承認へ結ぶ。
+
+全点run1では全3,248,901行を7分割で評価し、重複・欠落・範囲外は各0、最大同時評価区間は524,288行だった。全点同時常駐ではない。production・presented・captured世代はいずれも1で、同じ要求・出力textureの保存結合が成立した。容量超過・順序違反・drop・unsorted fallbackは0、queue完了と提示検査を確認した。7分割は今回の実機結果であり、全device共通の固定値ではない。
+部分範囲と全点の参照は混用せず、いずれも既存のRGB8基準で判定した。raw内部値の完全同一性を主張しない。タイル参照はViewer 371,480件、CUDA 371,483件で差3件の由来は未特定。全行coverageの欠落0と画像基準の成立とは別の内部差であり、未評価入力点3件とも、新しい受入れ追加条件とも扱わない。
+
+### 目視所見・限界・現在の停止点
+
+ユーザーは従来と少し見え方が異なると感じ、ちらつきは観察しなかった。保存静止画の所見では全点Viewerと全点CUDAに目立つ位置ずれ・欠落は見えず、部分範囲CUDAの粒状・透けた見え方に対し全点CUDAは面と層がより密に見える。同条件の両CUDA参照にも範囲差による見え方の違いがあることは[visual-context](../../reports/webgpu-4dgs-viewer/phase3/step125/step125-full-validation1/visual-context.json)と全点比較報告に結ぶ。ユーザーが感じた差の全原因は断定しない。これらの目視所見と静止画RGBの数値判定は分離し、単一PNGから時間的なちらつきの不存在を保証しない。
+
+全点での自由視点・複数時刻・連続操作の性能と時間的安定性は未評価。Step123・124の部分範囲の操作・待ち時間実績を全点へ外挿しない。内部参照数差、一般性能・時間的安定性は後続検討材料として残すが、次Step番号・実施、Phase 3全体の完了・達成率、Phase 4/5への移行をここで決定しない。採用B・既存SH2、座標・操作仕様、直接変換の責務は不変。
+
+Step125は**機能受入れ済み**であり、現在は一括同期後の相談役文書review待ち。ユーザーによる研究Git反映、remote確認、進捗反映・完了処理は後続に残る。旧成果物・失敗証跡・既存WIPを保全し、文書同期を研究再実行や追加実装の認可にしない。

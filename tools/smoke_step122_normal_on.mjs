@@ -24,10 +24,14 @@ const context=vm.createContext({console,crypto:webcrypto,TextEncoder,TextDecoder
 const modules=new Map();
 async function getModule(path){
   if(modules.has(path))return modules.get(path);
-  let source=await readFile(path,'utf8');
-  if(path===resolve(root,'common_4dgs_normal_adopted_scope.js'))
-    source=`export const NORMAL_ADOPTED_SCOPE=${JSON.stringify(scope)};export const NORMAL_SCOPE_IDENTITY=${JSON.stringify(scopeId)};`;
-  const m=new vm.SourceTextModule(source,{context,identifier:path});modules.set(path,m);return m;
+  // Match the existing Step123 VM fixture: publish the pending read before
+  // parallel link requests can create two owners for the same module URL.
+  const pending=(async()=>{
+    let source=await readFile(path,'utf8');
+    if(path===resolve(root,'common_4dgs_normal_adopted_scope.js'))
+      source=`export const NORMAL_ADOPTED_SCOPE=${JSON.stringify(scope)};export const NORMAL_SCOPE_IDENTITY=${JSON.stringify(scopeId)};`;
+    return new vm.SourceTextModule(source,{context,identifier:path});
+  })();modules.set(path,pending);return pending;
 }
 async function linker(name,ref){
   if(name==='three')return getModule(resolve('build/demo/lib/three.module.js'));
@@ -176,6 +180,7 @@ if(process.argv.includes('--before-app')) {
       execution_authorized:true,purpose:'validation-only',mode,candidate_sha256:scopeId}});
   Object.assign(context,{
     raw:token.raw, isNormalAdoptedScene:normal.isNormalAdoptedScene,
+    isFullAdoptedScene:normal.isFullAdoptedScene,
     isInteractiveAdoptedScene:()=>false,observeInteractiveCamera:()=>{},interactiveSession:null,interactiveFrame:null,
     currentNormalScope:()=>context.raw===token.raw?token:null,
     captureAdmission:admissionModule.createCaptureAdmission(),fileIO:{getLoadGeneration:()=>loadGeneration},

@@ -1,3 +1,4 @@
+import { FULL_PROFILE, FULL_RECEIPT, fullCheck } from './common_4dgs_full_scene.js';
 import { requireNormalProbeScope } from './webgpu_normal_probe_scope.js';
 import { INTERACTIVE_NORMAL_RECEIPT, requireInteractiveTerminal, interactiveTerminalFailureReason } from './common_4dgs_interactive_receipt.js';
 import { InteractiveSuperseded } from './common_4dgs_interactive_operations.js';
@@ -1409,7 +1410,7 @@ export async function buildWebGpuTileListCompositor({
   const sourceContract = gpuOwnedTileListLayout?.contract;
   if (
     !device ||
-    !resources?.inputBuffer ||
+    !(resources?.inputBuffer||resources?.inputTexture) ||
     !resources?.tileTableBuffer ||
     !resources?.referenceListBuffer ||
     typeof GPUBufferUsage === 'undefined' ||
@@ -1520,7 +1521,7 @@ export async function buildWebGpuTileListCompositor({
     }
   });
   if(normalObservation) {
-    if(compositingPolicy.purpose!=='interactive')throw Error('interactive:normal-policy');
+    if(compositingPolicy.purpose!=='interactive'&&compositingPolicy.profile!==FULL_PROFILE)throw Error('interactive:normal-policy');
     return finishNormal(boundedExecution);
   }
   return finishStrict(boundedExecution);
@@ -1546,6 +1547,8 @@ export async function buildWebGpuTileListCompositor({
         compositedReferenceCount:summary.compositedReferenceCount,overflowCount:summary.overflowCount,
         ...Object.fromEntries(['sortOrderViolationCount','droppedReferenceCount','overflowReferenceCount','overflowTileCount',
           'unsortedFallbackTileCount','sortedReferenceCount','sourceReferenceCount'].map(k=>[k,ordering[k]]))}};probe.stage='terminal';}
+      if(compositingPolicy.profile===FULL_PROFILE)fullCheck(execution.fullCoverage?.verified===true &&
+        execution.fullCoverage.evaluatedRecords===resources.recordCount,'coverage-before-presentation');
       current();
       if(!currentTextureGuardAllowed)throw Error('interactive:presentation-owner');
       const generation=(previousCachedOutput?.generation??0)+1;
@@ -1581,11 +1584,15 @@ export async function buildWebGpuTileListCompositor({
         previousCachedOutput.outputTexture?.destroy?.();
       const productionIdentity={productionGeneration:generation,presentedGeneration:generation,
         productionFrameIdentity:frameIdentity,presentedFrameIdentity:candidate.presentedFrameIdentity};
-      const normalReceipt={schema:probe?'normal-output-probe-receipt-v1':INTERACTIVE_NORMAL_RECEIPT,status:'presented',terminalVerified:true,
+      const normalReceipt={schema:probe?'normal-output-probe-receipt-v1':compositingPolicy.profile===FULL_PROFILE?FULL_RECEIPT:INTERACTIVE_NORMAL_RECEIPT,status:'presented',terminalVerified:true,
         requiredReferenceCount:terminal.requiredReferenceCount,classification:terminal.classification,
         productionIdentity,presentation:probe?{queueCompleted:presentation.queueCompleted,validationError:presentation.validationError}:presentation,
         pixelObservation:probe?.caseName==='O'?'observed':'unobserved',persistenceObservation:'unobserved',
-        terminalAtMs:startedAtMs,presentedAtMs:performance.now()};
+        terminalAtMs:startedAtMs,presentedAtMs:performance.now(),
+        ...(compositingPolicy.profile===FULL_PROFILE?{fullCoverage:execution.fullCoverage,
+          executionPlan:execution.executionPlanObserver,ordering,summary,
+          hostChunkCount:Math.ceil(Math.min(resources.recordCount,resources.referenceCapacity)/64),
+          outputTextureIdentity:candidate.outputTextureIdentity}: {})};
       let observed=false;
       const probeOutput=probe?{
         output:execution.outputTexture, // internal runner uses object identity; never serialized
@@ -1609,7 +1616,7 @@ export async function buildWebGpuTileListCompositor({
         }
       }:null;
       handedOff=true;
-      return {normalReceipt,...(probe?{probeOutput}:{}),executionPlanObserver:execution.executionPlanObserver,observe:async()=>{
+      return {normalReceipt,compositingPolicy:execution.compositingPolicy,...(probe?{probeOutput}:{}),executionPlanObserver:execution.executionPlanObserver,observe:async()=>{
         current();
         if(observed||!currentOutputCache(viewerCanvas,candidate))throw Error('interactive:diagnostic-cache');
         observed=true;

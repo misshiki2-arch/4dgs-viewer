@@ -1,3 +1,5 @@
+import { isFullAdoptedScene } from './common_4dgs_normal_on.js';
+import { fullCaptureRecord } from './common_4dgs_full_capture.js';
 import { parseSplat4DV2 } from './splat4d_parser_v2.js';
 import { adoptedFrameArguments, adoptedDeterministicState, applyAdoptedUiDefaults, getAdoptedBundleContext } from './common_4dgs_adopted_bundle.js';
 import { COMPOSITING_MATH_VERSION } from './common_4dgs_compositing_policy.js';
@@ -3469,6 +3471,7 @@ async function runNativeWebGpuProductionFrameFromViewerState({
       viewerCameraState,
       backgroundGray:Number(ui.bgGraySlider.value),
       isCurrentScene:() => raw === frameRaw && fileIO.getLoadGeneration() === loadGeneration &&
+        (!isFullAdoptedScene(frameRaw)||captureAdmission.isCurrentRequest(requestedIdentity,frameRaw,loadGeneration)) &&
         (!frameInteractive||frameSession===interactiveSession&&frameSession.matches(frameInteractive))
     },
     metadata: {
@@ -3506,7 +3509,7 @@ async function runNativeWebGpuProductionFrameFromViewerState({
   if (snapshot?.status === 'ready' && snapshot.compositingPolicy?.schema === NORMAL_POLICY_VERSION) {
     normalProduction = {raw:frameRaw,loadGeneration,requestIdentity:requestedIdentity};
     normalInitialFrame ??= structuredClone({schema:'adopted-normal-initial-frame-v1',
-      profile:deterministicQueryState.adoptedProfile,scopeIdentity:normalScopeIdentity(),
+      profile:deterministicQueryState.adoptedProfile,scopeIdentity:normalScopeIdentity(deterministicQueryState.adoptedProfile),
       requestIdentity:requestedIdentity,productionIdentity:snapshot.productionIdentity,
       compositingPolicy:snapshot.compositingPolicy});
   }
@@ -6623,7 +6626,7 @@ async function saveCurrentCanvasPng(options = {}) {
   let captureFailureOwner=null;
   try {
   const input = typeof options === 'string' ? { name: options } : (options ?? {});
-  if (isInteractiveAdoptedScene(raw) && input.renderBeforeCapture)
+  if ((isInteractiveAdoptedScene(raw)||isFullAdoptedScene(raw)) && input.renderBeforeCapture)
     throw new Error('interactive:capture-observer-only');
   if(isInteractiveAdoptedScene(raw))await observeInteractiveCurrent();
   const download = input.download !== false;
@@ -6692,6 +6695,7 @@ async function saveCurrentCanvasPng(options = {}) {
           outputHeight: canvas?.height ?? null
         }
       });
+    let fullRecord=null;
     if (admission) {
       if (cachedOutputCapture.status !== 'success' || cachedOutputCapture.captureFreshnessKnown !== true ||
           cachedOutputCapture.capturedOutputGeneration !== admission.generation ||
@@ -6707,6 +6711,7 @@ async function saveCurrentCanvasPng(options = {}) {
       if(interactiveSession&&(scheduler.state.rendering||scheduler.state.renderPending||scheduler.state.queuedRequest))
         throw new InteractiveSuperseded('capture-pending');
       admission.assertCurrent(raw,fileIO.getLoadGeneration());
+      if(isFullAdoptedScene(raw))fullRecord=fullCaptureRecord(captureSnapshot,cachedOutputCapture,getAdoptedBundleContext(raw));
       if (download) downloadBlob(cachedOutputCapture.blob,cachedOutputCapture.fileName);
     }
     if (cachedOutputCapture.status === 'success') {
@@ -6714,6 +6719,7 @@ async function saveCurrentCanvasPng(options = {}) {
         ...cachedOutputCapture,
         requestedCaptureSource,
         deterministicState,
+        ...(fullRecord?{fullRecord}:{}),
         ...(admission?.expected ? {interactiveExpected:admission.expected,interactiveRecord:{
           schema:'adopted-interactive-capture-v1',request:admission.expected,
           snapshot:captureSnapshot,
@@ -7059,6 +7065,12 @@ async function renderCurrentFrame(options = {}) {
         latestGpuCandidateShadowCompare = null;
         return renderResult;
       }
+    }
+    if(isFullAdoptedScene(raw)) {
+      const result=await runNativeWebGpuProductionFrameFromViewerState({options,
+        requestedWebGpuBackendMode:requestedBackendMode,allowViewerCanvasPresentation,enableViewerLoopHook:true});
+      if(result.status!=='ok'||!result.fullNormalReceipt)throw Error('full-scene:normal-frame-failed');
+      latestRenderResult=result;return result;
     }
     const backendFrameExecutorResult =
       webgpuBackendViewerLifecycleIntegrationBoundary
