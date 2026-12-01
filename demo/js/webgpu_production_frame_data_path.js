@@ -1,3 +1,4 @@
+import {isFullManualScene,validateFullManualFrame} from './common_4dgs_full_manual.js';
 import { runFullSceneFrame } from './webgpu_full_scene_frame.js';
 import { isFullAdoptedScene } from './common_4dgs_normal_on.js';
 import { releaseSubmittedFrameResources } from './webgpu_submission_cleanup.js';
@@ -137,7 +138,9 @@ export async function runNativeWebGpuProductionFrameDataPath({
   try {
     const input={raw,buildConfig,projectionData:projectionContract.data,canvasWidth,canvasHeight,
       productionResidentSelectionRequest,backgroundGray:viewerCanvasState?.backgroundGray};
-    if(isInteractiveAdoptedScene(raw)) {
+    if(isFullManualScene(raw)) {
+      adoptedBundle=validateFullManualFrame(input,interactiveScope);
+    } else if(isInteractiveAdoptedScene(raw)) {
       adoptedBundle=validateInteractiveFrame(input,interactiveScope);
     } else {
       if(interactiveScope!==null)throw new Error('interactive:wrong-scene');
@@ -159,8 +162,8 @@ export async function runNativeWebGpuProductionFrameDataPath({
     throw new InteractiveSuperseded('before-native-dispatch');
   // Check added storage resources before any evaluation/layout dispatch.
   validateCompositingResources(device, canvasWidth, canvasHeight);
-  if(isFullAdoptedScene(raw))return runFullSceneFrame({device,raw,buildConfig,projectionContract,canvasWidth,canvasHeight,
-    viewerCanvasState,metadata,adoptedBundle,compositingPolicy});
+  if(isFullAdoptedScene(raw)||isFullManualScene(raw))return runFullSceneFrame({device,raw,buildConfig,projectionContract,canvasWidth,canvasHeight,
+    viewerCanvasState,metadata,adoptedBundle,compositingPolicy,interactiveScope,latency});
   const workset = selectActiveProductionResidentWorkset({
     raw,
     device,

@@ -1,18 +1,22 @@
-// Frame-local retirement only. A rejected queue wait is not completion:
-// retain these resources until this same device reports loss.
+import { deviceLifetime } from './webgpu_device_lifetime.js';
+// A rejected wait never permits early destruction. Only same-device completion
+// or loss retires submitted resources; unknown completion blocks later frames.
 export async function releaseSubmittedFrameResources(device, resources) {
-  let owned = [...new Set(resources.filter(Boolean))];
-  const release = () => {
-    const ready = owned;
-    owned = [];
-    for (const resource of ready) resource.destroy?.();
-  };
-  const lost = device.lost?.then(() => { release(); return true; });
-  const completed = Promise.resolve().then(() => device.queue.onSubmittedWorkDone())
-    .then(() => { release(); return true; }, () => false);
-  // Do not hide the original error by waiting forever after a rejected wait.
-  // The loss handler above still owns (and eventually retires) the resources.
-  await (lost ? Promise.race([completed, lost]) : completed);
+  let owned=[...new Set(resources.filter(Boolean))];
+  if(!owned.length)return;
+  const lifetime=deviceLifetime(device);
+  const release=()=>{const ready=owned;owned=[];for(const resource of ready)resource.destroy?.();};
+  if(lifetime.lost){release();return;}
+  let unsubscribe;
+  const lost=new Promise(resolve=>{unsubscribe=lifetime.subscribe(()=>{release();resolve(true);});});
+  const completed=Promise.resolve().then(()=>device.queue.onSubmittedWorkDone()).then(()=>{
+    release();unsubscribe();return true;
+  },error=>{
+    lifetime.queueUnknown=true;
+    // Keep exactly this pending ownership until loss, not an entire frame.
+    return false;
+  });
+  await Promise.race([completed,lost]);
 }
 
 // Call-local ownership, registered at creation (before mapped writes can fail).
@@ -95,6 +99,7 @@ export function createFrameResourceOwner(device) {
       // permission to destroy in-flight work. Transfer responsibility once.
       try { if (pending.length) await releaseSubmittedFrameResources(device, pending); }
       catch (error) { if (!failure) failure = error; }
+      if (!primary && !failure && deviceLifetime(device).queueUnknown) failure=new Error('frame-queue-completion-unknown');
       if (!primary && failure) throw failure;
     }
   };

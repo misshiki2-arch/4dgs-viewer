@@ -196,6 +196,9 @@ class InteractiveOrbitControls extends EventDispatcher {
 
 		};
 
+		const scope = this;
+		let disposed = false, committedPose = null;
+
 		// this method is exposed, but perhaps it would be better if we can make it private...
 		this.update = function () {
 
@@ -216,6 +219,44 @@ class InteractiveOrbitControls extends EventDispatcher {
 			const fixedLens = [ object.fov, object.aspect, object.zoom ];
 			const targetBefore = new Vector3(), targetOffset = new Vector3();
 			const twoPI = 2 * Math.PI;
+
+			// One controls-owned commit, never a caller-supplied pose. Cancellation
+			// restores the confirmed raw basis without a spherical round trip.
+			function assertConfirmed() {
+				if ( disposed || scope.object !== object || ! confirmed ||
+					! object.position.equals( confirmedPosition ) || ! scope.target.equals( confirmedTarget ) ||
+					! object.quaternion.equals( confirmedQuaternion ) || ! object.up.equals( fixedUp ) ||
+					! object.isPerspectiveCamera || object.fov !== fixedLens[ 0 ] || object.aspect !== fixedLens[ 1 ] ||
+					object.zoom !== 1 || object.view != null || object.filmOffset !== 0 ||
+					scope.enableDamping || scope.zoomToCursor || scope.autoRotate ) {
+					throw new Error( 'interactive:controls-commit-state' );
+				}
+			}
+			scope.captureConfirmedState = function () {
+				assertConfirmed();
+				const token = Object.freeze( {} );
+				committedPose = { token, position: confirmedPosition.clone(), target: confirmedTarget.clone(),
+					quaternion: confirmedQuaternion.clone(), projection: object.projectionMatrix.clone(),
+					near: object.near, far: object.far };
+				return token;
+			};
+			scope.restoreConfirmedState = function ( token ) {
+				assertConfirmed();
+				const saved = committedPose;
+				if ( ! saved || token !== saved.token || pointers.length !== 0 ||
+					object.near !== saved.near || object.far !== saved.far ||
+					! object.projectionMatrix.equals( saved.projection ) ) {
+					throw new Error( 'interactive:controls-restore-owner' );
+				}
+				sphericalDelta.set( 0, 0, 0 ); panOffset.set( 0, 0, 0 ); scale = 1; performCursorZoom = false;
+				rotateDelta.set( 0, 0 ); panDelta.set( 0, 0 ); dollyDelta.set( 0, 0 ); state = STATE.NONE;
+				object.position.copy( saved.position ); scope.target.copy( saved.target );
+				object.up.copy( fixedUp ); object.quaternion.copy( saved.quaternion );
+				confirmedPosition.copy( saved.position ); confirmedTarget.copy( saved.target );
+				confirmedQuaternion.copy( saved.quaternion );
+				lastPosition.copy( saved.position ); lastTargetPosition.copy( saved.target ); lastQuaternion.copy( saved.quaternion );
+				// No lookAt/update/change here: the owner publishes only the complete restore.
+			};
 
 			return function update( deltaTime = null ) {
 
@@ -463,6 +504,7 @@ class InteractiveOrbitControls extends EventDispatcher {
 		}();
 
 		this.dispose = function () {
+			disposed = true; committedPose = null;
 
 			scope.domElement.removeEventListener( 'contextmenu', onContextMenu );
 
@@ -490,8 +532,6 @@ class InteractiveOrbitControls extends EventDispatcher {
 		//
 		// internals
 		//
-
-		const scope = this;
 
 		const STATE = {
 			NONE: - 1,

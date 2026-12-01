@@ -1,3 +1,7 @@
+import {FULL_MANUAL_PROFILE,FULL_MANUAL_RECEIPT} from './common_4dgs_full_manual_contract.js';
+import {assertFullManualToken} from './common_4dgs_full_manual.js';
+import {InteractiveSuperseded} from './common_4dgs_interactive_operations.js';
+import { deviceLifetime } from './webgpu_device_lifetime.js';
 import { FULL_PROFILE, FULL_RECEIPT, fullCheck, fullChunkRange } from './common_4dgs_full_scene.js';
 import { selectActiveProductionResidentWorkset } from './webgpu_production_workset_owner.js';
 import { buildWebGpu4DStatePositionsForCandidates } from './webgpu_4d_state_evaluator.js';
@@ -8,18 +12,19 @@ import { buildWebGpuTileListCompositor } from './webgpu_tile_list_compositor.js'
 import { createFrameResourceOwner } from './webgpu_submission_cleanup.js';
 
 export async function runFullSceneFrame({device,raw,buildConfig,projectionContract,canvasWidth,canvasHeight,
-  viewerCanvasState,metadata,adoptedBundle,compositingPolicy}) {
-  fullCheck(compositingPolicy.profile===FULL_PROFILE,'profile');
-  let lost=false;
-  device.lost?.then(()=>{lost=true;});
-  const current=()=>{fullCheck(!lost,'device-lost');fullCheck(viewerCanvasState?.isCurrentScene?.()===true,'stale-request');};
+  viewerCanvasState,metadata,adoptedBundle,compositingPolicy,interactiveScope=null,latency=null}) {
+  const manual=compositingPolicy.profile===FULL_MANUAL_PROFILE;
+  fullCheck(manual||compositingPolicy.profile===FULL_PROFILE,'profile');
+  if(manual)assertFullManualToken(interactiveScope);
+  const lifetime=deviceLifetime(device);
+  const current=()=>{fullCheck(!lifetime.queueUnknown,'queue-completion-unknown');fullCheck(!lifetime.lost,'device-lost');if(viewerCanvasState?.isCurrentScene?.()!==true){if(manual)throw new InteractiveSuperseded('full-frame');fullCheck(false,'stale-request');}};
   const owner=createFrameResourceOwner(device);
   let stage='initial-allocation',failure=null;
   try {
     current();owner.openScopes();
     const destination=createFullTileInput(device,raw,owner);
     await owner.checkErrors();
-    stage='state-chunks';
+    stage='state-chunks';latency?.start('allChunksHost');
     for(let ordinal=0;ordinal<destination.plan.chunkCount;ordinal++) {
       current();
       const range=fullChunkRange(destination.plan,ordinal);
@@ -45,7 +50,8 @@ export async function runFullSceneFrame({device,raw,buildConfig,projectionContra
         await chunkOwner.release(chunkFailure);
       }
     }
-    stage='global-layout';current();sealFullTileInput(destination);
+    latency?.end('allChunksHost');
+    stage='global-layout';current();sealFullTileInput(destination);latency?.start('globalLayoutHost');
     // Count uses the texture. Coverage is borrowed later at its own submit.
     owner.submitted([destination.texture]);
     const tileList=await buildWebGpuGpuOwnedTileListLayout({device,tileInputResource:destination,
@@ -57,7 +63,8 @@ export async function runFullSceneFrame({device,raw,buildConfig,projectionContra
     owner.completed();
     fullCheck(tileList.contract.gpuOwnedTileListLayoutReady===true,'layout');
     current();
-    stage='global-composite-presentation';
+    latency?.end('globalLayoutHost');
+    stage='global-composite-presentation';latency?.start('globalCompositeAndPresentationHost');
     // Retain ownership of every layout output, but mark only the inputs borrowed
     // by sort/composite bindings, indirect dispatch and the terminal plan copy.
     // Coverage records its own submissions; the chunk table's use ended in layout.
@@ -65,17 +72,17 @@ export async function runFullSceneFrame({device,raw,buildConfig,projectionContra
       r.executionPlanBuffer,r.compositorIndirectBuffer]);
     const compositor=await buildWebGpuTileListCompositor({device,gpuOwnedTileListLayout:tileList,
       canvasWidth,canvasHeight,viewerCanvasState,metadata,compositingPolicy,normalObservation:true});
-    owner.completed();current();
-    fullCheck(compositor.normalReceipt?.schema===FULL_RECEIPT,'normal-completion');
-    const receipt={...compositor.normalReceipt,profile:FULL_PROFILE,scopeIdentity:compositingPolicy.scopeIdentity,
+    owner.completed();current();latency?.end('globalCompositeAndPresentationHost');
+    fullCheck(compositor.normalReceipt?.schema===(manual?FULL_MANUAL_RECEIPT:FULL_RECEIPT),'normal-completion');
+    const receipt={...compositor.normalReceipt,profile:compositingPolicy.profile,scopeIdentity:compositingPolicy.scopeIdentity,
       requestIdentity:compositingPolicy.requestIdentity,asset:adoptedBundle.external,assetCoverage:adoptedBundle.coverage,
-      selection:adoptedBundle.selection,frame:adoptedBundle.frame,config:{...buildConfig},
+      selection:adoptedBundle.selection,...(manual?{request:interactiveScope.request}: {frame:adoptedBundle.frame}),config:{...buildConfig},
       projection:Array.from(projectionContract.data),allocation:destination.plan,
       fullPopulationEvaluated:true,sceneFullyResident:false,peakResidentRecords:destination.plan.peakResidentRecords,
       compositingPolicy:compositor.compositingPolicy};
-    const snapshot={schema:'adopted-full-capture-snapshot-v1',status:'ready',fullReceipt:receipt,
+    const snapshot={schema:manual?'adopted-full-manual-snapshot-v1':'adopted-full-capture-snapshot-v1',status:'ready',fullReceipt:receipt,
       compositingPolicy:receipt.compositingPolicy,productionIdentity:receipt.productionIdentity};
-    return {status:'ok',fullNormalReceipt:receipt,
+    return {status:'ok',fullNormalReceipt:receipt,...(manual?{normalReceipt:receipt}:{}),
       webgpuProductionFrameDataPathContract:{contractVersion:'adopted-full-frame-v1',productionEvaluationInputContract:snapshot},
       webgpuProductionPresentationEvidence:{schemaVersion:'phase3-production-presentation-frame-evidence-v1',
         productionFrameCompleted:true,viewerCanvasPresented:true,knownNonblank:null,completedAtMs:performance.now()}};

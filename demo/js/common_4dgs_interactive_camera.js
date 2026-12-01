@@ -1,5 +1,7 @@
 // Camera input only. No renderer, GPU readback, or per-frame population evaluation.
 import { PerspectiveCamera, Vector3 } from 'three';
+import { InteractiveSuperseded } from './common_4dgs_interactive_operations.js';
+import { manualHostSpan } from './common_4dgs_manual_observation.js';
 import { computeCudaConditionalGaussianState4D } from './cuda_4d_state.js';
 import { buildWebGpuProjectionContract, matrixToRows4 } from './common_4dgs_projection_contracts.js';
 
@@ -82,18 +84,19 @@ export function canonicalInteractiveCamera(camera,target,intrinsics) {
     screenSpaceCamera,projectionValues:Array.from(p.data)});
 }
 
-export function selectInteractiveFocus(raw,selection,time,projectionValues) {
+function createFocusScan(raw,selection,time,projectionValues) {
   check(Number.isSafeInteger(selection?.start)&&selection.start>=0&&Number.isSafeInteger(selection.count)&&
     selection.count>0&&selection.start+selection.count<=raw?.N&&Number.isFinite(time),'focus-scope');
   const layout={xyz:3,rotation:4,rotation_r:4,scale_xyz:3,scale_t:1,t:1,opacity:1};
   for (const [k,n] of Object.entries(layout)) check(raw[k]?.length===raw.N*n,'focus-layout:'+k);
   const p=projectionValues;
   check(p?.length===44&&p.every(Number.isFinite)&&p[0]===1&&p[1]===1280&&p[2]===720,'focus-projection');
-  const depths=[];
-  for(let i=selection.start;i<selection.start+selection.count;i++) {
-    const row={};
+  const depths=new Float64Array(selection.count);
+  let count=0;
+  const row=Object.fromEntries(Object.entries(layout).map(([k,n])=>[k,new Array(n)]));
+  function visit(i) {
     for (const [k,n] of Object.entries(layout)) {
-      row[k]=Array.from(raw[k].subarray(i*n,(i+1)*n));
+      for(let c=0;c<n;c++)row[k][c]=raw[k][i*n+c];
       check(row[k].every(Number.isFinite),'focus-nonfinite:'+k);
     }
     check(Math.hypot(...row.rotation)>1e-8&&Math.hypot(...row.rotation_r)>1e-8,'focus-rotation');
@@ -105,22 +108,56 @@ export function selectInteractiveFocus(raw,selection,time,projectionValues) {
       Number.isFinite(state.opacity)&&state.cov3.flat().every(Number.isFinite),'focus-state');
     const v=[0,1,2].map(r=>p[12+r*4+3]+state.pos.reduce((s,x,c)=>s+x*p[12+r*4+c],0));
     check(v.every(Number.isFinite),'focus-view');
-    if(state.debug.marginal_t<=.05||state.opacity<=0||v[2]<=1e-6)continue;
+    if(state.debug.marginal_t<=.05||state.opacity<=0||v[2]<=1e-6)return;
     const x=p[8]*v[0]/v[2]+p[10],y=p[9]*v[1]/v[2]+p[11];
     check(Number.isFinite(x)&&Number.isFinite(y),'focus-pixel');
-    if(x>=0&&x<1280&&y>=0&&y<720)depths.push(v[2]);
+    if(x>=0&&x<1280&&y>=0&&y<720)depths[count++]=v[2];
   }
-  check(depths.length>0,'focus-empty');depths.sort((a,b)=>a-b);
-  return {rule:FOCUS_RULE,count:depths.length,min:depths[0],median:depths[Math.floor((depths.length-1)/2)],max:depths.at(-1)};
+  return {visit,finish() {
+    check(count>0,'focus-empty');depths.subarray(0,count).sort();
+    return {rule:FOCUS_RULE,count,min:depths[0],median:depths[Math.floor((count-1)/2)],max:depths[count-1]};
+  }};
 }
 
-export function initializeInteractiveCamera(raw,selection,time,reference,intrinsics) {
+export function selectInteractiveFocus(raw,selection,time,projectionValues) {
+  const scan=createFocusScan(raw,selection,time,projectionValues);
+  for(let i=selection.start;i<selection.start+selection.count;i++)scan.visit(i);
+  return scan.finish();
+}
+
+// Same exact rule as the finite profile. At most N float64 depths and one input
+// row are retained; no raw copy or per-row result registry. Yield bounds count
+// source rows, including rows excluded by temporal/geometry tests.
+export async function selectFullInteractiveFocus(raw,selection,time,projectionValues,{
+  isCurrent=()=>true,yieldControl=()=>new Promise(resolve=>setTimeout(resolve,0)),
+  batchSize=8192,now=()=>performance.now()
+}={}) {
+  check(Number.isSafeInteger(batchSize)&&batchSize>0&&batchSize<=65536,'focus-batch');
+  const observation=manualHostSpan(now),current=()=>{if(!isCurrent())throw new InteractiveSuperseded('focus-load');};
+  current();
+  const scan=createFocusScan(raw,selection,time,projectionValues);
+  let visited=0,yields=0;
+  while(visited<selection.count) {
+    current();const end=Math.min(selection.count,visited+batchSize);
+    for(;visited<end;visited++)scan.visit(selection.start+visited);
+    if(visited<selection.count){yields++;await yieldControl();current();}
+  }
+  current();const focus=scan.finish();current();
+  const timing=observation.finish();
+  return {focus,measurement:{schema:'full-focus-host-v2',...timing,evaluatedRows:visited,
+    depthCapacityBytes:selection.count*Float64Array.BYTES_PER_ELEMENT,
+    retainedRowCount:1,yields,elapsedMs:timing.durationMs}};
+}
+
+function prepareInteractiveCamera(reference,intrinsics) {
   const pose=interactiveReferencePose(reference),lens=interactiveIntrinsics(intrinsics);
   const c=new PerspectiveCamera(lens.fov,lens.aspect,.01,5000);
   c.position.fromArray(pose.position);c.up.fromArray(pose.up);
   c.lookAt(new Vector3().fromArray(pose.position.map((x,i)=>x+pose.forward[i])));
   const provisional=canonicalInteractiveCamera(c,new Vector3().fromArray(pose.position.map((x,i)=>x+pose.forward[i])),lens);
-  const focus=selectInteractiveFocus(raw,selection,time,provisional.projectionValues);
+  return {pose,lens,provisional};
+}
+function finishInteractiveCamera({pose,lens,provisional},reference,focus) {
   const target=pose.position.map((x,i)=>x+focus.median*pose.forward[i]);
   const initial={...pose,...lens,target,focus,up:[0,0,1],orientationRule:INTERACTIVE_ORIENTATION_RULE};
   requireInteractiveOrientation(initial);
@@ -128,6 +165,24 @@ export function initializeInteractiveCamera(raw,selection,time,reference,intrins
   check(dot(expectedUp,unit(provisional.viewMatrix[1].slice(0,3)))>1-1e-10&&
     dot(expectedUp,screenUp(pose.forward,reference.up))>1-1e-10,'initial-screen-basis');
   return freezeInteractive(initial);
+}
+
+export function initializeInteractiveCamera(raw,selection,time,reference,intrinsics) {
+  const prepared=prepareInteractiveCamera(reference,intrinsics);
+  return finishInteractiveCamera(prepared,reference,
+    selectInteractiveFocus(raw,selection,time,prepared.provisional.projectionValues));
+}
+export async function initializeFullInteractiveCamera(raw,selection,time,reference,intrinsics,options={}) {
+  const prepared=prepareInteractiveCamera(reference,intrinsics);
+  const {focus,measurement}=await selectFullInteractiveFocus(raw,selection,time,prepared.provisional.projectionValues,options);
+  return {initial:finishInteractiveCamera(prepared,reference,focus),measurement};
+}
+
+// Reuse the identical finishing boundary when a CPU connection test supplies a
+// separately verified saved focus. Normal initialization still performs its scan.
+export function interactiveCameraFromFocus(reference,intrinsics,focus) {
+  check(focus?.rule===FOCUS_RULE&&Number.isFinite(focus.median)&&focus.median>0,'initial-focus');
+  return finishInteractiveCamera(prepareInteractiveCamera(reference,intrinsics),reference,focus);
 }
 
 // The scene supplies the same interactive product controls to browser and CPU.

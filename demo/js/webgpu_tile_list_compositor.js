@@ -1,3 +1,5 @@
+import {FULL_MANUAL_PROFILE,FULL_MANUAL_RECEIPT} from './common_4dgs_full_manual_contract.js';
+import { deviceLifetime } from './webgpu_device_lifetime.js';
 import { FULL_PROFILE, FULL_RECEIPT, fullCheck } from './common_4dgs_full_scene.js';
 import { requireNormalProbeScope } from './webgpu_normal_probe_scope.js';
 import { INTERACTIVE_NORMAL_RECEIPT, requireInteractiveTerminal, interactiveTerminalFailureReason } from './common_4dgs_interactive_receipt.js';
@@ -372,7 +374,8 @@ export async function captureCachedWebGpuTileCompositorOutputPng({
   canvas = null,
   name = 'webgpu-tile-compositor-output.png',
   download = true,
-  requestedStateIdentity = null
+  requestedStateIdentity = null,
+  assertCurrent = null
 } = {}) {
   const viewerCanvas = canvas ?? viewerCanvasState?.canvas ?? null;
   const cached = viewerCanvas
@@ -387,6 +390,12 @@ export async function captureCachedWebGpuTileCompositorOutputPng({
       source: 'cached-last-valid-webgpu-tile-compositor-output-texture-readback'
     };
   }
+  const current=()=>{
+    if(deviceLifetime(cached.device).queueUnknown)throw Error('capture:queue-completion-unknown');
+    if(deviceLifetime(cached.device).lost)throw Error('capture:device-lost');
+    assertCurrent?.();
+  };
+  current();
   const width = Math.max(1, Math.round(finiteNumberOr(cached.outputWidth, 0)));
   const height = Math.max(1, Math.round(finiteNumberOr(cached.outputHeight, 0)));
   const bytesPerRow = alignTo(width * 4, 256);
@@ -406,9 +415,9 @@ export async function captureCachedWebGpuTileCompositorOutputPng({
   );
   cached.device.queue.submit([encoder.finish()]);
   if (typeof cached.device.queue.onSubmittedWorkDone === 'function') {
-    await cached.device.queue.onSubmittedWorkDone();
+    await cached.device.queue.onSubmittedWorkDone();current();
   }
-  await readbackBuffer.mapAsync(GPUMapMode.READ);
+  await readbackBuffer.mapAsync(GPUMapMode.READ);current();
   readback = new Uint8Array(readbackBuffer.getMappedRange().slice(0));
   readbackBuffer.unmap();
   } finally {
@@ -431,7 +440,7 @@ export async function captureCachedWebGpuTileCompositorOutputPng({
     }
   );
   // Publication/download follows the asynchronous encoding and cache read-back.
-  const result = await downloadCanvasPng(snapshotCanvas, name, { download:false });
+  const result = await downloadCanvasPng(snapshotCanvas, name, { download:false });current();
   if (!currentOutputCache(viewerCanvas,cached)) {
     if(lostOutputDevices.has(cached.device)) throw new Error('capture:output-cache-changed:device-lost');
     if(cached.frameIdentity?.cameraMode==='interactive') throw new InteractiveSuperseded('capture:output-cache-changed');
@@ -680,8 +689,7 @@ async function presentTileCompositorTextureToCurrentTexture({
   let activeWriteToken = null;
   let currentTextureReadbackBuffer = null;
   let witnessBuffer=null,witness=null,witnessTransferred=false;
-  let deviceLost = lostOutputDevices.has(device);
-  device.lost?.then(() => { deviceLost = true; });
+  const lifetime=deviceLifetime(device);
   try {
     const validationScopeSupported =
       typeof device.pushErrorScope === 'function' &&
@@ -859,7 +867,7 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
         await device.queue.onSubmittedWorkDone();
       }
       if(normalCompletion) {
-        if(deviceLost) throw Error('interactive:device-lost');
+        if(lifetime.lost) throw Error('interactive:device-lost');
         if(viewerCanvasState?.isCurrentScene?.()!==true)
           throw new InteractiveSuperseded('presentation');
         const frame=summarizeWebGpuPresentationFrameIdentity({...frameIdentity,generation:outputGeneration,
@@ -992,7 +1000,7 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
         });
       }
     }
-    if(normalCompletion&&deviceLost)throw Error('interactive:device-lost');
+    if(normalCompletion&&lifetime.lost)throw Error('interactive:device-lost');
     if(firstPresentationWitness)witnessTransferred=true;
   } catch (error) {
     if(probe)probe.failureError=error;
@@ -1008,7 +1016,7 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
         if (error instanceof InteractiveSuperseded) error = scopeError;
       }
     }
-    if(deviceLost && error instanceof InteractiveSuperseded) error = Error('interactive:device-lost');
+    if(lifetime.lost && error instanceof InteractiveSuperseded) error = Error('interactive:device-lost');
     if(error instanceof InteractiveSuperseded)throw error;
     summary.compositorOutputPresentedToCurrentTexture = false;
     summary.presentationErrorName = error?.name ?? 'Error';
@@ -1088,7 +1096,7 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
       await releaseSubmittedFrameResources(device,[currentTextureReadbackBuffer]);
   }
 
-  if(normalCompletion && deviceLost) {
+  if(normalCompletion && lifetime.lost) {
     await witness?.release();
     throw Error('interactive:device-lost');
   }
@@ -1231,7 +1239,8 @@ function cacheTileCompositorOutputTexture({
   outputWidth,
   outputHeight,
   frameIdentity = null,
-  requestedStateIdentity = null
+  requestedStateIdentity = null,
+  assertCurrent = null
   ,
   sourceRequestIdentity = null
 }) {
@@ -1521,17 +1530,18 @@ export async function buildWebGpuTileListCompositor({
     }
   });
   if(normalObservation) {
-    if(compositingPolicy.purpose!=='interactive'&&compositingPolicy.profile!==FULL_PROFILE)throw Error('interactive:normal-policy');
+    if(compositingPolicy.purpose!=='interactive'&&![FULL_PROFILE,FULL_MANUAL_PROFILE].includes(compositingPolicy.profile))throw Error('interactive:normal-policy');
     return finishNormal(boundedExecution);
   }
   return finishStrict(boundedExecution);
 
   async function finishNormal(execution) {
     const startedAtMs=performance.now();
-    let promoted=false, lost=false,handedOff=false,faultDestroyed=false,probeWitness=null;
-    device.lost?.then(()=>{lost=true;});
+    let promoted=false,handedOff=false,faultDestroyed=false,probeWitness=null;
+    const lifetime=deviceLifetime(device);
     const current=()=>{
-      if(lost||lostOutputDevices.has(device))throw Error('interactive:device-lost');
+      if(lifetime.queueUnknown)throw Error('interactive:queue-completion-unknown');
+      if(lifetime.lost||lostOutputDevices.has(device))throw Error('interactive:device-lost');
       if(viewerCanvasState?.isCurrentScene?.()!==true)throw new InteractiveSuperseded('normal-output');
     };
     try {
@@ -1547,7 +1557,7 @@ export async function buildWebGpuTileListCompositor({
         compositedReferenceCount:summary.compositedReferenceCount,overflowCount:summary.overflowCount,
         ...Object.fromEntries(['sortOrderViolationCount','droppedReferenceCount','overflowReferenceCount','overflowTileCount',
           'unsortedFallbackTileCount','sortedReferenceCount','sourceReferenceCount'].map(k=>[k,ordering[k]]))}};probe.stage='terminal';}
-      if(compositingPolicy.profile===FULL_PROFILE)fullCheck(execution.fullCoverage?.verified===true &&
+      if([FULL_PROFILE,FULL_MANUAL_PROFILE].includes(compositingPolicy.profile))fullCheck(execution.fullCoverage?.verified===true &&
         execution.fullCoverage.evaluatedRecords===resources.recordCount,'coverage-before-presentation');
       current();
       if(!currentTextureGuardAllowed)throw Error('interactive:presentation-owner');
@@ -1584,12 +1594,12 @@ export async function buildWebGpuTileListCompositor({
         previousCachedOutput.outputTexture?.destroy?.();
       const productionIdentity={productionGeneration:generation,presentedGeneration:generation,
         productionFrameIdentity:frameIdentity,presentedFrameIdentity:candidate.presentedFrameIdentity};
-      const normalReceipt={schema:probe?'normal-output-probe-receipt-v1':compositingPolicy.profile===FULL_PROFILE?FULL_RECEIPT:INTERACTIVE_NORMAL_RECEIPT,status:'presented',terminalVerified:true,
+      const normalReceipt={schema:probe?'normal-output-probe-receipt-v1':compositingPolicy.profile===FULL_MANUAL_PROFILE?FULL_MANUAL_RECEIPT:compositingPolicy.profile===FULL_PROFILE?FULL_RECEIPT:INTERACTIVE_NORMAL_RECEIPT,status:'presented',terminalVerified:true,
         requiredReferenceCount:terminal.requiredReferenceCount,classification:terminal.classification,
         productionIdentity,presentation:probe?{queueCompleted:presentation.queueCompleted,validationError:presentation.validationError}:presentation,
         pixelObservation:probe?.caseName==='O'?'observed':'unobserved',persistenceObservation:'unobserved',
         terminalAtMs:startedAtMs,presentedAtMs:performance.now(),
-        ...(compositingPolicy.profile===FULL_PROFILE?{fullCoverage:execution.fullCoverage,
+        ...([FULL_PROFILE,FULL_MANUAL_PROFILE].includes(compositingPolicy.profile)?{fullCoverage:execution.fullCoverage,
           executionPlan:execution.executionPlanObserver,ordering,summary,
           hostChunkCount:Math.ceil(Math.min(resources.recordCount,resources.referenceCapacity)/64),
           outputTextureIdentity:candidate.outputTextureIdentity}: {})};

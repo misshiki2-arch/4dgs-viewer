@@ -1,3 +1,4 @@
+import {FULL_MANUAL_FRAME,MANUAL_FRAME_KEYS} from './common_4dgs_full_manual_contract.js';
 const PRESENTATION_CAPTURE_ORIENTATION_CONTRACT = Object.freeze({
   schemaVersion: 'phase3-webgpu-presentation-capture-orientation-v1',
   productionTextureOrigin: 'texture-memory-top-left',
@@ -110,8 +111,16 @@ export function summarizeWebGpuPresentationFrameIdentity({
   cameraMode = null,
   cameraIdentity = null,
   cameraRevision = null,
-  controlsGeneration = null
+  controlsGeneration = null,
+  frameIdentitySchema=null,manualInputIdentity=null,selectedTime=null,effectiveTime=null,inputGeneration=null
 } = {}) {
+  if(frameIdentitySchema!==null) {
+    if(frameIdentitySchema!==FULL_MANUAL_FRAME)throw Error('presentation:unknown-manual-frame');
+    return {frameIdentitySchema,generation,frameHash,manualInputIdentity,cameraMode,cameraIdentity,
+      selectedTime,effectiveTime,inputGeneration,cameraRevision,controlsGeneration,
+      compositingMathVersion,compositingMode,compositingRequestIdentity,compositingPurpose,
+      compositingScopeIdentity,outputWidth,outputHeight};
+  }
   return {
     generation,
     frameHash,
@@ -154,6 +163,11 @@ export function compareWebGpuPresentationFrameIdentity(a = {}, b = {}, options =
     keys = [...new Set([...keys,'compositingPurpose','compositingScopeIdentity'])];
   if (a?.cameraMode != null || b?.cameraMode != null || a?.compositingPurpose === 'interactive' || b?.compositingPurpose === 'interactive')
     keys=[...new Set([...keys,'cameraMode','cameraIdentity','cameraRevision','controlsGeneration'])];
+  if(a?.frameIdentitySchema!=null||b?.frameIdentitySchema!=null||
+    a?.compositingPurpose==='manual-full'||b?.compositingPurpose==='manual-full') {
+    const generation=keys.includes('generation');
+    keys=[...MANUAL_FRAME_KEYS,...(generation?['generation']:[])];
+  }
   const mismatchedKeys = keys.filter((key) => {
     const left = a?.[key] ?? null;
     const right = b?.[key] ?? null;

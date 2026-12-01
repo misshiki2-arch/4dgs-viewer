@@ -1,3 +1,5 @@
+import {assertFullManualToken} from './common_4dgs_full_manual.js';
+import {FULL_MANUAL_POLICY,fullManualFrameFields} from './common_4dgs_full_manual_contract.js';
 // Input authority, not observation-derived control. No GPU/browser imports.
 import { assertNormalFrameScope, NORMAL_POLICY_VERSION } from './common_4dgs_normal_on.js';
 import { assertInteractiveFrameScope, interactiveFrameFields, INTERACTIVE_POLICY_VERSION } from './common_4dgs_interactive_profile.js';
@@ -21,11 +23,12 @@ export function resolveCompositingPolicy({ request = null, adoptedBundle = null,
   let purpose = 'normal', mode = 'NEW-OFF', candidateIdentity = null;
   let normalFields = {};
   if (interactiveScope !== null) {
-    const token=assertInteractiveFrameScope(interactiveScope);
+    const manual=interactiveScope.schema===FULL_MANUAL_POLICY;
+    const token=manual?assertFullManualToken(interactiveScope):assertInteractiveFrameScope(interactiveScope);
     check(request===null&&normalScope===null&&requestIdentity===token.requestIdentity,'mixed-interactive-policy');
-    mode='NEW-ON';purpose='interactive';
-    normalFields={schema:INTERACTIVE_POLICY_VERSION,scopeIdentity:token.scopeIdentity,
-      profile:token.profile,interactiveApplicationAuthorized:true,...interactiveFrameFields(token)};
+    mode='NEW-ON';purpose=manual?'manual-full':'interactive';
+    normalFields={schema:manual?FULL_MANUAL_POLICY:INTERACTIVE_POLICY_VERSION,scopeIdentity:token.scopeIdentity,
+      profile:token.profile,interactiveApplicationAuthorized:true,...(manual?fullManualFrameFields(token):interactiveFrameFields(token))};
   }
   if (request !== null) {
     check(equal(Object.keys(request).sort(), ['authorization','authority','mathVersion','mode','schema'].sort()), 'fields');
@@ -65,6 +68,10 @@ export function assertCompositingPolicy(policy) {
 
 export function compositingFrameFields(policy) {
   assertCompositingPolicy(policy);
+  if(policy.schema===FULL_MANUAL_POLICY)return Object.fromEntries([
+    'frameIdentitySchema','manualInputIdentity','cameraMode','cameraIdentity','cameraRevision','controlsGeneration',
+    'inputGeneration','selectedTime','effectiveTime','compositingMathVersion','compositingMode','compositingPurpose',
+    'compositingScopeIdentity','compositingRequestIdentity','outputWidth','outputHeight'].map(k=>[k,policy[k]]));
   return { compositingMathVersion: policy.mathVersion, compositingMode: policy.appliedMode,
     compositingRequestIdentity: policy.requestIdentity,
     ...([NORMAL_POLICY_VERSION,INTERACTIVE_POLICY_VERSION].includes(policy.schema) ? {compositingPurpose:policy.purpose,

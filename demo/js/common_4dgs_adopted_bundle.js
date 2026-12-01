@@ -277,13 +277,24 @@ export function applyAdoptedUiDefaults(raw, ui) {
   ui.bgGraySlider.value = '0';
 }
 
-export function validateAdoptedFrameConfig({ raw, buildConfig, canvasWidth, canvasHeight,
-  productionResidentSelectionRequest } = {}) {
+export function validateAdoptedFrameConfig(input = {}) {
+  return validateFrameConfig(input);
+}
+
+// Explicit dynamic-time entry; fixed callers retain exact reference-time checks.
+export function validateAdoptedManualFrameConfig(input, selectedTime) {
+  check(typeof selectedTime==='number'&&Number.isFinite(selectedTime)&&selectedTime>=0&&selectedTime<=33,
+    'manual-time');
+  check(input?.buildConfig?.timestamp===selectedTime,'manual-time-binding');
+  return validateFrameConfig(input,selectedTime);
+}
+function validateFrameConfig({ raw, buildConfig, canvasWidth, canvasHeight,
+  productionResidentSelectionRequest } = {}, manualTime = null) {
   const c = getAdoptedBundleContext(raw);
   if (!c) return null;
   const expected = adoptedFrameArguments(raw);
   check(canvasWidth === expected.canvasWidth && canvasHeight === expected.canvasHeight, 'viewport-mismatch');
-  for (const [key, value] of Object.entries(expected.buildConfig)) check(buildConfig?.[key] === value, 'config-' + key);
+  for (const [key, value] of Object.entries(expected.buildConfig)) check(buildConfig?.[key] === (key==='timestamp'&&manualTime!==null?manualTime:value), 'config-' + key);
   check(equal(productionResidentSelectionRequest, expected.productionResidentSelectionRequest), 'range-mismatch');
   return c;
 }

@@ -1,3 +1,5 @@
+import {FULL_MANUAL_PROFILE} from './common_4dgs_full_manual_contract.js';
+import {fullManualStartupParameters,fullManualStartupInput,activateFullManualScene} from './common_4dgs_full_manual.js';
 import { verifyInteractiveNormalReceipt } from './common_4dgs_interactive_receipt.js';
 import { NORMAL_ADOPTED_SCOPE as scope, NORMAL_SCOPE_IDENTITY } from './common_4dgs_normal_adopted_scope.js';
 import { normalStartupParameters, normalStartupInput, activateNormalAdoptedScene } from './common_4dgs_normal_on.js';
@@ -16,14 +18,16 @@ const scenes=new WeakSet(),tokens=new WeakSet();
 export const isInteractiveAdoptedScene=raw=>!!raw&&scenes.has(raw);
 export function adoptedStartupParameters(search) {
   const p=new URLSearchParams(search||'');
+  if(p.get('adoptedProfile')===FULL_MANUAL_PROFILE)return fullManualStartupParameters(p);
   if(p.get('adoptedProfile')!==INTERACTIVE_PROFILE)return normalStartupParameters(search);
   check(p.getAll('adoptedProfile').length===1,'duplicate-profile');
   p.set('adoptedProfile',scope.id);
   const result=normalStartupParameters(p);result.set('adoptedProfile',INTERACTIVE_PROFILE);return result;
 }
-export const adoptedStartupInput=profile=>profile===INTERACTIVE_PROFILE
+export const adoptedStartupInput=profile=>profile===FULL_MANUAL_PROFILE?fullManualStartupInput():profile===INTERACTIVE_PROFILE
   ? {...scope.input,normalProfile:profile}:normalStartupInput(profile);
 export function activateAdoptedProfile(raw,profile,input) {
+  if(profile===FULL_MANUAL_PROFILE)return activateFullManualScene(raw,input);
   if(profile!==INTERACTIVE_PROFILE)return activateNormalAdoptedScene(raw,profile,input);
   const c=getAdoptedBundleContext(raw);
   check(equal(input,scope.input)&&c&&equal(c.external,scope.input.authority)&&

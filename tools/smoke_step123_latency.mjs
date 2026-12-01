@@ -12,6 +12,8 @@ const parent=resolve(process.argv[3]??resolve(O,'..')),support=await import(pare
 const {identity,begin}=await import(parent+'/entry.mjs');globalThis.crypto??=webcrypto;
 const latency=await load(root+'/common_4dgs_interactive_latency.js'),normal=await load(root+'/common_4dgs_interactive_receipt.js');
 const runtime=await load(root+'/webgpu_production_frame_data_path.js');
+const manualContract=await load(root+'/common_4dgs_full_manual_contract.js');
+Object.assign(c,await load(root+'/common_4dgs_normal_on.js'));
 let clock=100;c.performance={now:()=>clock};
 function tracedTransport(references){const t=transport({references}),trace=[];
  const buffer=t.gpu.createBuffer;t.gpu.createBuffer=d=>{const b=buffer(d);for(const k of ['mapAsync','unmap','destroy']){
@@ -90,7 +92,7 @@ const operations=await load(root+'/common_4dgs_interactive_operations.js'),sched
 const cameraHelper=await load(root+'/common_4dgs_interactive_camera.js'),orbit=await load(root+'/interactive_orbit_controls.js');
 Object.assign(c,{raw:x.raw,interactiveSession:x.s,interactiveFrame:null,interactiveInputDelivery:null,interactiveRequest:null,
  interactiveOperations:null,interactiveNormal:null,interactiveDiagnosis:null,interactiveObserverResult:null,unbindInteractiveOperations:null,
- interactiveLatency:null,interactiveLastObservation:null,...operations,...latency,camera:x.camera,controls:x.controls,fileIO:x.io,
+ interactiveLatency:null,interactiveLastObservation:null,fullManualUi:null,FULL_MANUAL_PROFILE:manualContract.FULL_MANUAL_PROFILE,...operations,...latency,camera:x.camera,controls:x.controls,fileIO:x.io,
  latestViewerConnectedSchedulerRuntimeState:null,latestViewerConnectedSchedulerTimeControlEvidence:null,
  adoptedFrameArguments:adopted.adoptedFrameArguments,isFixedReferenceCameraActivationRequested:()=>false,
  getVisibleBuildConfig:()=>x.input.buildConfig,buildRenderOverrides:()=>({}),ui:{bgGraySlider:{value:'0'}},

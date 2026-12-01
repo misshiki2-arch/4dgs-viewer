@@ -50,7 +50,11 @@ for(const kind of ['loss','replacement']){
   const current=output();low.retainOutputCache(canvas,current.cached);
   duringEncode=async()=>{if(kind==='loss'){current.lose();await current.cached.device.lost;}
     else low.retainOutputCache(canvas,output().cached);};
-  await assert.rejects(low.captureCachedWebGpuTileCompositorOutputPng({canvas,download:true}),/output-cache-changed/);
+  // Loss keeps its primary reason; replacement is a distinct cache rejection.
+  const expectedReason=kind==='loss'?'capture:device-lost':'capture:output-cache-changed';
+  await assert.rejects(low.captureCachedWebGpuTileCompositorOutputPng({canvas,download:true}),
+    {name:'Error',message:expectedReason});
+  assert.equal(downloads,0,kind+' must not download');
 }
 assert.equal(downloads,0);
 console.log(JSON.stringify({status:'pass',captureEncodingAwaitLossAndReplacementRejected:true,freshZeroCapture:true,pngIO:'fixture',gpuExecuted:false}));
@@ -64,3 +68,5 @@ assert.equal(low.cachedWebGpuOutputMatchesSnapshot(canvas,snapshot),true);
 assert.equal(low.cachedWebGpuOutputMatchesSnapshot(canvas,{productionIdentity:{...snapshot.productionIdentity,productionGeneration:8}}),false);
 probe.lose();await probe.cached.device.lost;await Promise.resolve();
 assert.equal(low.cachedWebGpuOutputMatchesSnapshot(canvas,snapshot),false);
+console.log(JSON.stringify({status:'pass',snapshotMatches:true,otherGenerationRejected:true,
+  lostSnapshotRejected:true,suiteComplete:true,gpuExecuted:false}));

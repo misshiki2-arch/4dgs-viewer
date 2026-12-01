@@ -1,3 +1,8 @@
+import {FULL_MANUAL_PROFILE} from './common_4dgs_full_manual_contract.js';
+import {isFullManualScene,createFullManualSession} from './common_4dgs_full_manual.js';
+import {saveFullManualPresented} from './common_4dgs_full_manual_capture.js';
+import {createFullManualLatency} from './common_4dgs_full_manual_latency.js';
+import {bindFullManualUi} from './viewer_full_manual_ui.js';
 import { isFullAdoptedScene } from './common_4dgs_normal_on.js';
 import { fullCaptureRecord } from './common_4dgs_full_capture.js';
 import { parseSplat4DV2 } from './splat4d_parser_v2.js';
@@ -215,7 +220,7 @@ let interactiveSession=null,interactiveFrame=null;
 let interactiveInputDelivery=null,interactiveRequest=null;
 let interactiveOperations=null,unbindInteractiveOperations=null,interactiveNormal=null,interactiveDiagnosis=null;
 let interactiveObserverResult=null;
-let interactiveLatency=null,interactiveLastObservation=null;
+let interactiveLatency=null,interactiveLastObservation=null,fullManualUi=null;
 function observeInteractiveCamera() {
   return interactiveSession?.observe(camera,controls) ?? null;
 }
@@ -300,9 +305,18 @@ function getInteractiveOperationState() {
 function installInteractiveOperations() {
   interactiveOperations?.dispose();unbindInteractiveOperations?.();
   const session=interactiveSession;
+  const assertManualOwner=()=>{
+    if(session!==interactiveSession||session.raw!==raw||fileIO.getLoadGeneration()!==session.provenance.loadGeneration)
+      throw new InteractiveSuperseded('scene-changed');
+  };
   interactiveOperations=createInteractiveOperations({
     invalidate:()=>session.invalidateInput(),snapshot:()=>session.observe(camera,controls),
-    isBusy:()=>scheduler.state.rendering||scheduler.state.renderPending||!!interactiveDiagnosis,
+    ...(session.profile===FULL_MANUAL_PROFILE?{
+      committed:value=>{assertManualOwner();session.rememberCommit(value,camera,controls);},
+      restore:()=>{assertManualOwner();const restored=session.restoreCommitted(camera,controls);
+        ui.timeSlider.value=String(session.getTime());coverInteractiveInput(restored);}
+    }:{}),
+    isBusy:()=>scheduler.state.rendering||scheduler.state.renderPending||!!interactiveDiagnosis||session.captureBusy?.()===true,
     schedule:operation=>scheduler.scheduleRender({source:'interactive-'+operation.reason,forceProductionUpdate:true,
       metadata:{interactiveOperation:operation}})
   });
@@ -321,16 +335,18 @@ async function renderCommittedInteractive({schedulerFrameState}) {
   },input);
   assertCurrentInteractiveFrame(session,token,frameRaw,load);
   interactiveFrame=token;
+  fullManualUi?.refresh(); // latch has now established the actual processing time
   latency?.bind(token);
   latestViewerConnectedSchedulerRuntimeState={schedulerFrameState:{...schedulerFrameState}};
   latency?.mark('nativeEnteredAtMs');
   const result=await runNativeWebGpuProductionFrameFromViewerState({normalObservation:true,latency,
     requestedWebGpuBackendMode:'webgpu-exclusive',allowViewerCanvasPresentation:true,enableViewerLoopHook:true});
   assertCurrentInteractiveFrame(session,token,frameRaw,load);
-  session.normalCompleted(token,result.normalReceipt);
+  session.normalCompleted(token,session.profile===FULL_MANUAL_PROFILE
+    ?result.webgpuProductionFrameDataPathContract.productionEvaluationInputContract:result.normalReceipt);
   latency?.presented(result.normalReceipt);
   interactiveNormal={session,token,result,schedulerFrameState:{...schedulerFrameState},committedAtMs:operation.committedAtMs};
-  latestRenderResult={status:'normal-presented',interactiveNormalReceipt:result.normalReceipt};
+  latestRenderResult=session.profile===FULL_MANUAL_PROFILE?result:{status:'normal-presented',interactiveNormalReceipt:result.normalReceipt};
   return latestRenderResult;
 }
 async function observeInteractiveCurrent() {
@@ -3417,7 +3433,7 @@ async function runNativeWebGpuProductionFrameFromViewerState({
   const deterministicState = adopted ? baseDeterministicState : fixedReferenceCameraModeRequested
     ? buildFixedReferenceCameraDeterministicStateSummary(baseDeterministicState)
     : baseDeterministicState;
-  const buildConfig = getVisibleBuildConfig(ui, buildRenderOverrides());
+  const buildConfig = frameSession?.profile===FULL_MANUAL_PROFILE?frameInteractive.binding.config:getVisibleBuildConfig(ui, buildRenderOverrides());
   const screenSpaceCamera = frameInteractive?.binding.camera.screenSpaceCamera ?? adopted?.screenSpaceCamera ?? buildScreenSpaceCameraProxy(camera, deterministicState);
   // The native compositor uses black; do not accept a conflicting UI background as matched.
   if (adopted && Number(ui.bgGraySlider.value) !== 0) throw new Error('adopted-bundle:background-mismatch');
@@ -6623,6 +6639,22 @@ function getInteractiveCaptureRequest() {
 }
 
 async function saveCurrentCanvasPng(options = {}) {
+  if(interactiveSession?.profile) {
+    if(options.renderBeforeCapture)throw Error('manual:capture-observer-only');
+    if(scheduler.state.rendering||scheduler.state.renderPending||interactiveOperations.state().phase!=='idle')
+      throw Error('manual:capture-pending');
+    observeInteractiveCamera();
+    const session=interactiveSession,frameRaw=raw,load=fileIO.getLoadGeneration();
+    return saveFullManualPresented({session,naming:options.naming,executionKind:'webgpu',
+      assertOwnerCurrent:()=>{
+        if(interactiveSession!==session||raw!==frameRaw||fileIO.getLoadGeneration()!==load)
+          throw new InteractiveSuperseded('manual-capture-load');
+      },
+      capture:(fields,assertCurrent)=>captureCachedWebGpuTileCompositorOutputPng({canvas,download:false,
+        requestedStateIdentity:fields,assertCurrent}),
+      download:options.download===false?null:downloadBlob,
+      onReleased:()=>interactiveOperations.flush()});
+  }
   let captureFailureOwner=null;
   try {
   const input = typeof options === 'string' ? { name: options } : (options ?? {});
@@ -8205,6 +8237,12 @@ function bindSliderTextUpdates() {
   ].forEach(([sliderKey, valueKey, digits]) => {
     ui[sliderKey].addEventListener('input', () => {
       ui[valueKey].textContent = Number(ui[sliderKey].value).toFixed(digits);
+      if(interactiveSession?.profile===FULL_MANUAL_PROFILE) {
+        if(sliderKey!=='timeSlider')return;
+        try{interactiveOperations.begin('time');interactiveSession.setTime(Number(ui.timeSlider.value));fullManualUi?.refresh();}
+        catch(error){interactiveOperations.fail(error);}
+        return;
+      }
       scheduler.scheduleRender();
     });
   });
@@ -8265,15 +8303,20 @@ const scheduler = createRenderScheduler({
       interactiveOperations?.settled(operation,error);
       if(latency){
         interactiveLastObservation=latency.finish(interactiveOperations?.state().last,error);
+        interactiveSession?.recordObservation?.(schedulerFrameState.requestIdentity,interactiveLastObservation);
         if(interactiveLatency===latency)interactiveLatency=null;
       }
     }
     else interactiveOperations?.flush();
+    interactiveSession?.settledDisplay?.();
+    fullManualUi?.refresh();
   },
   onFrameStarted: (schedulerFrameState) => {
     initialProductionPresentationRecorder.recordFrameStarted(schedulerFrameState);
     const operation=schedulerFrameState.requestMetadata?.interactiveOperation;
-    if(operation)interactiveLatency=createInteractiveLatency(operation,schedulerFrameState);
+    if(operation)interactiveLatency=interactiveSession?.profile===FULL_MANUAL_PROFILE
+      ?createFullManualLatency(operation,schedulerFrameState):createInteractiveLatency(operation,schedulerFrameState);
+    fullManualUi?.refresh();
   },
   onFrameCompleted: ({ schedulerFrameState, renderResult }) => {
     captureAdmission.completed(schedulerFrameState,renderResult,raw,fileIO.getLoadGeneration());
@@ -8324,18 +8367,27 @@ const fileIO = createViewerFileIO({
     normalInitialFrame = null;
     applyAdoptedUiDefaults(nextRaw, ui);
     raw = nextRaw;
+    fullManualUi?.dispose();fullManualUi=null;
     interactiveOperations?.dispose();unbindInteractiveOperations?.();interactiveOperations=null;
     interactiveNormal=null;interactiveSession=null;interactiveFrame=null;
     interactiveLatency=null;interactiveLastObservation=null;
-    if(deterministicQueryState.adoptedProfile===INTERACTIVE_PROFILE) {
-      if(!isInteractiveAdoptedScene(raw))throw new Error('interactive:scene-replacement');
-      interactiveSession=createInteractiveSession(raw,fileIO.getLoadGeneration());
+    if([INTERACTIVE_PROFILE,FULL_MANUAL_PROFILE].includes(deterministicQueryState.adoptedProfile)) {
+      const manual=deterministicQueryState.adoptedProfile===FULL_MANUAL_PROFILE;
+      if(!(manual?isFullManualScene(raw):isInteractiveAdoptedScene(raw)))throw new Error('interactive:scene-replacement');
+      const generation=fileIO.getLoadGeneration();
+      interactiveSession=manual?await createFullManualSession(raw,generation,{
+        isCurrent:()=>raw===nextRaw&&fileIO.getLoadGeneration()===generation
+      }):createInteractiveSession(raw,generation);
       resetInteractiveCamera();
       installInteractiveOperations();
       for(const key of ['playBtn','timeSlider','timeDurationSlider','splatScaleSlider','sigmaScaleSlider',
         'prefilterVarSlider','renderScaleSlider','strideSlider','bgGraySlider','useSHCheck',
         'useRot4dCheck','useNativeRot4dCheck','useNativeMarginalCheck','forceSh3dCheck'])
         if(ui[key])ui[key].disabled=true;
+      if(manual)fullManualUi=bindFullManualUi({document,ui,session:interactiveSession,operations:interactiveOperations,
+        save:saveCurrentCanvasPng,onFailure:error=>{if(!(error instanceof InteractiveSuperseded)){
+          interactiveSession.fail();interactiveOperations.fail(error);
+        }}});
     }
     if (!getAdoptedBundleContext(raw) && !applyDeterministicCameraPreset()) {
       fitCameraToRaw(raw, controls, camera);
@@ -8369,6 +8421,7 @@ function bindPersistentUiState() {
   uiUnbindPersistence = bindUiStatePersistence(ui, {
     onChange: (state) => {
       updateDrawPathNoteFromState(state);
+      if(interactiveSession?.profile===FULL_MANUAL_PROFILE)return;
       scheduler.scheduleRender();
     }
   });
@@ -8402,15 +8455,20 @@ function bindUiEvents() {
     ui.drawPathSelect.addEventListener('change', () => {
       const state = readAndSaveUiState(ui);
       updateDrawPathNoteFromState(state);
+      if(interactiveSession?.profile===FULL_MANUAL_PROFILE)return;
       scheduler.scheduleRender();
     });
   }
 
   ui.playBtn.addEventListener('click', () => {
+    if(interactiveSession?.profile===FULL_MANUAL_PROFILE)return;
     playback.togglePlaying();
   });
 
-  ui.renderBtn.addEventListener('click', scheduler.scheduleRender);
+  ui.renderBtn.addEventListener('click', ()=>{
+    if(interactiveSession?.profile===FULL_MANUAL_PROFILE){interactiveOperations.commit('redraw');return;}
+    scheduler.scheduleRender();
+  });
 
   ui.resetCamBtn.addEventListener('click', () => {
     if(interactiveSession) {
@@ -8433,6 +8491,7 @@ function bindUiEvents() {
 
   window.addEventListener('resize', () => {
     applyCanvasSize();
+    if(interactiveSession?.profile===FULL_MANUAL_PROFILE){interactiveOperations.commit('resize');return;}
     scheduler.scheduleRender();
   });
 }

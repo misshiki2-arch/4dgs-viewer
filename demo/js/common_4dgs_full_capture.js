@@ -10,6 +10,20 @@ export function verifyFullSnapshot(snapshot, context) {
     r.status==='presented'&&r.terminalVerified===true&&r.fullPopulationEvaluated===true&&r.sceneFullyResident===false&&
     equal(r.asset,context.external)&&equal(r.selection,context.selection)&&equal(r.frame,context.frame)&&
     r.selection.start===0&&r.selection.count===n&&r.assetCoverage==='all-indexed-members', 'capture-scope');
+  verifyFullResourceEvidence(r,n);
+  fullCheck(r.presentation?.queueCompleted===true&&r.presentation.validationError===false&&
+    Number.isSafeInteger(p?.productionGeneration)&&p.productionGeneration>0&&p.productionGeneration===p.presentedGeneration&&
+    equal(snapshot.productionIdentity,p)&&equal(snapshot.compositingPolicy,r.compositingPolicy)&&
+    r.compositingPolicy?.executed===true&&r.compositingPolicy.profile===FULL_PROFILE&&
+    r.compositingPolicy.requestIdentity===r.requestIdentity&&r.compositingPolicy.purpose==='normal'&&
+    r.compositingPolicy.appliedMode==='NEW-ON'&&typeof r.outputTextureIdentity==='string', 'capture-presentation');
+  for(const f of [p.productionFrameIdentity,p.presentedFrameIdentity])fullCheck(f?.generation===p.productionGeneration&&
+    f.compositingRequestIdentity===r.requestIdentity&&f.compositingScopeIdentity===r.scopeIdentity&&
+    f.compositingPurpose==='normal'&&f.compositingMode==='NEW-ON','capture-endpoint');
+  return r;
+}
+
+export function verifyFullResourceEvidence(r,n) {
   fullCheck(equal(r.allocation,fullScenePlan(n,r.allocation?.limits))&&
     r.peakResidentRecords===r.allocation.peakResidentRecords&&r.fullCoverage?.verified===true&&
     r.fullCoverage.evaluatedRecords===n&&['duplicateRows','missingRows','outOfRangeRows'].every(k=>r.fullCoverage[k]===0),
@@ -24,16 +38,6 @@ export function verifyFullSnapshot(snapshot, context) {
     'unsortedFallbackTileCount'].every(k=>r.ordering?.[k]===0)&&
     r.ordering.sortedReferenceCount===e.requiredReferenceCount&&r.ordering.sourceReferenceCount===e.requiredReferenceCount&&
     r.summary.compositedReferenceCount===e.requiredReferenceCount&&r.summary.overflowCount===0,'capture-ordering');
-  fullCheck(r.presentation?.queueCompleted===true&&r.presentation.validationError===false&&
-    Number.isSafeInteger(p?.productionGeneration)&&p.productionGeneration>0&&p.productionGeneration===p.presentedGeneration&&
-    equal(snapshot.productionIdentity,p)&&equal(snapshot.compositingPolicy,r.compositingPolicy)&&
-    r.compositingPolicy?.executed===true&&r.compositingPolicy.profile===FULL_PROFILE&&
-    r.compositingPolicy.requestIdentity===r.requestIdentity&&r.compositingPolicy.purpose==='normal'&&
-    r.compositingPolicy.appliedMode==='NEW-ON'&&typeof r.outputTextureIdentity==='string', 'capture-presentation');
-  for(const f of [p.productionFrameIdentity,p.presentedFrameIdentity])fullCheck(f?.generation===p.productionGeneration&&
-    f.compositingRequestIdentity===r.requestIdentity&&f.compositingScopeIdentity===r.scopeIdentity&&
-    f.compositingPurpose==='normal'&&f.compositingMode==='NEW-ON','capture-endpoint');
-  return r;
 }
 
 // Saving support, not production policy. Prepare supplies the independent

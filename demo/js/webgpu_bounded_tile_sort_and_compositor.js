@@ -1,3 +1,4 @@
+import {FULL_MANUAL_PROFILE} from './common_4dgs_full_manual_contract.js';
 import { createFrameResourceOwner } from './webgpu_submission_cleanup.js';
 import { FULL_PROFILE, requireFullCoverage } from './common_4dgs_full_scene.js';
 import { markFullCoverageSubmitted, markFullCoverageCompleted } from './webgpu_full_tile_input.js';
@@ -380,7 +381,7 @@ export async function executeBoundedProductionTileSortAndCompositor({
   latency = null
 } = {}) {
   assertCompositingPolicy(compositingPolicy);
-  if(pixelObservation!==true && !(pixelObservation===false && (compositingPolicy.purpose==='interactive'||compositingPolicy.profile===FULL_PROFILE) && !diagnosticStateObservation && onProductionSubmitted===null)) throw Error('bounded-compositor:observation-policy');
+  if(pixelObservation!==true && !(pixelObservation===false && (compositingPolicy.purpose==='interactive'||[FULL_PROFILE,FULL_MANUAL_PROFILE].includes(compositingPolicy.profile)) && !diagnosticStateObservation && onProductionSubmitted===null)) throw Error('bounded-compositor:observation-policy');
   if(diagnosticStateObservation && !(compositingPolicy.purpose==='interactive' &&
       Number.isSafeInteger(resources?.recordCount)&&resources.recordCount>0&&resources.recordCount<=16 &&
       outputWidth===1280&&outputHeight===720&&outputTextureOverride===null&&onProductionSubmitted===null))
@@ -390,7 +391,7 @@ export async function executeBoundedProductionTileSortAndCompositor({
   const owner = createFrameResourceOwner(device);
   let failure = null;
   try {
-  if (compositingPolicy.profile === FULL_PROFILE) owner.openScopes();
+  if ([FULL_PROFILE,FULL_MANUAL_PROFILE].includes(compositingPolicy.profile)) owner.openScopes();
   latency?.start('sortHost');
   const { referenceCapacity, executionLimits, orderedReferenceBuffer,
     orderedReferenceBufferBytes, orderingSummaryData, orderingSummaryBuffer,

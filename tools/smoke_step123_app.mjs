@@ -5,6 +5,8 @@ import {test} from 'node:test';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import {root,copy,context as c,raf,load,setup,snapshot,profile,adopted,policy,consumer} from './step123_interactive_fixture.mjs';
+Object.assign(c,await load(root+'/common_4dgs_full_manual_contract.js'));
+c.fullManualUi=null;
 const app=await readFile(root+'/viewer_app_gpu.js','utf8');
 const schedulerModule=await load(root+'/viewer_render_scheduler.js');
 const admission=await load(root+'/viewer_capture_admission.js');

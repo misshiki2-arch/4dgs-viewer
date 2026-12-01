@@ -15,6 +15,8 @@ const threeSource = path.join(
   'three.module.js'
 );
 const threeDest = path.join(buildDemoRoot, 'lib', 'three.module.js');
+const orbitSource = path.join(projectRoot, 'node_modules', 'three', 'examples', 'jsm', 'controls', 'OrbitControls.js');
+const orbitDest = path.join(buildDemoRoot, 'lib', 'OrbitControls.js');
 const MTIME_TOLERANCE_MS = 1;
 
 function toPosixPath(value) {
@@ -114,6 +116,7 @@ async function main() {
   }
 
   const threeCopied = await copyIfChanged(threeSource, threeDest);
+  const orbitCopied = await copyIfChanged(orbitSource, orbitDest);
   await fs.writeFile(
     manifestPath,
     `${JSON.stringify({
@@ -131,6 +134,7 @@ async function main() {
       skipped,
       removed,
       threeModule: threeCopied ? 'copied' : 'unchanged',
+      orbitControls: orbitCopied ? 'copied' : 'unchanged',
       managedFileCount: currentManagedFiles.size
     }, null, 2)
   );

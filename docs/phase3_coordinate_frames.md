@@ -60,6 +60,17 @@ Docsync4当時の「新軸未実装／未検証」から、Implement3の独立�
 初期画像の上方向と周回軸を混同しない。撮影の＋Zを物理重力と同一視せず、
 固定参照のカメラ契約・Step122受入れは独立して維持する。
 
+<a id="step126-operation-and-gpu-origin"></a>
+### Step126全点手動操作の数値表現と由来
+
+2026-11-25に採用した案Aを全点手動経路へ接続し、2026-12-01 JSTにユーザーがStep126の限定機能を受け入れた。有限Step123の操作仕様は別経路として維持する。実機で確認した状態と受入れの根拠は[CURRENT_STATE §28](phase3_current_state.md#step126-full-manual-scope)を参照する。
+操作用の位置・全点から一回選定するpivot・撮影ワールド＋Z・レンズと、実GPU入力の由来を区別して関連付ける。
+操作の `up=[0,0,1]` は周回軸、参照のupは画面上方向であり、生配列の同一性を要求しない。
+初期/resetの実GPU入力は検証済み参照bundle由来、自由操作による実変化後は既存Three.js由来のcanonical変換とする。
+初期構図の幾何的意味と既存の座標変換・半画素・float32 packingを保つが、旧Three再構築とのbit一致は主張しない。
+観測された丸め差を許容差にせず、独立参照から導くGPU投影44成分の厳密照合と既存画素基準を維持する。
+状態遷移、取消時に復元する入力由来、提示／保存結合、時刻別のCUDA比較資格は[backendのStep126契約](phase3_webgpu_backend_design.md#step126-manual-initial-camera-contract)が所有する。
+
 <a id="camera-review-lessons"></a>
 ## 3. 設計・検証で判別できなかったこと
 

@@ -1,4 +1,4 @@
-> **Current-state notice:** This is the long-form Phase 3 design and Step history. [CURRENT_STATE §24](phase3_current_state.md#step122-adopted-range) owns adopted-B fixed-range acceptance and Step122 completion (2026-11-02 JST), with preserved evidence and limits. The [Step122 fixed-range contract](#step122-adopted-compositing) owns implemented numerical/state/policy/frame and near-to-far ordering semantics. [Step123](#step123-interactive-camera) owns implemented operation-end rendering, capture-world +Z orbit and display/save contracts; [CURRENT_STATE §25](phase3_current_state.md#step123-interactive-scope) owns its accepted scope and completion (2026-11-10 JST), Prepare6/8/10 evidence and historical waiting-time limits. [Step124](#step124-host-composite-bound) owns the safe host composite command bound; [CURRENT_STATE §26](phase3_current_state.md#step124-host-composite-scope) owns its fixed-range acceptance, completion (2026-11-12 JST), paired evidence and limits. [Step125](#step125-fixed-full-contract) owns fixed-full evaluation, ordering and save binding; [CURRENT_STATE §27](phase3_current_state.md#step125-fixed-full-scope) owns its functional acceptance (2026-11-17 JST), three evidence sets and remaining limits. Step125 document review, user research Git and completion processing remain pending. This acceptance, synchronization and historical Current / Next passages authorize no further source work or execution. The general freeze remains outside the accepted scopes.
+> **Current-state notice:** This is the long-form Phase 3 design and Step history. [CURRENT_STATE §24](phase3_current_state.md#step122-adopted-range) owns adopted-B fixed-range acceptance and Step122 completion (2026-11-02 JST), with preserved evidence and limits. The [Step122 fixed-range contract](#step122-adopted-compositing) owns implemented numerical/state/policy/frame and near-to-far ordering semantics. [Step123](#step123-interactive-camera) owns implemented operation-end rendering, capture-world +Z orbit and display/save contracts; [CURRENT_STATE §25](phase3_current_state.md#step123-interactive-scope) owns its accepted scope and completion (2026-11-10 JST), Prepare6/8/10 evidence and historical waiting-time limits. [Step124](#step124-host-composite-bound) owns the safe host composite command bound; [CURRENT_STATE §26](phase3_current_state.md#step124-host-composite-scope) owns its fixed-range acceptance, completion (2026-11-12 JST), paired evidence and limits. [Step125](#step125-fixed-full-contract) owns fixed-full evaluation, ordering and save binding. Its accepted scope, completion (2026-11-17 JST) and evidence are in [CURRENT_STATE §27](phase3_current_state.md#step125-fixed-full-scope). [Step126](#step126-manual-initial-camera-contract) owns full-population manual camera/time rendering and same-generation saving. [CURRENT_STATE §28](phase3_current_state.md#step126-full-manual-scope) owns its functional acceptance (2026-12-01 JST), results, limits and pending document review, user research Git, remote verification and completion processing. The general freeze remains in effect. Further source work or execution requires separate authorization.
 
 # Phase 3 WebGPU Backend Design
 
@@ -51,16 +51,19 @@ enablement authorization.
 
 The [Step125 fixed-full contract](#step125-fixed-full-contract) implements item 5
 for the adopted-B fixed camera/time scope. It preserves the distinction between
-complete-population evaluation and simultaneous residency. Its bounded
-acceptance starts neither item 6 nor general full-scene interaction/performance.
+complete-population evaluation and simultaneous residency.
+[Step126](#step126-manual-initial-camera-contract)
+adds bounded full-population manual operation under its separate scope. Item 6
+and continuous operation remain outside these acceptances.
 
 ## 2. Backend Responsibilities
 
 ### WebGPU Normal Backend
 
 WebGPU owns the new normal rendering path. In the current Phase 3 state this
-includes storage-buffer fixed-range records and Step125's row-indexed float32
-texture for fixed-full evaluation, bounded tile composite outputs, true native
+includes storage-buffer fixed-range records and the row-indexed float32 texture
+for Step125 fixed-full and Step126 full-manual evaluation, bounded tile
+composite outputs, true native
 bounded color samples, constrained display adapter output, and guarded viewer
 canvas presentation. The full texture accessor does not replace the existing
 buffer profiles or extend their accepted operation scope.
@@ -5254,8 +5257,107 @@ distinct and cannot be substituted for one another. Evidence-time
 
 The existing buffer-based fixed-range and interactive profiles, legacy SH2,
 production/diagnostic device separation and explicit diagnostic observations
-remain separate. Fixed-full success does not activate full-population free
-viewpoint, multiple times or continuous operations. Numerical results, user
-observations, the unresolved internal tile-reference count difference and the
-remaining document/Git/completion work belong to CURRENT_STATE §27. This
-contract neither promises raw equivalence nor advances Phase 4/5.
+remain separate. The fixed-full contract covers one camera and time. Step126
+uses the same full evaluation and ordering under its own manual profile.
+Numerical results, user observations, the unresolved internal tile-reference
+count difference and the completed Step125 workflow belong to
+[CURRENT_STATE §27](phase3_current_state.md#step125-fixed-full-scope).
+
+<a id="step126-manual-initial-camera-contract"></a>
+## Step126 Full-Manual Operation, Initial/Reset Camera and Same-Generation Save
+
+Design2 option A was adopted on 2026-11-25 and is implemented in
+`adopted-b-manual-full`. On 2026-12-01 JST the user accepted manual
+orbit/pan/dolly/reset, time selection, normal WebGPU presentation and explicit
+same-generation saving for the bounded adopted-B scope in
+[CURRENT_STATE §28](phase3_current_state.md#step126-full-manual-scope). The
+accepted [Step123 finite interaction](#step123-interactive-camera) and
+[Step125 fixed-full](#step125-fixed-full-contract) profiles retain their contracts.
+[Design2](../../reports/webgpu-4dgs-viewer/phase3/step126/step126-design2/step126-design2-report.md)
+and its [advisor review](../../reports/webgpu-4dgs-viewer/phase3/step126/step126-design2/step126-design2-advisor-result-review.md)
+are the basis for the initial/reset input contract. The intermediate
+[Docsync1 instruction](../../reports/webgpu-4dgs-viewer/phase3/step126/step126-docsync1/step126-docsync1-instruction.txt)
+records the earlier synchronization before implementation.
+
+The manual profile commits one camera/time state at the end of an operation.
+Time is selected in dataset coordinates over 0–33 with divisor 1. Each request
+evaluates all 3,248,901 rows in bounded chunks with one global ordering and
+compositing path, retaining original row identity. Its accepted conditions are
+1280×720, black background, active SH0/0 and stride 1. Normal operation uses the
+Viewer UI and keeps diagnostics and explicit capture separate from presentation.
+
+### Operation state and actual GPU-input origin
+
+Initialization/reset retain canonical GPU input derived from the verified
+reference bundle as the ordinary rendering state. Associate that input and its
+origin with the operation position, pivot selected once from the full population,
+capture-world +Z orbit axis and lens. Preserve the initial composition's geometric
+meaning without claiming bit equality with the old Three.js reconstruction.
+[The coordinate note](phase3_coordinate_frames.md#step126-operation-and-gpu-origin)
+distinguishes operation up, reference screen up and their numerical provenance.
+
+| Change | Required camera state |
+|---|---|
+| Initialization/reset | Restore initial operation state and reference-derived GPU input; reset preserves the selected time |
+| Free camera operation that actually changes camera state | Use the existing Three.js-derived canonical conversion; record that origin |
+| Time-only change, no-op or redraw | Retain current camera input and its origin; update time separately when requested |
+| Cancel | Restore the last committed operation state, time and GPU-input origin together, with a fresh request generation when restoration commits |
+| Another load or device loss | Do not reuse the old state |
+
+An event name alone cannot select the camera-input origin. Returning to nearby
+initial values through free operation cannot automatically restore reference
+authority. Preserve the existing position, screen-direction, pivot and lens
+semantics, coordinate conversion, half-pixel rule and float32 projection packing.
+
+Cancel restores the confirmed camera and controls state together under the
+current scene/load and owner checks. It restores time and input origin before
+notifying the scheduler of the restored state. It keeps input generations and
+revisions monotonic and leaves invalidated requests, caches and capture leases
+expired. [Fix5 CPU evidence](../../reports/webgpu-4dgs-viewer/phase3/step126/step126-fix5/step126-fix5-report.md)
+covers this wiring, owner rejection and the restored request's save binding.
+
+### Presentation/save binding and independent CUDA eligibility
+
+Bind request, generation, actual canonical GPU input, presented result and saved
+result. Check current request, coverage, ordering and terminal completion
+before promoting the same-device output. Explicit save borrows that presented
+texture through a bounded capture lease, rechecks the binding through capture
+and encoding, and saves the matching JSON and PNG without another production
+draw. The work name, run and purpose name the files. They do not select the
+rendering path. The independent reader checks the saved pair against the
+external pre-dispatch record. Fixed-CUDA comparison eligibility is separate
+from save validity, and free-pose saves are outside the fixed comparison scope.
+
+CUDA eligibility depends on population, time, effective configuration and the
+actual 44-component canonical GPU projection input against the independent
+reference for that time, not on an initial-camera name. Compare those components
+strictly with expectations independently derived from reference data, not copied
+from the product helper's output. Operation `up=[0,0,1]` is the orbit axis;
+reference up is the screen-up direction, so their raw arrays need not be equal.
+Observed reconstruction rounding differences are not a new tolerance; existing
+pixel-comparison criteria remain unchanged.
+
+### Resource lifetime, observations and evidence boundary
+
+Hold at most one active render and the latest committed pending request.
+Superseded work loses presentation and save eligibility. Submitted resources
+retire after completion on the same device or device loss, and unknown queue
+completion blocks later work. The capture lease protects the borrowed output
+until release. Preserve the first failure reason through cleanup and reject
+failed requests without taking a successful result from an old cache.
+
+Initialization/focus, render and capture observations are optional for frame
+and save validity. Observation errors cannot replace the primary failure or
+invalidate a correctly bound output. The reported intervals are host
+observations. Fix5's CPU runs cover references 01/04/07, state transitions,
+stale/failed requests, capture and resource cleanup, and observation isolation.
+They use CPU transport and do not establish device image agreement. The
+historical focus fixture's invalid initialization measurement is distinct
+from the valid measurements in Manual Validation1.
+
+Manual Validation1 provides the four device saves and the three eligible
+fixed CUDA comparisons under the [Design1 validation scope](../../reports/webgpu-4dgs-viewer/phase3/step126/step126-design1/step126-design1-report.md).
+[CURRENT_STATE §28](phase3_current_state.md#step126-full-manual-scope) holds the
+results, accepted bounds and remaining Phase 3 decisions. Rendering equations,
+ordering/composition, fixed profiles and legacy SH2 retain their existing
+contracts.

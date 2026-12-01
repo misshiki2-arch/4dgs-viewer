@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {root,copy,context,raf,load,linker,setup,snapshot,profile,adopted,policy,query,consumer,reads} from './step123_interactive_fixture.mjs';
+Object.assign(context,await load(root+'/common_4dgs_full_manual_contract.js'));
 test('query/verified loader and distinct strict policy; finite field failures',async()=>{
   const q=query.parseViewerQueryState('?adoptedProfile='+profile.INTERACTIVE_PROFILE);assert.equal(q.fixedCanvasWidth,1280);
   for(const tail of ['&time=1','&adoptedProfile=synthetic-fixed','&forceSh3d=true','&fixedCanvasWidth=640'])
