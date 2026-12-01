@@ -307,6 +307,20 @@ environment確認や比較実行だけで、Step122完了またはCUDA/WebGPU vi
 - 次 Step の設計は、元の不具合、大目的、成功条件、非対象、変更責務、維持契約、停止条件を固定してから追加する。
 - CODEX 命令文の作成と運用は `/mnt/c/Users/isshi/CodexRules/CODEX_COMMAND_CREATION_AND_OPERATION_FIXED_RULES_JA.txt` に従う。
 
+<a id="viewer-verification-cleanup"></a>
+### 検証実装の維持と整理
+
+各Step内の維持・整理判断には共通の[ADV-REVIEW-03](../../4dgs-development-governance/10_DESKTOP_ADVISOR_COMMAND_DESIGN_RULES_JA.md#adv-review-03)を適用する。
+ViewerのStep横断の最終整理は、**Phase 3の機能受入れ後、次Phaseの実装・性能比較前**にまとめて行う。
+機能と接続が固まった時点で、用途・依存・正常経路への影響を根拠に整理範囲を設計し、認可を得る。
+
+- 製品機能と継続利用する回帰試験・診断・readerは、現行の用途と保守範囲を明確にして維持する。
+- 履歴・再現に必要な一時runner・guide・serverは、原本・失敗証跡・過去成果物とともに、必要な版と依存情報を保全する。履歴保存だけのものを現行の標準手順へ残す理由にはしない。
+- 用途と依存を確認し、現行経路では不要と確定した実装は、認可範囲で現行コード・配信・標準手順から外す。最終整理は一覧化にとどめず、必要な統合・分離・依存解消・撤去まで行う。
+
+正常動作や現在の開発への具体的な干渉は、影響範囲を絞って先に扱う。この方針はStep126の受入れ、
+Phase 3の既存機能・性能条件、証跡とfreezeを維持する。Phase 3の機能受入れ、横断整理、
+Phase 4・5の開始は別の判断であり、整理の範囲と実行は別途設計・認可する。
 
 ## 13. Step119 の目的
 
@@ -1601,7 +1615,7 @@ Step125の固定条件では、全点での自由視点・複数時刻・連続�
 Step125は、機能受入れ後に一括同期、相談役文書レビュー、ユーザーの研究Git反映、remote確認と進捗反映を終え、2026-11-17 JSTに採用範囲で完了した。実績は[Step125完了報告](../../reports/webgpu-4dgs-viewer/phase3/step125/step125-completion1/step125-completion-report.md)に結ぶ。
 
 <a id="step126-full-manual-scope"></a>
-## 28. Step126 全点手動操作と同世代保存 — 機能受入れ済み
+## 28. Step126 全点手動操作と同世代保存 — 採用範囲で完了
 
 2026-12-01 JSTの[ユーザー機能受入れ記録](../../reports/webgpu-4dgs-viewer/phase3/step126/step126-docsync2/step126-docsync2-user-functional-acceptance.md)が対象とするのは、採用B全3,248,901点、1280×720、黒背景、active SH0/0、stride 1、`time_divisor=1`、duration 33の通常WebGPU描画。手動orbit・pan・dolly・resetとデータ時刻の選択をつなぎ、確定した状態を一つずつ提示して、その要求・世代の結果を明示保存できる。実GPU入力の由来、取消復元、計測と資源・保存の契約は[backend Step126](phase3_webgpu_backend_design.md#step126-manual-initial-camera-contract)が所有する。
 
@@ -1626,4 +1640,5 @@ GPUの8原本はFix6前のHTML配信版で取得した。作業名欄のpattern�
 
 全点での有限な手動選択・提示・保存までを受け入れた。任意姿勢・全時刻・全device・長時間への外挿は未確認。連続再生、ドラッグ中の追従・慣性表示、高FPSを含む通常操作の応答性と時間的安定性、完了時の既存fallback／SH契約の棚卸しはPhase 3の後続判断事項に残る。[Step126方針](../../reports/webgpu-4dgs-viewer/phase3/step126/step126-design1/step126-design1-advisor-policy.md)に沿って、今回の全点待ち時間と既存資源・失効時の根拠から残責務の必要な範囲を整理する。次Step番号・実装開始・新しい合否閾値は未決定。Phase 3全体の完了、Phase 4の開始・高速化候補の採用、Phase 5の科学可視化開始はそれぞれ別判断である。
 
-Step126は**機能受入れ済み、相談役の文書レビュー待ち**。レビュー後のユーザー研究Git反映、remote確認と進捗／完了処理は未実施。
+Step126は2026-12-01 JSTに、上記の採用範囲で**完了**した。機能受入れ、文書レビュー、ユーザーの研究Git反映、remote確認と全体・Phaseの進捗反映を確認済み。[完了報告](../../reports/webgpu-4dgs-viewer/phase3/step126/step126-completion1/step126-completion-report.md)へ根拠をまとめた。Phase 3全体の完了や、今回追記した整理方針の実施完了は意味しない。
+後続の[検証実装の横断整理](#viewer-verification-cleanup)は、この機能受入れとStep126の完了手続とは別に扱う。
