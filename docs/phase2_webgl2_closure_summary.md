@@ -138,6 +138,54 @@ The WebGL2 work already proved the raw attribute interpretation, projection,
 validity, conic/alpha/tileRange subset, and packed-like layout. Phase 3 should
 reuse those contracts and reference comparisons rather than rediscovering them.
 
+<a id="phase2-functional-migration-evidence"></a>
+## Functional-use evidence revisited for Phase 3 (2026-12-01 JST)
+
+This supplement records the later review of Phase 2 viewer use; it does not
+rewrite the May closure results, old presets or their acceptance conditions.
+The user-provided video is
+`G:/マイドライブ/work/学会/電気学会/C部門大会/2026/4dgs_viewer_phase2_20260825.mp4`.
+Timestamped frames and denser sequences from its operation intervals were inspected.
+
+- The opening part shows camera manipulation and manual time changes. Around
+  36–48 seconds, time playback advances with MaxVisible 200,000 and stride 6.
+  Around 56–64 seconds, MaxVisible is manually reduced from 200,000 to 10,000
+  with stride 1; playback continues at the reduced point budget.
+- The video establishes use of manual quality controls. It does not establish
+  that the optional automatic drag override was enabled in that recording.
+  The Phase 2 source also contains temporary interaction/playback quality controls:
+  [quality overrides](../demo/js/gpu_quality_override_utils.js),
+  [drag lifecycle](../demo/js/gpu_interaction_utils.js) and
+  [render scheduling](../demo/js/viewer_render_scheduler.js) are reuse references.
+  With the interaction override enabled, dragging restricts MaxVisible, stride and
+  renderScale; releasing the drag returns to configured base quality and requests
+  another render. Playback has a separate optional override. These are existing
+  capabilities, not newly adopted Phase 4 LOD methods.
+- Phase 2 scheduling coalesces requests arriving during a render into pending work,
+  rather than retaining an unbounded list of frames. Historical handling of token
+  invalidation also changed during Phase 2; this source evidence does not identify
+  the user's remembered incident as a proven unbounded-queue failure.
+- The video is not a benchmark under the current adopted-B conditions. Its
+  recording frame rate is not the renderer FPS; automatic settings, actual total
+  input count and GPU identity cannot all be established from the visible UI.
+  Neither this video nor the old CPU timing table proves current WebGPU performance.
+
+The measured CPU bottleneck and compute/data-flow limitations in the original
+closure remain the reasons for migration. Moving work onto the GPU aims to reduce
+processing and operation/playback waits; reproducing controls alone does not fulfill
+that purpose. The historical CPU measurements motivate the work but do not prove
+a WebGPU speedup. Evaluate improvements and remaining costs using comparable effective
+conditions and existing measurements first; a high-FPS or fixed-speedup guarantee is
+not implied. Moving the baseline to WebGPU and making it usable belong to Phase 3;
+further optimization on that backend belongs to Phase 4 under its existing criteria.
+
+These capabilities, together with that migration rationale, support the approved
+[Phase 3/4 functional boundary](phase3_webgpu_backend_design.md#phase3-phase4-functional-boundary):
+migrate useful operation/playback with existing quality controls while preserving
+the exact full-scene path. Do not restore superseded camera mathematics or obsolete
+debug interfaces merely to reproduce a historical implementation. Current technical
+contracts and accepted scopes remain owned by the Phase 3 design and current state.
+
 ## WebGL2 Stable Mode Preset
 
 The WebGL2 stable/fallback preset should avoid validation readbacks and heavy

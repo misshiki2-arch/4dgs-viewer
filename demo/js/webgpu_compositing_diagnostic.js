@@ -75,6 +75,8 @@ export async function runCompositingDiagnostic(options={}) {
     const rows=textureInput?null:buffer(new Float32Array(n?spec.records.flat():Array(12).fill(0)),storage,'diagnostic-records');
     const tiles=sorted?spec.tiles:[spec.records.map((_,i)=>i)];
     const tileCols=sorted?spec.tileCols:1,tileRows=sorted?spec.tileRows:1;
+    // v1 owns one whole-viewport tile; v2/v3 own the validated 16px grid.
+    const tileWidth=sorted?16:spec.width,tileHeight=sorted?16:spec.height;
     const tableValues=[],refValues=[];let capacity=0,referenceCount=0;
     for(const tile of tiles) {
       const padded=sorted?(tile.length?2**Math.ceil(Math.log2(tile.length)):0):tile.length;
@@ -91,10 +93,11 @@ export async function runCompositingDiagnostic(options={}) {
     const texture=device.createTexture({label:'diagnostic-output',size:[spec.width,spec.height],format:'rgba8unorm',
       usage:GPUTextureUsage.STORAGE_BINDING|GPUTextureUsage.COPY_SRC});owned.push(texture);
     const summary=buffer(new Float32Array(44),storage,'diagnostic-summary');
-    const params=buffer(new Float32Array([tiles.length,tileCols,tileRows,Math.max(1,capacity),spec.width,spec.height,spec.width,spec.height]),GPUBufferUsage.UNIFORM,'diagnostic-params');
+    const params=buffer(new Float32Array([tiles.length,tileCols,tileRows,Math.max(1,capacity),spec.width,spec.height,spec.width,spec.height,
+      tileWidth,tileHeight,0,0]),GPUBufferUsage.UNIFORM,'diagnostic-params');
     const accumulation=buffer(new Float32Array(pixels*4),storage,'diagnostic-accumulation');
     const execution=buffer(new Uint32Array([0,spec.chunkSize,n,118]),GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST,'diagnostic-chunk');
-    const evidence=buffer(new Uint32Array(11),storage,'diagnostic-evidence');
+    const evidence=buffer(new Uint32Array(12),storage,'diagnostic-evidence');
     const planWords=new Uint32Array(16);
     for(const [key,value] of Object.entries({magic:MAGIC,status:STATUS.ready,recordCount:n,tileCount:tiles.length,
       referenceCapacity:Math.max(1,capacity),requiredReferenceCount:referenceCount,requiredPaddedReferenceCapacity:capacity,
@@ -112,7 +115,7 @@ export async function runCompositingDiagnostic(options={}) {
     const bytesPerRow=Math.ceil(spec.width*4/256)*256;
     const image=buffer(new Uint8Array(bytesPerRow*spec.height),GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST,'diagnostic-image-readback');
     for(const mode of spec.modes) {
-      device.queue.writeBuffer(evidence,0,new Uint32Array(11));device.queue.writeBuffer(plan,0,planWords);
+      device.queue.writeBuffer(evidence,0,new Uint32Array(12));device.queue.writeBuffer(plan,0,planWords);
       let sort=null,sortReadbacks=[];
       if(sorted) {
         sort=executeBoundedProductionTileSort({device,resources:{referenceCapacity:Math.max(1,capacity),
@@ -131,7 +134,10 @@ export async function runCompositingDiagnostic(options={}) {
       const dispatch=entry=>{
         const encoder=device.createCommandEncoder(),pass=encoder.beginComputePass();
         pass.setPipeline(pipelines[entry]);pass.setBindGroup(0,group);
-        pass.dispatchWorkgroups(...(entry==='finalizeSummary'?[1]:[Math.ceil(spec.width/8),Math.ceil(spec.height/8)]));
+        const grid=entry==='compositeReferenceChunk'
+          ?[tileCols*Math.ceil(tileWidth/8),tileRows*Math.ceil(tileHeight/8)]
+          :[Math.ceil(spec.width/8),Math.ceil(spec.height/8)];
+        pass.dispatchWorkgroups(...(entry==='finalizeSummary'?[1]:grid));
         pass.end();device.queue.submit([encoder.finish()]);
       };
       dispatch('clearProductionAccumulation');

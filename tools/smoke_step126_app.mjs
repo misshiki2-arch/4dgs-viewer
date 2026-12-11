@@ -14,7 +14,7 @@ const model=process.argv[3];assert.ok(model);await mkdir(model);
 const app=await readFile(root+'/viewer_app_gpu.js','utf8');
 const extract=(a,b)=>app.slice(app.indexOf(a),app.indexOf(b,app.indexOf(a)));
 try {
- for(const name of ['common_4dgs_full_manual','common_4dgs_full_manual_contract','common_4dgs_full_manual_capture',
+ for(const name of ['common_4dgs_continuous_contract','common_4dgs_full_manual','common_4dgs_full_manual_contract','common_4dgs_full_manual_capture',
   'common_4dgs_adopted_bundle','common_4dgs_interactive_profile','common_4dgs_interactive_operations',
   'common_4dgs_interactive_latency','common_4dgs_full_manual_latency','common_4dgs_normal_on',
   'viewer_render_scheduler','viewer_capture_admission','gpu_visible_builder','gpu_quality_override_utils',

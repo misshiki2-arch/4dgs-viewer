@@ -8,6 +8,7 @@ const api=await load(root+'/common_4dgs_interactive_camera.js');
 const {InteractiveOrbitControls:Controls}=await load(root+'/interactive_orbit_controls.js');
 const op=await load(root+'/common_4dgs_interactive_operations.js');
 const manual=await load(root+'/common_4dgs_full_manual.js'),adopted=await load(root+'/common_4dgs_adopted_bundle.js');
+const {CONTINUOUS_PROFILE}=await load(root+'/common_4dgs_continuous_contract.js');
 const windowSurface=new Surface();context.window.addEventListener=windowSurface.addEventListener.bind(windowSurface);
 context.window.removeEventListener=windowSurface.removeEventListener.bind(windowSurface);
 const source=await readFile(root+'/viewer_app_gpu.js','utf8');
@@ -24,7 +25,7 @@ async function prepare(){
   const scheduled=[],ctx={interactiveSession:s,raw,fileIO:io,camera,controls,interactiveOperations:null,unbindInteractiveOperations:null,
    interactiveInputDelivery:null,interactiveDiagnosis:null,ui:{timeSlider:{value:String(s.getTime())}},
    scheduler:{state:{rendering:false,renderPending:false},scheduleRender:q=>scheduled.push(q.metadata.interactiveOperation)},
-   FULL_MANUAL_PROFILE:s.profile,...op};
+   FULL_MANUAL_PROFILE:s.profile,CONTINUOUS_PROFILE,...op};
   app=vm.runInNewContext(appSource+'\ninstallInteractiveOperations();({operations:interactiveOperations,submit:submitInteractiveInput,ui,delivery:()=>interactiveInputDelivery,dispose:()=>{unbindInteractiveOperations();interactiveOperations.dispose();}})',ctx);
   return {...app,ctx,scheduled};
  }};

@@ -1,6 +1,6 @@
 # Phase 3 Current State
 
-更新基準: 2026-12-01 / Step122–125採用範囲完了・Step126全点手動操作と同世代保存のユーザー機能受入れ済み（文書レビュー・研究Git・完了処理待ち）
+更新基準: 2026-12-11 JST / Step122–126採用範囲完了・Step127と範囲変更後のPhase 3の終了成果を受入れ済み、完了処理中
 対象ブランチ: `phase3-webgpu-compute-prototype`
 履歴上の基準コミット: `c137ae4 Step121: complete 524288-record semantic parity`
 
@@ -15,7 +15,8 @@ Viewer全般のfreezeは維持する。Step122の採用B固定65,536点は実装
 [Step124](#step124-host-composite-scope)は2026-11-12 JSTに、同じ固定65,536点・reset条件で描画・保存の正しさを維持した合成命令削減と待ち短縮をユーザー機能受入れ済みとした。3対の提示待ち中央値は旧8.645秒→新3.266秒、完了待ちは旧8.645秒→新3.267秒。根拠と約3.2秒の終端待ち等の残条件は§26にまとめる。
 Step124は同日に文書review・ユーザー研究Git/push・remote確認・完了処理を終えた（[§26の完了記録](#step124-host-composite-scope)）。その後続だった固定全点描画は、2026-11-17 JSTに[Step125](#step125-fixed-full-scope)として採用B全3,248,901点・view04・時刻16.6での描画・同世代保存・同条件全点CUDAとの画像整合をユーザー機能受入れ済みとした。
 Step125は同日の[完了報告](../../reports/webgpu-4dgs-viewer/phase3/step125/step125-completion1/step125-completion-report.md)で、文書レビュー・ユーザーの研究Git反映・remote確認・進捗反映を終えた。
-2026-12-01 JST、[Step126](#step126-full-manual-scope)は採用B全点の手動視点・時刻選択による通常描画と、同じ要求・世代の提示結果の明示保存をユーザー機能受入れ済みとした。実機4組の独立読戻し、固定カメラ3用途の全点CUDA比較、提示待ち約6.83〜6.91秒の根拠と残課題は§28に集約する。現在はStep126の相談役文書レビュー待ち。ユーザーの研究Git反映、remote確認と進捗／完了処理は後続に残る。
+2026-12-01 JST、[Step126](#step126-full-manual-scope)は採用B全点の手動視点・時刻選択による通常描画と、同じ要求・世代の提示結果の明示保存をユーザー機能受入れ済みとし、文書review・ユーザー研究Git・remote確認・進捗／完了処理も終えた。実機4組の独立読戻し、固定カメラ3用途の全点CUDA比較、提示待ち約6.83〜6.91秒の根拠と残課題は§28に集約する。
+2026-12-11 JST、ユーザーは[Step127と範囲変更後のPhase 3の終了成果](#step127-migration-reassessment)を受け入れた。現在は終了記録の文書同期・完了処理中で、相談役の文書レビュー、ユーザーの研究Git反映、push確認後のRedmine反映が残る。通常操作・連続再生の実用性は未達で、通常経路の再設計とともに[Phase 3.5計画](phase3_5_webgpu_redesign_plan.md)へ引き継ぐ。
 
 ### Corrected main統合後の参照先（2026-11-02）
 
@@ -37,7 +38,7 @@ Correctedの完了やGate D入力受入れを取り消さない。
 
 この文書は、4DGS Viewer の WebGPU 化について「現在どこまで完了し、何をまだ主張していないか」を示す現在地の正本である。
 
-- 長期設計と各 Step の詳細は `docs/phase3_webgpu_backend_design.md` を参照する。
+- Phase 3の参照設計・各Stepの詳細は[バックエンド設計書](phase3_webgpu_backend_design.md)、移管先の目的と受入れ方針は[Phase 3.5計画](phase3_5_webgpu_redesign_plan.md)を参照する。
 - WebGL2 で到達した自然な境界は `docs/phase2_webgl2_closure_summary.md` を参照する。
 - 初期の責務分担案は `docs/phase3_backend_responsibility_plan.md` に履歴として残す。
 - 上記文書の古い `Current` / `Next` / `current goal` 表記より、この文書の現在地を優先する。
@@ -77,6 +78,9 @@ LOD/streaming/compression再評価条件は不変である。
 
 単に WebGPU canvas が nonblank になること、capture が成功すること、または一つの fixed frame が表示されることだけを最終目的としない。
 
+Phase 2で把握したWebGL2のCPU依存とGPU処理・データ受渡しの制約を解消し、正しさを保って操作・再生・保存できるWebGPU Viewerを完成させる。移行の根拠と当初目的は[Phase 2のCPU計測と移行理由](phase2_webgl2_closure_summary.md#webgpu-migration-rationale)と[バックエンド設計§1–1.1](phase3_webgpu_backend_design.md#phase3-phase4-functional-boundary)にある。
+採用条件での描画・手動操作・同世代保存と、通常経路の制約・原因分析は、範囲変更後のPhase 3の参照成果として[受入れ済み](#step127-closure-conditions)。通常描画経路全体の再設計と操作・再生の実用性確認を[Phase 3.5](phase3_5_webgpu_redesign_plan.md)へ移し、その基盤が成立した後の追加の高速化・効率化・大規模化をPhase 4で扱う。
+
 この大目的はViewer project固有である。研究program全体の目的階層とprojectの役割は
 [`50_4DGS_RESEARCH_PROGRAM_GOALS_JA.md`](../../4dgs-development-governance/50_4DGS_RESEARCH_PROGRAM_GOALS_JA.md)
 を正本とする。Viewerは直接変換結果の利用・検証基盤であり、研究programの中心成果またはdirect converterのownerではない。
@@ -89,7 +93,7 @@ LOD、streaming、compressionは現在の必須実装ではなく、real-time利
 将来のViewer Phase区分と承認済みのPhase 5「科学可視化」は
 [将来設計書§3.3](phase4_and_later_scalability_design.md#viewer-phase5-scientific-visualization)を参照する。
 直接変換結果の表示・照会を扱う計画上の位置付けであり、Phase 3の現在地・完了条件、Phase 4の既存評価、
-既存Stepの記録・進行中のStep124を変更せず、実装開始を認可しない。
+Step124の限定受入れを含む既存Stepの記録には影響せず、実装開始を認可しない。
 
 ## 3. 維持する責務分担
 
@@ -128,6 +132,8 @@ WebGL2 へ無理に持ち込まないと判断した範囲:
 
 これらが compute-oriented であるため、Phase 3 は WebGPU を中心に進めている。WebGL2 は削除せず fallback / oracle として維持する。
 
+通常利用では、視点・時刻操作、再生、MaxVisible等による品質調整と一時的な軽量設定もPhase 2の再利用対象である。[動画と既存処理の再確認](phase2_webgl2_closure_summary.md#phase2-functional-migration-evidence)に機能上の根拠をまとめた。動画の記録FPS、旧入力・旧設定の結果を、採用B全点の性能値やWebGPU移行済みの証明にしない。
+
 ## 5. Phase 3 の進行概要
 
 Phase 3 は次の責務を段階的に構築してきた。
@@ -140,7 +146,9 @@ Phase 3 は次の責務を段階的に構築してきた。
 6. capture lifecycle、diagnostic nonmutation、final-writer ownership、artifact / Summary の信頼性
 7. viewer state から native WebGPU production frame を生成し presentation まで接続する data path
 
-Step 番号は実装責務を小さく分けるための進行単位であり、番号の大きさ自体を完成度の証拠にしない。
+状態評価・タイル処理・ソート・合成のGPU経路は実装済みで、正しさの確認範囲は[§24–28](#step122-adopted-range)に記録する。[Step124](#step124-host-composite-scope)では同条件のWebGPU内で合成命令削減と待ち短縮を確認した。通常経路には実用性の未達が残る。[§29](#step127-closure-conditions)の終了成果は受入れ済みで、次は終了記録の文書レビューである。
+
+StepはPhaseの目的へ向けた意味のある機能・改善を設計から受入れまで扱う単位であり、番号はその参照子である。部品・file・試験ごとの細分化や、番号の大きさを完成度の根拠にしない（GOV-STEP／ADV-STEP-01）。
 
 ## 6. Step116 から Step118 の位置付け
 
@@ -311,16 +319,16 @@ environment確認や比較実行だけで、Step122完了またはCUDA/WebGPU vi
 ### 検証実装の維持と整理
 
 各Step内の維持・整理判断には共通の[ADV-REVIEW-03](../../4dgs-development-governance/10_DESKTOP_ADVISOR_COMMAND_DESIGN_RULES_JA.md#adv-review-03)を適用する。
-ViewerのStep横断の最終整理は、**Phase 3の機能受入れ後、次Phaseの実装・性能比較前**にまとめて行う。
+Step127の終了レビューで維持・退役を判断し、終了受入れ前の追加コード整理は不要と確認した。具体的な支援処理の扱いは[§29の終了成果](#step127-closure-conditions)に記録する。
+歴代Stepをまたぐ横断整理は、**範囲変更によるPhase 3の参照成果の受入れ後、Phase 3.5の実装・新旧性能比較前**に、一つの移行作業として実施する。2026-12-11 JSTの受入れにより実施契機は成立した。横断整理は未着手で、別途設計・レビュー・認可を経て行う。
 機能と接続が固まった時点で、用途・依存・正常経路への影響を根拠に整理範囲を設計し、認可を得る。
 
 - 製品機能と継続利用する回帰試験・診断・readerは、現行の用途と保守範囲を明確にして維持する。
 - 履歴・再現に必要な一時runner・guide・serverは、原本・失敗証跡・過去成果物とともに、必要な版と依存情報を保全する。履歴保存だけのものを現行の標準手順へ残す理由にはしない。
-- 用途と依存を確認し、現行経路では不要と確定した実装は、認可範囲で現行コード・配信・標準手順から外す。最終整理は一覧化にとどめず、必要な統合・分離・依存解消・撤去まで行う。
+- 用途と依存を確認し、現行経路では不要と確定した実装は、認可範囲で現行コード・配信・標準手順から外す。横断整理の完了は、認可した現行接続の除去・分離、参照経路と再現依存の保全、標準手順の切替が実態と一致したことで確認する。検証は影響契約に絞る。適用するレビュー範囲はADV-REVIEW-03に従う。
 
 正常動作や現在の開発への具体的な干渉は、影響範囲を絞って先に扱う。この方針はStep126の受入れ、
-Phase 3の既存機能・性能条件、証跡とfreezeを維持する。Phase 3の機能受入れ、横断整理、
-Phase 4・5の開始は別の判断であり、整理の範囲と実行は別途設計・認可する。
+Phase 3の既存受入範囲、原本・失敗証跡とfreezeを維持する。[Phase 3.5の開始条件](phase3_5_webgpu_redesign_plan.md#phase35-start)へ横断整理の完了を接続し、整理の範囲と実行は別途設計・認可する。
 
 ## 13. Step119 の目的
 
@@ -1535,7 +1543,7 @@ pan・dolly・resetは約4.49～4.72秒だった。Prepare8の後3操作の約89
 初期ロード内部の費用も未分解であり、約29秒を特定処理の時間へ帰属させない。
 この既知の待ちを伴う一姿勢ずつの確認用途は、上記ユーザー記録により受入れ済み。最終目視で新しい待ち時間・画像試験を得たとはしない。
 
-Phase 3後続には、滑らかな連続追従・慣性中表示・応答速度と、全点・他時刻等の拡張が残る。
+Step123受入れ時には、連続操作・再生と全点・他時刻等の拡張が未確認だった。全点・有限な手動操作の後続成果は§27–28、現在の通常操作・再生の範囲は[backend §1.1](phase3_webgpu_backend_design.md#phase3-phase4-functional-boundary)を参照する。過去の残課題表記から高FPSや毎frame全点描画を現行の必須条件にしない。
 Step123受入れ時の応答速度の優先候補は、Prepare8で支配的だった合成ホスト区間、特に確保容量に沿った命令構築・投入範囲の点検だった。
 保存記録の有効最大tile chunk 21～22に対し、間接命令131,072件・chunk用queue.submit 32,768件という差が根拠となる。
 この時点では最適化の採用や効果の実証ではなく、必須検査・同版回帰を保つ後続判断材料だった。その後の限定実装・同条件比較と受入れは[Step124](#step124-host-composite-scope)を参照する。上記の過去値を新しい同条件対照へ転用せず、GPU時間・主因・性能目標を推測で確定しない。
@@ -1636,9 +1644,39 @@ Manual Validation1は4 JSON＋4 PNGを正式保存し、4組すべて別process�
 
 GPUの8原本はFix6前のHTML配信版で取得した。作業名欄のpattern属性1か所の修正と既存命名の維持は[Fix6のCPU確認](../../reports/webgpu-4dgs-viewer/phase3/step126/step126-fix6/step126-fix6-report.md)に結ぶ。修正HTMLを使った別の入力欄確認で、ユーザー提示の実ブラウザ画像は `a/b` の `patternMismatch=true` と正負9例一致を示した。確認は入力制約に限られ、全点画像の再取得はない。[入力欄の結果と受入条件の訂正](../../reports/webgpu-4dgs-viewer/phase3/step126/step126-prepare-validation3/step126-prepare-validation3-advisor-result-review.md)を参照する。
 
-### Phase 3の残課題と現在の停止点
+### Step126受入れ時の残課題
 
-全点での有限な手動選択・提示・保存までを受け入れた。任意姿勢・全時刻・全device・長時間への外挿は未確認。連続再生、ドラッグ中の追従・慣性表示、高FPSを含む通常操作の応答性と時間的安定性、完了時の既存fallback／SH契約の棚卸しはPhase 3の後続判断事項に残る。[Step126方針](../../reports/webgpu-4dgs-viewer/phase3/step126/step126-design1/step126-design1-advisor-policy.md)に沿って、今回の全点待ち時間と既存資源・失効時の根拠から残責務の必要な範囲を整理する。次Step番号・実装開始・新しい合否閾値は未決定。Phase 3全体の完了、Phase 4の開始・高速化候補の採用、Phase 5の科学可視化開始はそれぞれ別判断である。
+全点での有限な手動選択・提示・保存までを受け入れた。任意姿勢・全時刻・全device・長時間への外挿は未確認。カメラ追従、連続再生／停止、既存の点数・画質調整を備えた通常操作の成立と応答性の確認は後続に残した。
+
+移行の性能面では、既存計測から削減できた負荷・残る待ち・不足する比較条件を整理する。[Step124](#step124-host-composite-scope)の同条件3対ではWebGPU内の命令削減により提示待ち中央値8.645秒→3.266秒を確認したが、WebGL2との比較ではない。Step126の全点計測とPhase 2の旧CPU区間も条件・区間が異なり、直接の速度比較には使えない。機能成立と移行による性能改善の確認を両方扱い、未確認を性能改善済みへ読み替えない。必要な限定比較の範囲は後続設計で判断し、この文書同期だけで新しい計測実行・合格倍率を要求しない。
+
+旧記述の「高FPSを含む通常操作」を必須条件とする解釈は、2026-12-01 JST承認の[Phase 3/4境界](phase3_webgpu_backend_design.md#phase3-phase4-functional-boundary)で訂正した。Step126の全点待ち約6.83〜6.91秒は有限な手動確認の実績であり、Phase 2相当の操作・再生が成立した証拠ではない。同時に、この全点設定を全ての操作frameへ固定する根拠にもならない。
+
+既存fallback／SH契約の維持確認と[検証支援の整理方針](#viewer-verification-cleanup)を引き継ぐ。後続の接続実績と方針再設計は[§29](#step127-migration-reassessment)を参照する。
 
 Step126は2026-12-01 JSTに、上記の採用範囲で**完了**した。機能受入れ、文書レビュー、ユーザーの研究Git反映、remote確認と全体・Phaseの進捗反映を確認済み。[完了報告](../../reports/webgpu-4dgs-viewer/phase3/step126/step126-completion1/step126-completion-report.md)へ根拠をまとめた。Phase 3全体の完了や、今回追記した整理方針の実施完了は意味しない。
 後続の[検証実装の横断整理](#viewer-verification-cleanup)は、この機能受入れとStep126の完了手続とは別に扱う。
+
+<a id="step127-migration-reassessment"></a>
+## 29. Step127の終了範囲とPhase 3.5への引継ぎ
+
+2026-12-11 JST、終了整理に対する相談役レビューをユーザーが承認し、**Step127と範囲変更後のPhase 3の終了成果を受け入れた**。現在は終了記録の文書同期・完了処理中。旧Step127の通常操作・連続再生の実用性は未達・未受入れであり、当初のWebGPU移行目的のうちこの部分はPhase 3.5で評価する。受入れの根拠は[ユーザー判断の記録（DocSync3命令§1）](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-docsync3/step127-docsync3-command.md#1-今回の認可と目的)と[終了整理報告](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-closure-design1/step127-closure-design1-report.md)にある。
+
+- **接続と限定成果。** 連続入力、再生、MaxVisible・stride・renderScale、要求管理と同世代保存を既存経路へ接続し、縮小時のnative／提示寸法の結合とタイル端の画素割当を修正した。準備・限定検証の範囲と既存WIPは、[Implement1](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-implement1/step127-implement1-report.md)、[Fix1](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-fix1/step127-fix1-report.md)、[Fix2](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-fix2/step127-fix2-report.md)、[Prepare2](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-prepare-validation2/step127-prepare-validation2-report.md)を参照する。
+- **確かめた成果と未達。** 6原本の正式保存、独立読戻しとCPU比較に成功した。小診断は独立CPU期待値に適合し、continuousのJSONとnative PNGは確定要求・世代・入力に結合した。固定全点の初期カメラ・時刻16.6では同条件CUDA画像とのRGB最大差1 LSB、1 LSB超0画素。ユーザーが指摘した通常操作の不成立は残る。数値と資格は[Investigation1](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-investigation1/step127-investigation1-report.md)を参照する。
+- **確認済みの待ちと未確定の主因。** 約12.647秒／8.368秒は停止中のbase／light品質比較2要求のsample→提示で、ドラッグ平均・FPS・GPU単体時間を測った値ではない。sort・合成・提示を含む長いhost区間と、可視制限後も候補数・参照容量に応じて残る仕事を確認した。CPUの構築／投入、GPU処理、queue待ち、pipeline準備の各寄与は未分離。Step126・Phase 2・Step124の値は各条件の実績として扱う。
+
+- **現行の実機証拠。** Fix13 run1の4要求と最終世代の通常JSON／PNGは独立照合済み。入力から提示は11.09～11.29秒。計測ONの2要求でsortは5.54～5.69秒、合成は3.15～3.17秒。sortは計測したGPU区間の約64%で、計算自体と区間内の投入待ちの寄与は未分離。初回collectorは相対grant指定で失敗し、同じ保存入力の独立照合が後で成立した。初回のreceiptと既存の `accepted=false` は当時の記録として保全する。 [Validation2](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-validation2/step127-validation2-report.md)・[計測証跡](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-validation2/timing-analysis.json)
+- **コードとCPU対照。** 予約容量に基づくsort発行を製品入口で再現した。834→576件の局所削減案は比較材料で、採用は未決定、時間短縮は未計測。固定checkoutのOSSコード比較も再設計の根拠であり、同一入力での実機性能・互換性は未検証。 [Investigation5](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-investigation5/step127-investigation5-report.md)・[Phase 3.5の方式比較](phase3_5_webgpu_redesign_plan.md#phase35-options)
+
+[2026-12-04の改訂方針v2](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-docsync1/step127-docsync1-advisor-policy-v2.md)は、原因を切り分けて是正範囲を判断するまでの経緯として扱う。局所Fixを続けるかを判断する段階を経て、通常経路全体の構成変更を[Phase 3.5](phase3_5_webgpu_redesign_plan.md)へ移管する方針を承認した。Step125・126の限定受入れと、Step127の有用な修正・検証の依存を保全する。
+
+<a id="step127-closure-conditions"></a>
+### Step127の終了成果と反映順序
+
+1. **参照実装と検証結果。** Step125・126の限定受入れと、Step127の限定接続・修正・保存検証を、各実行版・条件ごとの比較・再現用の参照として受け入れた。終了整理で現行製品182ファイルとFix13の封印済み配信の一致を確認した。Step125・126とStep127 Prepare2の画像検証は別の保存版に属する。実装・依存・入力・候補・原本・readerと検証範囲は[参照対応記録](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-closure-design1/reference-baseline.json)へ結ぶ。
+2. **原因分析。** 処理・データ・待機の流れ、上記の実測区間と容量依存の発行構造、個々の時間寄与が未分離である点を終了成果に含める。追加GPU計測・再取得・局所性能Fixを終了の必須作業にしない。
+3. **支援処理の維持・退役と移管。** 終了受入れ前の追加コード整理は不要と判断した。参照再現・独立読戻しに必要な版と依存を保持し、入力由来・tile領域・保存世代・取消・資源寿命などの回帰や明示診断を用途に応じて維持する。一回限りの候補配信・案内・収集入口は履歴に保全し、将来の標準取得手順には継承しない。初回collectorの失敗と独立読戻し成功は両方を保存する。共有経路をまたぐ整理は[§12](#viewer-verification-cleanup)、通常操作・再生の未達は[Phase 3.5計画](phase3_5_webgpu_redesign_plan.md)へ渡す。
+4. **正本・受入れ・Git・進捗記録。** 終了整理、相談役レビュー、ユーザー受入れを経て、今回の文書同期に至った。残る完了処理は、相談役の文書レビュー、ユーザーの研究Git反映、push確認後の相談役によるViewer全体・Phase単位のRedmine反映の順とする。状態・進捗率は反映時に終了範囲と照合して判断する。原本・manifest・receipt・grantと旧報告の `accepted=false`、失敗・未確認の記録は当時の証拠として維持する。
+
+「残りは操作接続中心でPhase 3はほぼ完了」という旧概算は当時の評価として残す。相談役は後続のPhase単位の反映時に、確認済みの能力・残責務・不確実性に基づいて再評価する。

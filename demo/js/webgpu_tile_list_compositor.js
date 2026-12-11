@@ -1,3 +1,6 @@
+import {continuousDetailSink} from './common_4dgs_continuous_detail.js';
+import {CONTINUOUS_PROFILE,CONTINUOUS_RECEIPT,CONTINUOUS_FRAME,compareContinuousPresentationIdentity,
+  continuousPresentationBinding} from './common_4dgs_continuous_contract.js';
 import {FULL_MANUAL_PROFILE,FULL_MANUAL_RECEIPT} from './common_4dgs_full_manual_contract.js';
 import { deviceLifetime } from './webgpu_device_lifetime.js';
 import { FULL_PROFILE, FULL_RECEIPT, fullCheck } from './common_4dgs_full_scene.js';
@@ -393,6 +396,9 @@ export async function captureCachedWebGpuTileCompositorOutputPng({
   const current=()=>{
     if(deviceLifetime(cached.device).queueUnknown)throw Error('capture:queue-completion-unknown');
     if(deviceLifetime(cached.device).lost)throw Error('capture:device-lost');
+    if(cached.frameIdentity?.frameIdentitySchema===CONTINUOUS_FRAME&&
+      (viewerCanvas.width!==cached.frameIdentity.presentationWidth||viewerCanvas.height!==cached.frameIdentity.presentationHeight))
+      throw Error('continuous:capture-presentation-extent');
     assertCurrent?.();
   };
   current();
@@ -487,7 +493,9 @@ export async function captureCachedWebGpuTileCompositorOutputPng({
     'outputWidth',
     'outputHeight'
   ];
-  const captureVsPresented = compareWebGpuPresentationFrameIdentity(
+  const captureVsPresented = capturedFrameIdentity.frameIdentitySchema===CONTINUOUS_FRAME
+    ? compareContinuousPresentationIdentity(capturedFrameIdentity,presentedFrameIdentity)
+    : compareWebGpuPresentationFrameIdentity(
     capturedFrameIdentity,
     presentedFrameIdentity ?? {},
     { requiredKeys: presentedFrameIdentityRequiredKeys }
@@ -526,6 +534,7 @@ export async function captureCachedWebGpuTileCompositorOutputPng({
     presentedOutputGeneration: presentedFrameIdentity?.generation ?? null,
     capturedOutputGeneration: capturedFrameIdentity.generation ?? null,
     outputTextureIdentity: cached.outputTextureIdentity ?? null,
+    ...(capturedFrameIdentity.frameIdentitySchema===CONTINUOUS_FRAME?{presentationBinding:cached.presentationBinding}:{}),
     requestedStateIdentity: requestedFrameIdentity,
     presentedFrameIdentity,
     capturedFrameIdentity,
@@ -616,8 +625,9 @@ async function presentTileCompositorTextureToCurrentTexture({
   pixelObservation = true,
   normalCompletion = !pixelObservation,
   firstPresentationWitness = false,
-  normalProbe = null
+  normalProbe = null, detail = null
 }) {
+  detail=continuousDetailSink(detail);
   registerFinalCanvasPresentationPath(viewerCanvasState, {
     pathIdentity: FINAL_CANVAS_PRESENTATION_PATHS.TILE_COMPOSITOR,
     source: 'webgpu_tile_list_compositor.presentTileCompositorTextureToCurrentTexture',
@@ -709,6 +719,10 @@ async function presentTileCompositorTextureToCurrentTexture({
       1,
       Math.round(viewerCanvas.height ?? canvasHeight ?? outputHeight)
     );
+    if(frameIdentity?.frameIdentitySchema===CONTINUOUS_FRAME&&
+      (frameIdentity.nativeOutputWidth!==outputWidth||frameIdentity.nativeOutputHeight!==outputHeight||
+       frameIdentity.presentationWidth!==currentTextureWidth||frameIdentity.presentationHeight!==currentTextureHeight||
+       frameIdentity.presentationFilter!=='nearest'))throw Error('continuous:presentation-extent');
     const currentTextureBytesPerRow = alignTo(currentTextureWidth * 4, 256);
     currentTextureReadbackBuffer = pixelObservation ? device.createBuffer({
       size: currentTextureBytesPerRow * currentTextureHeight,
@@ -864,7 +878,9 @@ fn fsMain(in: VertexOut) -> @location(0) vec4f {
       summary.compositorPresentationFrameCount += 1;
       summary.compositorCurrentTextureRenderPassSubmitted = true;
       if (typeof device.queue.onSubmittedWorkDone === 'function') {
+        detail?.start('presentationWait');
         await device.queue.onSubmittedWorkDone();
+        detail?.end('presentationWait');
       }
       if(normalCompletion) {
         if(lifetime.lost) throw Error('interactive:device-lost');
@@ -1413,7 +1429,8 @@ export async function buildWebGpuTileListCompositor({
   compositingPolicy = resolveCompositingPolicy(),
   normalObservation = false,
   normalProbe = null,
-  latency = null
+  latency = null,
+  gpuObservation = null
 } = {}) {
   const resources = gpuOwnedTileListLayout?.gpuResources;
   const sourceContract = gpuOwnedTileListLayout?.contract;
@@ -1485,6 +1502,7 @@ export async function buildWebGpuTileListCompositor({
     outputTextureOverride: null,
     pixelObservation: !normalObservation || probe?.caseName==='O',
     latency: normalObservation ? latency : null,
+    gpuObservation: normalObservation && compositingPolicy.profile===CONTINUOUS_PROFILE ? gpuObservation : null,
     onProductionSubmitted: normalObservation ? null : async ({ outputTexture: submittedOutputTexture }) => {
       if (!currentTextureGuardAllowed || viewerCanvasState?.isCurrentScene?.() === false) return null;
       const cacheResult = cacheTileCompositorOutputTexture({
@@ -1530,13 +1548,14 @@ export async function buildWebGpuTileListCompositor({
     }
   });
   if(normalObservation) {
-    if(compositingPolicy.purpose!=='interactive'&&![FULL_PROFILE,FULL_MANUAL_PROFILE].includes(compositingPolicy.profile))throw Error('interactive:normal-policy');
+    if(compositingPolicy.purpose!=='interactive'&&![FULL_PROFILE,FULL_MANUAL_PROFILE,CONTINUOUS_PROFILE].includes(compositingPolicy.profile))throw Error('interactive:normal-policy');
     return finishNormal(boundedExecution);
   }
   return finishStrict(boundedExecution);
 
   async function finishNormal(execution) {
     const startedAtMs=performance.now();
+    const detail=continuousDetailSink(latency);detail?.start('terminalCheck');
     let promoted=false,handedOff=false,faultDestroyed=false,probeWitness=null;
     const lifetime=deviceLifetime(device);
     const current=()=>{
@@ -1557,7 +1576,7 @@ export async function buildWebGpuTileListCompositor({
         compositedReferenceCount:summary.compositedReferenceCount,overflowCount:summary.overflowCount,
         ...Object.fromEntries(['sortOrderViolationCount','droppedReferenceCount','overflowReferenceCount','overflowTileCount',
           'unsortedFallbackTileCount','sortedReferenceCount','sourceReferenceCount'].map(k=>[k,ordering[k]]))}};probe.stage='terminal';}
-      if([FULL_PROFILE,FULL_MANUAL_PROFILE].includes(compositingPolicy.profile))fullCheck(execution.fullCoverage?.verified===true &&
+      if([FULL_PROFILE,FULL_MANUAL_PROFILE,CONTINUOUS_PROFILE].includes(compositingPolicy.profile))fullCheck(execution.fullCoverage?.verified===true &&
         execution.fullCoverage.evaluatedRecords===resources.recordCount,'coverage-before-presentation');
       current();
       if(!currentTextureGuardAllowed)throw Error('interactive:presentation-owner');
@@ -1580,12 +1599,16 @@ export async function buildWebGpuTileListCompositor({
           generation,outputTextureIdentity:candidate.outputTextureIdentity,label:execution.outputTexture.label};
         execution.outputTexture.destroy();faultDestroyed=true;probe.action.returned=true;
       }}
-      const presentation=await presentTileCompositorTextureToCurrentTexture({...presentationArgs,
+      detail?.end('terminalCheck');detail?.start('presentationHost');
+      const presentation=await presentTileCompositorTextureToCurrentTexture({...presentationArgs,detail,
         normalCompletion:true,pixelObservation:probe?.caseName==='O',firstPresentationWitness:!!probe,normalProbe});
+      detail?.end('presentationHost');
       probeWitness=presentation.witness??null;
       // A genuine presentation error takes precedence over subsequent stale input.
       if(presentation.validationError!==false||presentation.queueCompleted!==true)throw Error('interactive:normal-presentation-failed');
       current();
+      if(compositingPolicy.profile===CONTINUOUS_PROFILE)candidate.presentationBinding=
+        continuousPresentationBinding(frameIdentity,candidate.presentedFrameIdentity,candidate.outputTextureIdentity);
       candidate.canonicalOutputCompletionReady=true;candidate.lastValidProductionOutput=true;
       candidate.cachePromotionState='normal-terminal-promoted';
       retainOutputCache(viewerCanvas,candidate);promoted=true;
@@ -1594,12 +1617,13 @@ export async function buildWebGpuTileListCompositor({
         previousCachedOutput.outputTexture?.destroy?.();
       const productionIdentity={productionGeneration:generation,presentedGeneration:generation,
         productionFrameIdentity:frameIdentity,presentedFrameIdentity:candidate.presentedFrameIdentity};
-      const normalReceipt={schema:probe?'normal-output-probe-receipt-v1':compositingPolicy.profile===FULL_MANUAL_PROFILE?FULL_MANUAL_RECEIPT:compositingPolicy.profile===FULL_PROFILE?FULL_RECEIPT:INTERACTIVE_NORMAL_RECEIPT,status:'presented',terminalVerified:true,
+      const normalReceipt={schema:probe?'normal-output-probe-receipt-v1':compositingPolicy.profile===CONTINUOUS_PROFILE?CONTINUOUS_RECEIPT:compositingPolicy.profile===FULL_MANUAL_PROFILE?FULL_MANUAL_RECEIPT:compositingPolicy.profile===FULL_PROFILE?FULL_RECEIPT:INTERACTIVE_NORMAL_RECEIPT,status:'presented',terminalVerified:true,
         requiredReferenceCount:terminal.requiredReferenceCount,classification:terminal.classification,
         productionIdentity,presentation:probe?{queueCompleted:presentation.queueCompleted,validationError:presentation.validationError}:presentation,
+        ...(compositingPolicy.profile===CONTINUOUS_PROFILE?{presentationBinding:candidate.presentationBinding}:{}),
         pixelObservation:probe?.caseName==='O'?'observed':'unobserved',persistenceObservation:'unobserved',
         terminalAtMs:startedAtMs,presentedAtMs:performance.now(),
-        ...([FULL_PROFILE,FULL_MANUAL_PROFILE].includes(compositingPolicy.profile)?{fullCoverage:execution.fullCoverage,
+        ...([FULL_PROFILE,FULL_MANUAL_PROFILE,CONTINUOUS_PROFILE].includes(compositingPolicy.profile)?{fullCoverage:execution.fullCoverage,
           executionPlan:execution.executionPlanObserver,ordering,summary,
           hostChunkCount:Math.ceil(Math.min(resources.recordCount,resources.referenceCapacity)/64),
           outputTextureIdentity:candidate.outputTextureIdentity}: {})};
@@ -1648,9 +1672,11 @@ export async function buildWebGpuTileListCompositor({
         } finally {await releaseSubmittedFrameResources(device,[readback]);}
       }};
     } finally {
+      detail?.start('normalRelease');
       if(!handedOff)await probeWitness?.release();
       await releaseSubmittedFrameResources(device,[...execution.transientBuffers,
         execution.orderedReferenceBuffer,...(promoted||faultDestroyed?[]:[execution.outputTexture])]);
+      detail?.end('normalRelease');
     }
   }
 

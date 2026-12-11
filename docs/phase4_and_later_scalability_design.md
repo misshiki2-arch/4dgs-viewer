@@ -1,7 +1,7 @@
 # Phase 4以降のscalability・streaming・科学可視化設計
 
-更新日: 2026-11-11 JST（§3.3へ承認済みのViewer Phase 5方針を同期。§9の調査履歴・直前のPlayCanvas同期と既存契約を維持）
-状態: 将来設計。§3.3のPhase 5名称・責務・評価範囲は計画として承認済みで、具体手段・外部方式は将来候補。現在の作業範囲とfreezeは[現在地正本§24](phase3_current_state.md#step122-adopted-range)と[Step123現在地§25](phase3_current_state.md#step123-interactive-scope)に従う。本書はPhase 4・5開始、一般freeze解除、新Step、実装、外部方式の採用を認可しない。
+更新日: 2026-12-11 JST（Phase 3の終了成果受入れとPhase 3.5以降の依存を同期）
+状態: 将来設計。§3.3のPhase 5名称・責務・評価範囲は計画として承認済みで、具体手段・外部方式は将来候補。現在の作業範囲とfreezeは[現在地正本§29](phase3_current_state.md#step127-migration-reassessment)に従う。本書はPhase 4・5開始、一般freeze解除、新Step、実装、外部方式の採用を認可しない。
 
 ## 1. この文書の目的
 
@@ -20,7 +20,7 @@
 公式仕様、paper、repository、license、再現benchmarkを個別に確認する。
 
 現在地の正本は `docs/phase3_current_state.md`、Phase 3の長期設計は
-`docs/phase3_webgpu_backend_design.md` である。この文書はそれらを上書きしない。
+`docs/phase3_webgpu_backend_design.md` である。通常描画経路の再設計は[Phase 3.5計画](phase3_5_webgpu_redesign_plan.md)が所有する。
 
 研究program全体の目的階層とprojectの役割は
 [`50_4DGS_RESEARCH_PROGRAM_GOALS_JA.md`](../../4dgs-development-governance/50_4DGS_RESEARCH_PROGRAM_GOALS_JA.md)
@@ -66,22 +66,33 @@ Phase 4以降で優先して検討する対象は、次の通りである。
 ゲーム物理、衝突判定、AIによる未観測領域生成、アバター、影、一般的な
 image-to-3D生成は、Viewerのscalability責務とは別である。
 
+<a id="viewer-phase-boundary"></a>
 ## 3. 最重要のPhase境界
 
+採用条件のWebGPU描画・有限な手動操作・同世代保存と、通常経路の制約・原因分析は、Step127と範囲変更後のPhase 3の終了成果として2026-12-11 JSTに受入れ済み。現在は終了記録の文書同期・完了処理中である。通常操作・連続再生の実用性は未達である。 [現在地§29](phase3_current_state.md#step127-migration-reassessment)
+
+[Phase 3.5](phase3_5_webgpu_redesign_plan.md)は、WebGL2のCPU依存・GPU処理とデータ受渡しの制約を解消するという当初目的の残りを引き受ける。入力・scene資源から提示・保存まで通常経路を再設計し、操作・再生を利用可能にする。sort、culling、residencyなど通常経路の成立に必要な構成変更は、その技術名にかかわらずPhase 3.5の責務である。
+
+Phase 4はPhase 3.5で成立した基盤上のLoD、streaming、out-of-core、圧縮と追加最適化を扱う。追加の速度・画質・資源効率・処理規模の改善には既存の必要性・近似誤差・資源評価と実装認可を適用する。Phase 5の表示・照会等は、その基盤と必要な規模対応を前提に、直接変換側とinterfaceを合意して進める。実効条件をそろえた通常経路の評価はPhase 3.5計画、全点の正しさと近似の境界は以下に従う。
+
+<a id="viewer-exact-full-scene-gate"></a>
 ### 3.1 Phase 3終了前に必要なexact full-scene gate
 
-現在のproduction resident worksetは、一つの連続rangeを選択し、device capacityを
-超えるrecordを明示的なnon-resident recordとして扱う。これは正しいPhase 3の
-bounded ownershipだが、scene全体を処理したことにはならない。
+本節制定時のproduction resident worksetは一つの連続rangeを選択し、device capacityを
+超えるrecordを明示的なnon-resident recordとして扱っていた。そのbounded ownershipだけでは
+scene全体を処理したことにならないため、以下のexact gateを設けた。
+現在は[Step125](phase3_current_state.md#step125-fixed-full-scope)の採用B固定全点と
+[Step126](phase3_current_state.md#step126-full-manual-scope)の有限な手動操作・同世代保存で、
+各採用条件の全点処理・CUDA比較が成立している。これは任意入力・全時刻・全deviceへの保証ではない。
 
 採用入力の全source recordsについて、最終的なvisual parityまたはproduction acceptanceを主張する前に、次のいずれかが必要である。現行の入力identityと点数は[現在地正本§24](phase3_current_state.md#step122-adopted-range)に従い、本節制定時の旧3,231,588件を固定値として継承しない。
 
 1. device limit内で全recordを同時residentにする。
 2. correctness-preservingなchunk処理により、全recordを欠落なく処理する。
 
-このexact chunkingは、Phase 4の近似LODではない。device limitを越えるsceneに
-対してPhase 3 correctnessを成立させるために必要なら、Phase 3終了ゲートとして
-先に実装する。
+exact chunkingは全点の正しさを成立させるための方式であり、近似LODとは受入条件が異なる。
+device limitを越えるsceneで全点の正しさを主張する場合は、対象経路で上記gateを満たす。
+採用条件のPhase 3参照成果と今回の終了条件は[現在地§29](phase3_current_state.md#step127-closure-conditions)に従う。
 
 exact chunkingで複数chunkを処理するとき、各chunkを独立に最終画像へalpha合成
 するだけでは、一般にはCUDAと同じ結果にならない。異なるchunkのGaussian間にも
@@ -94,6 +105,10 @@ depth orderがあるため、少なくとも次のいずれかを満たす必要
 
 silent omission、chunk単位の不正な合成、fixed resident rangeだけによる
 full-scene完了宣言は禁止する。
+
+このgateは正確な全点表示・保存の基準であり、操作中・再生中の全frameで全点を描く義務ではない。
+Phase 2由来の点数制限・間引き・解像度調整による表示は、実効条件を区別して利用できる。
+その表示・保存をexact full-sceneの結果と偽らず、既存の全点経路と受入れ済みの数値・保存契約を維持する。
 
 ### 3.2 Phase 4のapproximate scalability
 
@@ -117,10 +132,10 @@ LOD、streaming、compressionは現在の必須実装ではない。real-time利
 
 ### 3.3 Viewer Phase 5「科学可視化」（計画上の方針承認・未着手）
 
-Viewer Phase 3は通常WebGPU描画と操作・保存の正しさ、Phase 4は大規模化・高速化と各手法の
-品質・資源評価を従来の条件で扱う。Viewer Phase 5は、直接変換されたSPHデータを研究者が
+Viewer Phase 5が前提とする通常経路の成立と、その後の規模対応は[§3のPhase区分](#viewer-phase-boundary)に従う。
+Viewer Phase 5は、直接変換されたSPHデータを研究者が
 自由視点・時系列で読み解くための**表示・照会**を担う。今回承認されたのは名称・責務・評価範囲であり、
-Phase 3・4の合否・完了条件、Phase 4の既存近似誤差評価、進行中のStep124へ加除しない。
+既存の近似誤差評価とStep124の限定受入れは、その採用条件に従う。
 
 program全体の目的とownerは§1で参照するPRG-GOAL／ROLE／IFACE／PHASE／REALTIMEに従う。
 SPH直接変換研究そのものをViewer Phase 5へ編入せず、converter・研究program・Corrected独自のPhaseと
@@ -1071,7 +1086,7 @@ Issue #40による追加計測候補は、LOD探索/選択時間と、取消・�
 - unified ordering / compositor semanticsを維持する。
 - full-scene CUDA comparisonを通す。
 
-このStageは、必要ならPhase 3 exit gateとして実施する。
+対象sceneに全点の正しさを主張するために必要な場合は、該当Phaseの経路で[§3.1のexact gate](#viewer-exact-full-scene-gate)へ接続する。
 
 ### Stage 3: fetch / cache / residency scheduler
 
@@ -1102,8 +1117,7 @@ Issue #40による追加計測候補は、LOD探索/選択時間と、取消・�
 このStage番号はPhase番号ではなく、列挙した機能すべての実装を必須にしない。
 Phase 4の品質・資源・近似誤差評価は従来の責務として維持する。
 
-SPH direct converterの研究は、このViewer側Stageとは別計画で進め、canonical
-format / chunk contractを接点にする。
+SPH直接変換は別projectの凍結を維持し、再開は利用可能なViewerとcanonical format等のinterface条件を踏まえて別途判断する。Phase 3の参照成果の終了方針は、このViewer側Stageや直接変換の開始判断に先行する。
 
 ## 12. 未決事項
 

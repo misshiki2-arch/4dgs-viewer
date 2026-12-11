@@ -1,3 +1,12 @@
+import {armContinuousDetail,readContinuousDetail,resetContinuousDetail} from './common_4dgs_continuous_detail.js';
+import {createContinuousGpuObservation} from './webgpu_continuous_timestamp.js';
+import {optInProductionTimestamps,productionTimestampResource} from './webgpu_production_frame_data_path.js';
+import {CONTINUOUS_PROFILE} from './common_4dgs_continuous_contract.js';
+import {isContinuousScene,createContinuousSession} from './common_4dgs_continuous.js';
+import {createContinuousOperations} from './common_4dgs_continuous_operations.js';
+import {createContinuousLatency} from './common_4dgs_continuous_latency.js';
+import {saveContinuousPresented} from './common_4dgs_continuous_capture.js';
+import {bindContinuousUi} from './viewer_continuous_ui.js';
 import {FULL_MANUAL_PROFILE} from './common_4dgs_full_manual_contract.js';
 import {isFullManualScene,createFullManualSession} from './common_4dgs_full_manual.js';
 import {saveFullManualPresented} from './common_4dgs_full_manual_capture.js';
@@ -221,7 +230,20 @@ let interactiveInputDelivery=null,interactiveRequest=null;
 let interactiveOperations=null,unbindInteractiveOperations=null,interactiveNormal=null,interactiveDiagnosis=null;
 let interactiveObserverResult=null;
 let interactiveLatency=null,interactiveLastObservation=null,fullManualUi=null;
+let continuousGpuObservation=null;
+function configureContinuousGpuObservation() {
+  if(continuousGpuObservation)throw Error('gpu-boundaries:already-configured');
+  const session=Object.freeze({});
+  const capability=optInProductionTimestamps(canvas,session);
+  continuousGpuObservation=createContinuousGpuObservation({session,
+    getResource:()=>productionTimestampResource(canvas,session),snapshot:()=>scheduler.getSynchronousSnapshot()});
+  return capability;
+}
 function observeInteractiveCamera() {
+  if(interactiveSession?.profile===CONTINUOUS_PROFILE) {
+    const s=interactiveOperations?.state()??{};
+    return interactiveSession.observe(camera,controls,false,buildEffectiveGpuQualityConfig({ui,interactionState:s,isPlaying:s.playing}));
+  }
   return interactiveSession?.observe(camera,controls) ?? null;
 }
 function coverInteractiveInput(snapshot) {
@@ -236,6 +258,7 @@ function submitInteractiveInput(updateError=null) {
     if(interactiveInputDelivery?.session===interactiveSession &&
         interactiveInputDelivery.revision===snapshot.revision &&
         interactiveInputDelivery.controlsGeneration===snapshot.controlsGeneration)return;
+    continuousGpuObservation?.input();
     coverInteractiveInput(snapshot);
     // Pose validation alone never starts production.
   } catch(error) {
@@ -277,6 +300,10 @@ function describeInteractiveFailure(requestIdentity,error) {
 function assertCurrentInteractiveFrame(session,token,frameRaw,loadGeneration) {
   if (session!==interactiveSession || raw!==frameRaw || fileIO.getLoadGeneration()!==loadGeneration)
     throw new InteractiveSuperseded('scene-changed');
+  if(session.profile===CONTINUOUS_PROFILE) {
+    if(!session.matches(token))throw new InteractiveSuperseded('continuous-boundary');
+    return;
+  }
   const current=observeInteractiveCamera();
   if(current.revision!==token.binding.revision || current.controlsGeneration!==token.binding.controlsGeneration)
     throw new InteractiveSuperseded('stale-completion');
@@ -286,7 +313,7 @@ function assertCurrentInteractiveFrame(session,token,frameRaw,loadGeneration) {
 function resetInteractiveCamera() {
   if(!interactiveSession||interactiveSession.raw!==raw)throw new Error('interactive:reset-scene');
   unbindInteractiveOperations?.();
-  interactiveOperations?.cancel();
+  if(interactiveSession.profile!==CONTINUOUS_PROFILE)interactiveOperations?.cancel();
   controls=scene.resetInteractiveControls(interactiveSession.initial,submitInteractiveInput);
   if(interactiveOperations)unbindInteractiveOperations=bindInteractiveOperations(controls,interactiveOperations);
   coverInteractiveInput(interactiveSession.observe(camera,controls,true));
@@ -309,6 +336,19 @@ function installInteractiveOperations() {
     if(session!==interactiveSession||session.raw!==raw||fileIO.getLoadGeneration()!==session.provenance.loadGeneration)
       throw new InteractiveSuperseded('scene-changed');
   };
+  if(session.profile===CONTINUOUS_PROFILE) {
+    interactiveOperations=createContinuousOperations({
+      snapshot:state=>session.observe(camera,controls,false,buildEffectiveGpuQualityConfig({ui,interactionState:state,isPlaying:state.isPlaying})),
+      remember:()=>{assertManualOwner();session.remember(camera,controls);},
+      restore:()=>{assertManualOwner();session.restore(camera,controls);ui.timeSlider.value=String(session.getTime());},
+      stopPlayback:()=>playback.setPlaying(false),
+      isBusy:()=>scheduler.state.rendering||scheduler.state.renderPending||session.captureBusy(),
+      schedule:operation=>scheduler.scheduleRender({source:'continuous-'+operation.reason,forceProductionUpdate:true,
+        metadata:{continuousOperation:operation}})
+    });
+    session.attachOperations(interactiveOperations);
+    unbindInteractiveOperations=bindInteractiveOperations(controls,interactiveOperations);return;
+  }
   interactiveOperations=createInteractiveOperations({
     invalidate:()=>session.invalidateInput(),snapshot:()=>session.observe(camera,controls),
     ...(session.profile===FULL_MANUAL_PROFILE?{
@@ -321,6 +361,40 @@ function installInteractiveOperations() {
       metadata:{interactiveOperation:operation}})
   });
   unbindInteractiveOperations=bindInteractiveOperations(controls,interactiveOperations);
+}
+function scheduleViewerInput() {
+  continuousGpuObservation?.input();
+  if(interactiveSession?.profile===CONTINUOUS_PROFILE) {interactiveOperations?.sample('ui');return;}
+  return scheduler.scheduleRender();
+}
+async function renderContinuousFrame({schedulerFrameState}) {
+  const operation=schedulerFrameState?.requestMetadata?.continuousOperation;
+  if(!operation)return {schedulerDisposition:'superseded'};
+  const session=interactiveSession,operations=interactiveOperations,frameRaw=raw,load=fileIO.getLoadGeneration();
+  const latency=createContinuousLatency(operation,schedulerFrameState);
+  let failure=null,observationReceipt=null;
+  try {
+    const token=await session.latch(schedulerFrameState.requestIdentity,operation);
+    assertCurrentInteractiveFrame(session,token,frameRaw,load);interactiveFrame=token;
+    latestViewerConnectedSchedulerRuntimeState={schedulerFrameState:{...schedulerFrameState}};
+    latency.bind(token);latency.mark('nativeEnteredAtMs');
+    latency.gpuObservation=continuousGpuObservation?.bind(token)??null;
+    const result=await runNativeWebGpuProductionFrameFromViewerState({normalObservation:true,latency,
+      requestedWebGpuBackendMode:'webgpu-exclusive',allowViewerCanvasPresentation:true,enableViewerLoopHook:true});
+    assertCurrentInteractiveFrame(session,token,frameRaw,load);
+    session.normalCompleted(token,result.webgpuProductionFrameDataPathContract.productionEvaluationInputContract);
+    latency.presented(result.normalReceipt);
+    observationReceipt=result.normalReceipt;
+    interactiveNormal={session,token,result,schedulerFrameState:{...schedulerFrameState}};
+    latestRenderResult=result;return result;
+  } catch(error) {failure=error;throw error;}
+  finally {
+    // Required settlement is not delegated to scheduler observation callbacks.
+    operations.settled(operation,failure);
+    try{interactiveLastObservation=latency.finish(operations.state().last,failure);fullManualUi?.refresh();}catch{}
+    continuousGpuObservation?.appSettled({requestIdentity:schedulerFrameState.requestIdentity,
+      receipt:observationReceipt,host:interactiveLastObservation,detail:readContinuousDetail,error:failure});
+  }
 }
 async function renderCommittedInteractive({schedulerFrameState}) {
   const operation=schedulerFrameState?.requestMetadata?.interactiveOperation;
@@ -3433,7 +3507,7 @@ async function runNativeWebGpuProductionFrameFromViewerState({
   const deterministicState = adopted ? baseDeterministicState : fixedReferenceCameraModeRequested
     ? buildFixedReferenceCameraDeterministicStateSummary(baseDeterministicState)
     : baseDeterministicState;
-  const buildConfig = frameSession?.profile===FULL_MANUAL_PROFILE?frameInteractive.binding.config:getVisibleBuildConfig(ui, buildRenderOverrides());
+  const buildConfig = [FULL_MANUAL_PROFILE,CONTINUOUS_PROFILE].includes(frameSession?.profile)?frameInteractive.binding.config:getVisibleBuildConfig(ui, buildRenderOverrides());
   const screenSpaceCamera = frameInteractive?.binding.camera.screenSpaceCamera ?? adopted?.screenSpaceCamera ?? buildScreenSpaceCameraProxy(camera, deterministicState);
   // The native compositor uses black; do not accept a conflicting UI background as matched.
   if (adopted && Number(ui.bgGraySlider.value) !== 0) throw new Error('adopted-bundle:background-mismatch');
@@ -3459,8 +3533,8 @@ async function runNativeWebGpuProductionFrameFromViewerState({
     raw,
     camera,
     screenSpaceCamera,
-    canvasWidth: canvas.width,
-    canvasHeight: canvas.height,
+    canvasWidth: frameSession?.profile===CONTINUOUS_PROFILE?frameInteractive.binding.output.width:canvas.width,
+    canvasHeight: frameSession?.profile===CONTINUOUS_PROFILE?frameInteractive.binding.output.height:canvas.height,
     buildConfig,
     productionResidentSelectionRequest: {
       mode: deterministicState?.webgpuProductionResidentSelectionMode ?? null,
@@ -6645,7 +6719,8 @@ async function saveCurrentCanvasPng(options = {}) {
       throw Error('manual:capture-pending');
     observeInteractiveCamera();
     const session=interactiveSession,frameRaw=raw,load=fileIO.getLoadGeneration();
-    return saveFullManualPresented({session,naming:options.naming,executionKind:'webgpu',
+    const save=interactiveSession.profile===CONTINUOUS_PROFILE?saveContinuousPresented:saveFullManualPresented;
+    return save({session,naming:options.naming,executionKind:'webgpu',
       assertOwnerCurrent:()=>{
         if(interactiveSession!==session||raw!==frameRaw||fileIO.getLoadGeneration()!==load)
           throw new InteractiveSuperseded('manual-capture-load');
@@ -7951,6 +8026,7 @@ async function waitForFinalCanvasPresentationSteadyState(options = {}) {
 }
 
 function installViewerDebugApi() {
+  let observationCancelToken;
   const runPopulationAlignedSemanticComparison = () => {
     const productionEvaluationInputContract =
       latestRenderResult?.webgpuProductionFrameDataPathContract
@@ -7965,6 +8041,26 @@ function installViewerDebugApi() {
     getInteractiveCaptureRequest,
     observeInteractiveCurrent,
     getInteractiveOperationState,
+    armContinuousDetail,
+    readContinuousDetail,
+    configureContinuousGpuObservation,
+    prepareContinuousGpuObservation:(mode,metadata,cancelToken)=>{
+      const owner=continuousGpuObservation;
+      if(!owner)return;
+      const wasIdle=!owner.busy();
+      const prepared=owner.prepare(mode,metadata);
+      // Preparation claims the owner synchronously. A rejected competitor cannot replace its token.
+      if(wasIdle)observationCancelToken=owner.busy()?cancelToken:undefined;
+      return prepared;
+    },
+    cancelContinuousGpuObservation:cancelToken=>{
+      if(cancelToken===undefined||cancelToken!==observationCancelToken)return;
+      observationCancelToken=undefined;
+      continuousGpuObservation?.cancel();
+    },
+    armContinuousGpuObservation:captured=>continuousGpuObservation?.arm(captured),
+    readContinuousGpuObservation:()=>continuousGpuObservation?.read()??null,
+    waitContinuousGpuObservation:()=>continuousGpuObservation?.wait(),
   getInteractiveRequestedInput: () => interactiveFrame ? structuredClone(interactiveFrame.request) : null,
     getNormalStartupEvidence: () => structuredClone(normalInitialFrame),
     getNormalAdoptedScene: () => { currentNormalScope(); return currentNormalPublication() ? raw : null; },
@@ -8054,7 +8150,7 @@ function installViewerDebugApi() {
 function scheduleRenderAndPersist() {
   const state = readAndSaveUiState(ui);
   updateDrawPathNoteFromState(state);
-  scheduler.scheduleRender();
+  scheduleViewerInput();
 }
 
 async function runViewerConnectedSchedulerProbe(options = {}) {
@@ -8236,40 +8332,42 @@ function bindSliderTextUpdates() {
     ['timeDurationSlider', 'timeDurationVal', 1]
   ].forEach(([sliderKey, valueKey, digits]) => {
     ui[sliderKey].addEventListener('input', () => {
+      continuousGpuObservation?.input();
       ui[valueKey].textContent = Number(ui[sliderKey].value).toFixed(digits);
-      if(interactiveSession?.profile===FULL_MANUAL_PROFILE) {
+      if([FULL_MANUAL_PROFILE,CONTINUOUS_PROFILE].includes(interactiveSession?.profile)) {
+        if(interactiveSession.profile===CONTINUOUS_PROFILE&&sliderKey!=='timeSlider'){scheduleViewerInput();return;}
         if(sliderKey!=='timeSlider')return;
-        try{interactiveOperations.begin('time');interactiveSession.setTime(Number(ui.timeSlider.value));fullManualUi?.refresh();}
+        try{interactiveOperations.begin('time');if(interactiveSession.profile===CONTINUOUS_PROFILE)playback.setPlaying(false);interactiveSession.setTime(Number(ui.timeSlider.value));fullManualUi?.refresh();}
         catch(error){interactiveOperations.fail(error);}
         return;
       }
-      scheduler.scheduleRender();
+      scheduleViewerInput();
     });
   });
 
   ui.strideSlider.addEventListener('input', () => {
     ui.strideVal.textContent = ui.strideSlider.value;
-    scheduler.scheduleRender();
+    scheduleViewerInput();
   });
 
   ui.maxVisibleSlider.addEventListener('input', () => {
     ui.maxVisibleVal.textContent = ui.maxVisibleSlider.value;
-    scheduler.scheduleRender();
+    scheduleViewerInput();
   });
 
   ui.bgGraySlider.addEventListener('input', () => {
     ui.bgGrayVal.textContent = ui.bgGraySlider.value;
-    scheduler.scheduleRender();
+    scheduleViewerInput();
   });
 }
 
 const scheduler = createRenderScheduler({
   renderFrame: async options => {
-    try { return await (interactiveSession?renderCommittedInteractive(options):renderCurrentFrame(options)); }
+    try { return await (interactiveSession?.profile===CONTINUOUS_PROFILE?renderContinuousFrame(options):interactiveSession?renderCommittedInteractive(options):renderCurrentFrame(options)); }
     catch(error) { throw describeInteractiveFailure(options?.schedulerFrameState?.requestIdentity,error); }
   },
   tokenRef,
-  isPlaying: () => (playback ? playback.isPlaying() : false),
+  isPlaying: () => interactiveSession?.profile===CONTINUOUS_PROFILE?false:(playback ? playback.isPlaying() : false),
   buildFramePresentationBoundary: ({ schedulerFrameState, renderResult }) => {
     const executor = renderResult?.webgpuBackendViewerFrameExecutor ?? null;
     const pass =
@@ -8292,6 +8390,7 @@ const scheduler = createRenderScheduler({
     });
   },
   onScheduleRequest: (request) => {
+    continuousGpuObservation?.input();
     captureAdmission.scheduled(request,raw,fileIO.getLoadGeneration());
     initialProductionPresentationRecorder.recordScheduleRequest(request);
   },
@@ -8310,6 +8409,7 @@ const scheduler = createRenderScheduler({
     else interactiveOperations?.flush();
     interactiveSession?.settledDisplay?.();
     fullManualUi?.refresh();
+    continuousGpuObservation?.schedulerSettled(schedulerFrameState.requestIdentity);
   },
   onFrameStarted: (schedulerFrameState) => {
     initialProductionPresentationRecorder.recordFrameStarted(schedulerFrameState);
@@ -8349,10 +8449,17 @@ playback = createViewerPlayback({
   ui,
   controls,
   getControls:()=>controls,
-  scheduleRender: scheduler.scheduleRender,
+  scheduleRender:()=>{if(interactiveSession?.profile!==CONTINUOUS_PROFILE)scheduler.scheduleRender();},
+  afterControlsUpdate:()=>{
+    if(interactiveSession?.profile!==CONTINUOUS_PROFILE)return;
+    try{interactiveSession.setTime(Number(ui.timeSlider.value));interactiveOperations.tick();fullManualUi?.refresh();}
+    catch(error){interactiveSession.fail(error);}
+  },
   getTimeRange: () => ({ min: parseFloat(ui.timeSlider.min), max: parseFloat(ui.timeSlider.max) }),
   requestNextFrame: (cb) => requestAnimationFrame(cb),
   onPlaybackStateChange: () => {
+    continuousGpuObservation?.input();
+    if(interactiveSession?.profile===CONTINUOUS_PROFILE){interactiveOperations.setPlaying(playback.isPlaying());return;}
     scheduler.scheduleRender();
   },
   playbackSpeed: 2.0
@@ -8370,12 +8477,13 @@ const fileIO = createViewerFileIO({
     fullManualUi?.dispose();fullManualUi=null;
     interactiveOperations?.dispose();unbindInteractiveOperations?.();interactiveOperations=null;
     interactiveNormal=null;interactiveSession=null;interactiveFrame=null;
-    interactiveLatency=null;interactiveLastObservation=null;
-    if([INTERACTIVE_PROFILE,FULL_MANUAL_PROFILE].includes(deterministicQueryState.adoptedProfile)) {
-      const manual=deterministicQueryState.adoptedProfile===FULL_MANUAL_PROFILE;
-      if(!(manual?isFullManualScene(raw):isInteractiveAdoptedScene(raw)))throw new Error('interactive:scene-replacement');
+    interactiveLatency=null;interactiveLastObservation=null;resetContinuousDetail();continuousGpuObservation?.cancel();
+    if([INTERACTIVE_PROFILE,FULL_MANUAL_PROFILE,CONTINUOUS_PROFILE].includes(deterministicQueryState.adoptedProfile)) {
+      const continuous=deterministicQueryState.adoptedProfile===CONTINUOUS_PROFILE;
+      const manual=deterministicQueryState.adoptedProfile===FULL_MANUAL_PROFILE||continuous;
+      if(!(continuous?isContinuousScene(raw):manual?isFullManualScene(raw):isInteractiveAdoptedScene(raw)))throw new Error('interactive:scene-replacement');
       const generation=fileIO.getLoadGeneration();
-      interactiveSession=manual?await createFullManualSession(raw,generation,{
+      interactiveSession=manual?await (continuous?createContinuousSession:createFullManualSession)(raw,generation,{
         isCurrent:()=>raw===nextRaw&&fileIO.getLoadGeneration()===generation
       }):createInteractiveSession(raw,generation);
       resetInteractiveCamera();
@@ -8384,7 +8492,7 @@ const fileIO = createViewerFileIO({
         'prefilterVarSlider','renderScaleSlider','strideSlider','bgGraySlider','useSHCheck',
         'useRot4dCheck','useNativeRot4dCheck','useNativeMarginalCheck','forceSh3dCheck'])
         if(ui[key])ui[key].disabled=true;
-      if(manual)fullManualUi=bindFullManualUi({document,ui,session:interactiveSession,operations:interactiveOperations,
+      if(manual)fullManualUi=(continuous?bindContinuousUi:bindFullManualUi)({document,ui,session:interactiveSession,operations:interactiveOperations,
         save:saveCurrentCanvasPng,onFailure:error=>{if(!(error instanceof InteractiveSuperseded)){
           interactiveSession.fail();interactiveOperations.fail(error);
         }}});
@@ -8422,7 +8530,7 @@ function bindPersistentUiState() {
     onChange: (state) => {
       updateDrawPathNoteFromState(state);
       if(interactiveSession?.profile===FULL_MANUAL_PROFILE)return;
-      scheduler.scheduleRender();
+      scheduleViewerInput();
     }
   });
 }
@@ -8456,7 +8564,7 @@ function bindUiEvents() {
       const state = readAndSaveUiState(ui);
       updateDrawPathNoteFromState(state);
       if(interactiveSession?.profile===FULL_MANUAL_PROFILE)return;
-      scheduler.scheduleRender();
+      scheduleViewerInput();
     });
   }
 
@@ -8466,11 +8574,12 @@ function bindUiEvents() {
   });
 
   ui.renderBtn.addEventListener('click', ()=>{
-    if(interactiveSession?.profile===FULL_MANUAL_PROFILE){interactiveOperations.commit('redraw');return;}
-    scheduler.scheduleRender();
+    if([FULL_MANUAL_PROFILE,CONTINUOUS_PROFILE].includes(interactiveSession?.profile)){interactiveOperations.commit('redraw');return;}
+    scheduleViewerInput();
   });
 
   ui.resetCamBtn.addEventListener('click', () => {
+    if(interactiveSession?.profile===CONTINUOUS_PROFILE){interactiveOperations.reset(resetInteractiveCamera);return;}
     if(interactiveSession) {
       resetInteractiveCamera();interactiveOperations.commit('reset');return;
     }
@@ -8480,19 +8589,19 @@ function bindUiEvents() {
         appliedCameraPresetName = 'none';
       }
     }
-    scheduler.scheduleRender();
+    scheduleViewerInput();
   });
 
   controls.addEventListener('change', scheduler.scheduleRender);
 
   bindGpuDragInteraction(canvas, controls, interactionState, () => {
-    scheduler.scheduleRender();
+    scheduleViewerInput();
   });
 
   window.addEventListener('resize', () => {
     applyCanvasSize();
-    if(interactiveSession?.profile===FULL_MANUAL_PROFILE){interactiveOperations.commit('resize');return;}
-    scheduler.scheduleRender();
+    if([FULL_MANUAL_PROFILE,CONTINUOUS_PROFILE].includes(interactiveSession?.profile)){interactiveOperations.commit('resize');return;}
+    scheduleViewerInput();
   });
 }
 

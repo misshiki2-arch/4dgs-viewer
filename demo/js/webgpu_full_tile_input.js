@@ -1,23 +1,31 @@
 import { fullCheck, fullScenePlan, fullChunkRange } from './common_4dgs_full_scene.js';
 import { assertProductionStateWorkset } from './webgpu_4d_state_evaluator.js';
+import {assertContinuousWorkset} from './webgpu_production_workset_owner.js';
+import {continuousSelection,continuousCapAllocation} from './common_4dgs_continuous_contract.js';
+import {requireContinuousCap,submitContinuousCapGate,markContinuousCapCompleted} from './webgpu_continuous_cap.js';
 import { PRODUCTION_TILE_EXECUTION_PLAN_STATUS as STATUS,
   PRODUCTION_TILE_EXECUTION_PLAN_WORD as WORD } from './common_4dgs_production_tile_execution_plan_contracts.js';
 
 const owners=new WeakMap();
 let serial=0;
-export function createFullTileInput(device,raw,resourceOwner=null) {
-  const plan=fullScenePlan(raw.count??raw.N,device.limits);
+export function createFullTileInput(device,raw,resourceOwner=null,selection=null) {
+  if(selection)fullCheck(JSON.stringify(selection)===JSON.stringify(continuousSelection(raw.N,selection.stride,selection.maxVisible)),'candidate-selection');
+  const plan=fullScenePlan(selection?.candidateCount??raw.count??raw.N,device.limits);
+  const capAllocation=selection?continuousCapAllocation(plan,selection):null;
   const owned=[];
   const allocator=resourceOwner??device;
   try {
     const texture=allocator.createTexture({label:'full-scene-tile-input',format:'rgba32float',
       size:{width:plan.width,height:plan.height},usage:GPUTextureUsage.STORAGE_BINDING|GPUTextureUsage.TEXTURE_BINDING});
     owned.push(texture);
+    const writeTexture=selection&&selection.visibleLimit<plan.recordCount?allocator.createTexture({label:'continuous-uncapped-tile-input',
+      format:'rgba32float',size:{width:plan.width,height:plan.height},usage:GPUTextureUsage.STORAGE_BINDING|GPUTextureUsage.TEXTURE_BINDING}):null;
+    if(writeTexture)owned.push(writeTexture);
     // Last four words: evaluated, duplicate, missing, out-of-range.
     const coverageBuffer=allocator.createBuffer({label:'full-scene-coverage',size:(plan.coverageWords+4)*4,
       usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
     owned.push(coverageBuffer);
-    const owner=Object.freeze({texture,coverageBuffer,plan,recordCount:plan.recordCount,
+    const owner=Object.freeze({texture,coverageBuffer,plan,recordCount:plan.recordCount,...(selection?{selection,writeTexture,capAllocation}:{}),
       resourceIdentity:`full-tile-input-${++serial}`,sourceWorksetResourceIdentity:`full-workset-${serial}`,
       contractVersion:'full-tile-input-v1'});
     owners.set(owner,{device,raw,resourceOwner,next:0,pending:null,sealed:false,failed:false});return owner;
@@ -28,7 +36,10 @@ export function beginFullTileWrite(owner,device,raw,workset,state) {
   fullCheck(o&&o.device===device&&o.raw===raw&&!o.failed&&!o.sealed&&!o.pending,'destination-owner');
   const range=fullChunkRange(owner.plan,o.next);
   assertProductionStateWorkset(state,workset,device,raw);
-  fullCheck(workset.candidateIndices.length===range.count&&workset.candidateIndices[0]===range.start&&
+  if(owner.selection) {
+    const a=assertContinuousWorkset(workset,raw,device);
+    fullCheck(a.start===range.start&&a.count===range.count&&a.selection===owner.selection,'candidate-destination-range');
+  } else fullCheck(workset.candidateIndices.length===range.count&&workset.candidateIndices[0]===range.start&&
     workset.contract.sceneRecordCount===owner.recordCount,'destination-range');
   o.pending=range;return range;
 }
@@ -40,6 +51,7 @@ export function finishFullTileWrite(owner,range,success) {
 export function sealFullTileInput(owner) {
   const o=owners.get(owner);
   fullCheck(o&&!o.failed&&!o.pending&&!o.sealed&&o.next===owner.plan.chunkCount,'incomplete-chunks');
+  requireContinuousCap(owner,o.device);
   o.sealed=true;return owner;
 }
 export function assertFullTileInput(owner,device) {
@@ -56,6 +68,7 @@ export function markFullCoverageSubmitted(owner,device) {
 export function markFullCoverageCompleted(owner,device) {
   assertFullTileInput(owner,device);
   owners.get(owner).resourceOwner?.completed([owner.coverageBuffer]);
+  markContinuousCapCompleted(owner);
 }
 
 // After finalizePlan, before indirect generation/scatter: no later ready write
@@ -88,4 +101,5 @@ export function submitFullCoverageGate(device,owner,planBuffer) {
   const commands=[encoder.finish()];
   markFullCoverageSubmitted(owner,device);
   device.queue.submit(commands);
+  submitContinuousCapGate(device,owner,planBuffer);
 }

@@ -2,6 +2,8 @@
 
 # Phase 3 WebGPU Backend Design
 
+> The user accepted the Step127 and revised Phase 3 closure results on 2026-12-11 JST. Documentation review and completion processing remain pending. Ordinary operation and playback remain below the usability goal and pass to the Phase 3.5 redesign. See [CURRENT_STATE §29](phase3_current_state.md#step127-migration-reassessment) and the [Phase 3.5 plan](phase3_5_webgpu_redesign_plan.md).
+
 Date: 2026-06-09
 
 This document is the Phase 3 design contract for moving the realtime 4DGS
@@ -12,8 +14,26 @@ summary fields.
 
 ## 1. Phase 3 Goal
 
-Phase 3 moves realtime 4DGS rendering toward WebGPU as the normal rendering
-backend.
+The original migration goal was to address the CPU dependency and compute/data-flow
+constraints established in Phase 2 and deliver correct rendering, usable operation
+and playback, and same-generation saving. Identifying, correcting and verifying
+the major processing costs and waits is part of that migration goal. The current
+division of work toward that goal is recorded in [§1.1](#phase3-phase4-functional-boundary).
+
+The [Phase 2 closure evidence](phase2_webgl2_closure_summary.md#cpu-post-candidate-breakdown-conclusion)
+measured 212–540 ms of post-candidate CPU work across five views, with 72.6–93.6%
+in the visible loop. This is a historical CPU interval, not end-to-end frame time
+or a current adopted-B benchmark. The same summary's
+[migration rationale](phase2_webgl2_closure_summary.md#webgpu-migration-rationale)
+identifies visible evaluation, compaction/prefix sums, depth ordering and tile-list
+generation as compute-shaped work. Extending the WebGL2 multi-pass/Transform Feedback
+approach would increase readback pressure and state complexity. Moving these stages
+and their intermediate data flow onto the GPU is the architectural performance aim.
+GPU state evaluation, tile processing, sorting and compositing are implemented.
+The remaining questions include the amount of work issued, CPU preparation and
+submission, and synchronization along the ordinary rendering path. The CPU still
+owns input, request orchestration and host-side validation. Completion does not
+require eliminating all CPU use or all avoidable work.
 
 - WebGPU normal backend owns new compute-shaped rendering work: visible records,
   tile-list generation, tile composite output, render-target handoff, and viewer
@@ -55,6 +75,88 @@ complete-population evaluation and simultaneous residency.
 [Step126](#step126-manual-initial-camera-contract)
 adds bounded full-population manual operation under its separate scope. Item 6
 and continuous operation remain outside these acceptances.
+
+<a id="phase3-phase4-functional-boundary"></a>
+### 1.1 Current Phase boundary
+
+The accepted Phase 3 closure reference covers correct rendering, bounded manual
+operation and same-generation saving under the adopted conditions, together with
+the verified constraints and cause analysis. The finite manual scope and Step127
+evidence apply to their recorded versions and conditions. The acceptance and
+remaining completion steps are recorded in [CURRENT_STATE §29](phase3_current_state.md#step127-closure-conditions).
+
+[Phase 3.5](phase3_5_webgpu_redesign_plan.md) owns the remaining migration work on
+the ordinary rendering path, including usable operation and playback. The
+accepted exact path, correctness and save contracts below remain the reference.
+Phase 4 handles additional scale and efficiency once the Phase 3.5 foundation is
+established. Apply the current plan to work assignment and the section below to
+the history of the migration purpose and comparison requirements.
+
+#### 1.1 Migration purpose and Phase 3/4 boundary — approved revision, 2026-12-04 JST
+
+The following records the scope used before the 2026-12-11 decision.
+
+Phase 3 combines that bottleneck-removing migration with useful Phase 2 viewer
+capabilities through the normal WebGPU backend: camera and time selection,
+playback/start/stop and existing point-count/quality controls, with correct
+presentation and saving. Correctness is the basis for evaluating performance
+improvement, not a reason to defer all performance work to Phase 4.
+It is not satisfied by a nonblank fixed frame or by eventual completion alone when
+normal operation remains unusable. It does not require an arbitrary 30/60 FPS target,
+maximum quality or the full population in every interactive/playback frame.
+
+- Reusing or migrating MaxVisible, stride, renderScale and the optional temporary
+  interaction/playback overrides is Phase 3 functional work. Their performance
+  purpose does not automatically defer these existing capabilities to Phase 4.
+  Reuse the existing bounded render-request scheduling and return to the configured
+  normal quality when a temporary override ends; this is not a requirement to force
+  a full-scene redraw after every input regardless of the selected normal quality.
+- Keep the accepted exact full-scene path, source coverage, ordering, camera/time
+  meaning and same-generation save contracts. A deliberately limited preview is
+  not silent omission in that exact path, but neither may it be labeled as a
+  full-scene CUDA comparison or exact full-scene save. Preserve the displayed
+  request, effective settings and saved result's correspondence.
+- Phase 2-equivalent use must be assessed with the effective quality/workload
+  settings stated. Camera response, playback progression and stop/time-selection
+  behavior matter; seconds-apart still updates alone do not prove equivalence.
+  Historical video is functional evidence, not a same-condition FPS benchmark.
+  This policy sets no new numerical performance threshold or mandatory benchmark suite.
+- Phase 3 assesses which CPU work, readback/synchronization or host-command costs
+  the migration reduces and which waits remain. Start with existing measurements
+  and isolate the major residual costs before choosing a correction. Under later
+  authorization, vary MaxVisible, stride or renderScale as needed for diagnosis.
+  Check which candidates, visible records, references, pixels and work decrease,
+  and which CPU preparation, GPU work, capacity-based command construction and
+  submission, or synchronization remain. Determine whether the remaining work
+  is needed for correctness and how much it contributes to the measured wait.
+- Verify a correction with matched effective inputs, point selection, quality,
+  camera, time and execution environment. Keep changes in internal work visible
+  as results of the correction. Distinguish the effect of varying quality for
+  diagnosis from a matched before/after correction, and stage costs from the
+  request-to-presentation wait. Step124 measured an improvement within WebGPU
+  under matched fixed-range conditions. The available evidence leaves the
+  ordinary path's performance and a matched WebGL2 comparison open.
+- Phase 3 includes the migration and bounded corrections needed to make the normal
+  viewer usable. Classify work by whether it is needed for the migration to
+  succeed or improves an established WebGPU backend, regardless of whether it
+  involves sorting, caching or workload distribution.
+  An unusable normal path cannot be accepted by deferring its problem as optimization.
+  A remaining performance gap also does not automatically pull every advanced method
+  into Phase 3. Phase 4 further improves speed, fidelity at the same responsiveness,
+  resource use and scalability on the established backend. New sort/culling/LOD/streaming/compression
+  methods retain their separate necessity, approximation and authorization criteria.
+  Existing quality-control migration does not adopt those future methods.
+
+The [Phase 2 evidence supplement](phase2_webgl2_closure_summary.md#phase2-functional-migration-evidence)
+distinguishes observed video behavior from the optional controls confirmed in code.
+The accepted manual scope and remaining work are recorded in
+[CURRENT_STATE §28](phase3_current_state.md#step126-full-manual-scope) and
+[§29](phase3_current_state.md#step127-migration-reassessment). The
+[Step127 policy revision](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-docsync1/step127-docsync1-advisor-policy-v2.md)
+records the previous order for diagnosis, selection of the correction scope and detailed design.
+Steps122–126 acceptance, fallback and SH contracts, the Phase 5 responsibilities
+and the general freeze remain in effect. Further measurement, design, source
+work and real-device execution follow their own authorization.
 
 ## 2. Backend Responsibilities
 
@@ -5066,9 +5168,11 @@ saving do not replace that judgment. Step122 remains complete within its adopted
 Do not require 15 JSON plus 6 PNG/three capture paths for every interactive pose.
 Two displayed states alone did not establish Step123 acceptance: input correctness,
 remaining operations, shared regression and waiting-time usability were also
-reviewed before the bounded user approval recorded in CURRENT_STATE §25. Smooth
-continuous tracking, inertial display and high FPS remain unfinished Phase3 duties
-with no next number; they are not silently assigned to Phase4.
+reviewed before the bounded user approval recorded in CURRENT_STATE §25. Continuous
+camera/time operation and playback were outside that finite acceptance. Usable
+ordinary operation and playback now fall within the [Phase 3.5 plan](phase3_5_webgpu_redesign_plan.md).
+The existing quality controls and exact full-scene path retain the comparison
+conditions in the [current Phase boundary](#phase3-phase4-functional-boundary).
 
 Real-device latency was unmeasured at Design3 synchronization. CURRENT_STATE §25
 separates the historical Prepare5 measurements from the later Prepare6/8 host-clock

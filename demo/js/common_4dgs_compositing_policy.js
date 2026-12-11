@@ -1,4 +1,6 @@
 import {assertFullManualToken} from './common_4dgs_full_manual.js';
+import {assertContinuousToken} from './common_4dgs_continuous.js';
+import {CONTINUOUS_POLICY,CONTINUOUS_FRAME_KEYS,continuousFrameFields} from './common_4dgs_continuous_contract.js';
 import {FULL_MANUAL_POLICY,fullManualFrameFields} from './common_4dgs_full_manual_contract.js';
 // Input authority, not observation-derived control. No GPU/browser imports.
 import { assertNormalFrameScope, NORMAL_POLICY_VERSION } from './common_4dgs_normal_on.js';
@@ -23,12 +25,13 @@ export function resolveCompositingPolicy({ request = null, adoptedBundle = null,
   let purpose = 'normal', mode = 'NEW-OFF', candidateIdentity = null;
   let normalFields = {};
   if (interactiveScope !== null) {
+    const continuous=interactiveScope.schema===CONTINUOUS_POLICY;
     const manual=interactiveScope.schema===FULL_MANUAL_POLICY;
-    const token=manual?assertFullManualToken(interactiveScope):assertInteractiveFrameScope(interactiveScope);
+    const token=continuous?assertContinuousToken(interactiveScope):manual?assertFullManualToken(interactiveScope):assertInteractiveFrameScope(interactiveScope);
     check(request===null&&normalScope===null&&requestIdentity===token.requestIdentity,'mixed-interactive-policy');
-    mode='NEW-ON';purpose=manual?'manual-full':'interactive';
-    normalFields={schema:manual?FULL_MANUAL_POLICY:INTERACTIVE_POLICY_VERSION,scopeIdentity:token.scopeIdentity,
-      profile:token.profile,interactiveApplicationAuthorized:true,...(manual?fullManualFrameFields(token):interactiveFrameFields(token))};
+    mode='NEW-ON';purpose=continuous?'continuous':manual?'manual-full':'interactive';
+    normalFields={schema:continuous?CONTINUOUS_POLICY:manual?FULL_MANUAL_POLICY:INTERACTIVE_POLICY_VERSION,scopeIdentity:token.scopeIdentity,
+      profile:token.profile,interactiveApplicationAuthorized:true,...(continuous?continuousFrameFields(token):manual?fullManualFrameFields(token):interactiveFrameFields(token))};
   }
   if (request !== null) {
     check(equal(Object.keys(request).sort(), ['authorization','authority','mathVersion','mode','schema'].sort()), 'fields');
@@ -68,6 +71,7 @@ export function assertCompositingPolicy(policy) {
 
 export function compositingFrameFields(policy) {
   assertCompositingPolicy(policy);
+  if(policy.schema===CONTINUOUS_POLICY)return Object.fromEntries(CONTINUOUS_FRAME_KEYS.map(k=>[k,policy[k]]));
   if(policy.schema===FULL_MANUAL_POLICY)return Object.fromEntries([
     'frameIdentitySchema','manualInputIdentity','cameraMode','cameraIdentity','cameraRevision','controlsGeneration',
     'inputGeneration','selectedTime','effectiveTime','compositingMathVersion','compositingMode','compositingPurpose',

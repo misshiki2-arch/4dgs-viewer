@@ -463,7 +463,10 @@ try {
     new URL('../demo/js/webgpu_population_raster_semantic_observer.js', import.meta.url),
     'utf8'
   );
-  assert.match(tileInputSource, /let tileBase = row \* 3u;/);
+  // Full-scene chunks add an ordinal offset; legacy buffer input still sends
+  // zero, preserving three texels per row. Do not require the pre-chunk spelling.
+  assert.match(tileInputSource, /let tileBase = \(row \+ params\._pad0\) \* 3u;/);
+  assert.match(tileInputSource, /new Uint32Array\(\[recordCount, range\?\.start\?\?0, fullDestination\?\.recordCount\?\?0, 0\]\)/);
   assert.match(tileInputSource, /let attributeBase = row \* 2u;/);
   assert.match(rasterObserverSource, /POPULATION_RASTER_SEMANTIC_COMPANION_FLOAT_STRIDE/);
   assert.equal(PRODUCTION_EVALUATOR_STORAGE_BINDING_COUNT, 8);

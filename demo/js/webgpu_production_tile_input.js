@@ -233,11 +233,11 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
       renderAttributes: stateGpuResources.renderAttributeBuffer,
       footprintPayload: stateGpuResources.footprintPayloadBuffer,
       projectionParams: projectionBuffer,
-      tileInputs: outputBuffer??fullDestination.texture,
+      tileInputs: outputBuffer??fullDestination.writeTexture??fullDestination.texture,
       params: paramsBuffer
     });
   if(fullDestination) {
-    bindGroupEntries.find(e=>e.binding===5).resource=fullDestination.texture.createView();
+    bindGroupEntries.find(e=>e.binding===5).resource=(fullDestination.writeTexture??fullDestination.texture).createView();
     bindGroupEntries.push({binding:7,resource:{buffer:fullDestination.coverageBuffer}});
   }
   const bindGroup = device.createBindGroup({

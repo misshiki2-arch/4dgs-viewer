@@ -2,6 +2,28 @@ import {
   buildProductionResidentSelectionContract,
   buildProductionResidentWorksetContract
 } from './common_4dgs_production_frame_data_contracts.js';
+import {continuousSelection,continuousCheck} from './common_4dgs_continuous_contract.js';
+const continuousWorksets=new WeakMap();
+
+export function selectContinuousWorkset({raw,device,selection,start,count}) {
+  continuousCheck(JSON.stringify(selection)===JSON.stringify(continuousSelection(raw.N,selection?.stride,selection?.maxVisible))&&
+    Number.isSafeInteger(start)&&start>=0&&Number.isSafeInteger(count)&&count>0&&start+count<=selection.candidateCount&&
+    count<=resolveResourceCapacityRecords(device),'workset-range');
+  const candidateIndices=Uint32Array.from({length:count},(_,i)=>(start+i)*selection.stride);
+  const resourceIdentity=`continuous-workset-${nextWorksetResourceIdentity++}`;
+  const workset={candidateIndices,rawXyzOpacity:buildPackedRawXyzOpacity(raw,candidateIndices),
+    contract:Object.freeze({resourceIdentity,residentWorksetReady:true,sceneRecordCount:raw.N,
+      candidateOrdinalStart:start,selection,selectionPolicy:'continuous-stride-v1'})};
+  continuousWorksets.set(workset,{raw,device,indices:candidateIndices,packed:workset.rawXyzOpacity,start,count,selection});
+  return workset;
+}
+export function assertContinuousWorkset(workset,raw,device) {
+  const a=continuousWorksets.get(workset);
+  continuousCheck(a&&a.raw===raw&&a.device===device&&workset.candidateIndices===a.indices&&workset.rawXyzOpacity===a.packed&&
+    workset.contract.selection===a.selection&&workset.contract.candidateOrdinalStart===a.start&&
+    a.indices.length===a.count&&a.indices.every((v,i)=>v===(a.start+i)*a.selection.stride),'workset-provenance');
+  return a;
+}
 
 const ESTIMATED_PRODUCTION_GPU_BYTES_PER_RECORD = 256;
 const worksetCache = new WeakMap();

@@ -6,6 +6,7 @@ export function createViewerPlayback({
   getTimeRange,
   requestNextFrame,
   onPlaybackStateChange = null,
+  afterControlsUpdate = null,
   playbackSpeed = 2.0
 }) {
   let playing = false;
@@ -75,6 +76,8 @@ export function createViewerPlayback({
     if (activeControls && typeof activeControls.update === 'function') {
       activeControls.update();
     }
+
+    if (typeof afterControlsUpdate === 'function') afterControlsUpdate();
 
     requestNextFrame(animate);
   }

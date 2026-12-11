@@ -1,4 +1,5 @@
 import {FULL_MANUAL_FRAME,MANUAL_FRAME_KEYS} from './common_4dgs_full_manual_contract.js';
+import {CONTINUOUS_FRAME,CONTINUOUS_FRAME_KEYS} from './common_4dgs_continuous_contract.js';
 const PRESENTATION_CAPTURE_ORIENTATION_CONTRACT = Object.freeze({
   schemaVersion: 'phase3-webgpu-presentation-capture-orientation-v1',
   productionTextureOrigin: 'texture-memory-top-left',
@@ -112,8 +113,13 @@ export function summarizeWebGpuPresentationFrameIdentity({
   cameraIdentity = null,
   cameraRevision = null,
   controlsGeneration = null,
-  frameIdentitySchema=null,manualInputIdentity=null,selectedTime=null,effectiveTime=null,inputGeneration=null
+  frameIdentitySchema=null,manualInputIdentity=null,continuousInputIdentity=null,selectedTime=null,effectiveTime=null,inputGeneration=null,
+  nativeOutputWidth=null,nativeOutputHeight=null,presentationWidth=null,presentationHeight=null,presentationFilter=null,loadGeneration=null
 } = {}) {
+  if(frameIdentitySchema===CONTINUOUS_FRAME)return {frameIdentitySchema,generation,frameHash,continuousInputIdentity,cameraMode,cameraIdentity,
+    selectedTime,effectiveTime,inputGeneration,cameraRevision,controlsGeneration,compositingMathVersion,compositingMode,
+    compositingRequestIdentity,compositingPurpose,compositingScopeIdentity,outputWidth,outputHeight,
+    nativeOutputWidth,nativeOutputHeight,presentationWidth,presentationHeight,presentationFilter,loadGeneration};
   if(frameIdentitySchema!==null) {
     if(frameIdentitySchema!==FULL_MANUAL_FRAME)throw Error('presentation:unknown-manual-frame');
     return {frameIdentitySchema,generation,frameHash,manualInputIdentity,cameraMode,cameraIdentity,
@@ -166,7 +172,7 @@ export function compareWebGpuPresentationFrameIdentity(a = {}, b = {}, options =
   if(a?.frameIdentitySchema!=null||b?.frameIdentitySchema!=null||
     a?.compositingPurpose==='manual-full'||b?.compositingPurpose==='manual-full') {
     const generation=keys.includes('generation');
-    keys=[...MANUAL_FRAME_KEYS,...(generation?['generation']:[])];
+    keys=[...(a?.frameIdentitySchema===CONTINUOUS_FRAME||b?.frameIdentitySchema===CONTINUOUS_FRAME?CONTINUOUS_FRAME_KEYS:MANUAL_FRAME_KEYS),...(generation?['generation']:[])];
   }
   const mismatchedKeys = keys.filter((key) => {
     const left = a?.[key] ?? null;

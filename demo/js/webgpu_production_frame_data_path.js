@@ -1,4 +1,5 @@
 import {isFullManualScene,validateFullManualFrame} from './common_4dgs_full_manual.js';
+import {isContinuousScene,validateContinuousFrame} from './common_4dgs_continuous.js';
 import { runFullSceneFrame } from './webgpu_full_scene_frame.js';
 import { isFullAdoptedScene } from './common_4dgs_normal_on.js';
 import { releaseSubmittedFrameResources } from './webgpu_submission_cleanup.js';
@@ -45,6 +46,25 @@ export const NATIVE_WEBGPU_PRODUCTION_FRAME_DATA_PATH_MODE =
 const deviceCache = new WeakMap();
 const probeCanvases = new WeakSet();
 const productionCanvases = new WeakSet();
+const timestampSessions = new WeakMap();
+
+// Explicitly called before the first production acquisition, never by probes.
+export function optInProductionTimestamps(canvas,session) {
+  if(!canvas||!session||typeof session!=='object'||probeCanvases.has(canvas)||timestampSessions.has(canvas))
+    throw Error('production-timestamp:session');
+  const cached=deviceCache.get(canvas);
+  const entry={session,started:productionCanvases.has(canvas),resource:cached??null,failure:null,
+    capability:{requested:false,adapterSupported:cached?.adapter?.features?.has('timestamp-query')===true,
+      deviceEnabled:cached?.device?.features?.has('timestamp-query')===true,
+      deviceIdentity:crypto.randomUUID(),sessionIdentity:crypto.randomUUID(),status:cached?'cached-device-unavailable':'not-created'}};
+  timestampSessions.set(canvas,entry);
+  return structuredClone(entry.capability);
+}
+export function productionTimestampResource(canvas,session) {
+  const entry=timestampSessions.get(canvas);
+  if(!entry||entry.session!==session)return null;
+  return {device:entry.resource?.device??null,session:entry.session,capability:structuredClone(entry.capability)};
+}
 
 // Explicit future probe entry only; never a Viewer render-loop branch. A probe
 // claims a fresh canvas and uses the same private production device/loss owner.
@@ -62,13 +82,26 @@ export async function createNormalOutputDiagnostic({token,prepared,canvas,execut
 async function acquireProductionDevice(viewerCanvasState) {
   const canvas = viewerCanvasState?.canvas ?? null;
   if(canvas)productionCanvases.add(canvas);
+  const observation=canvas&&!probeCanvases.has(canvas)?timestampSessions.get(canvas):null;
+  if(observation?.failure)throw observation.failure;
+  if(observation?.resource)return observation.resource; // Never replace a measured device after loss.
   const cached = canvas ? deviceCache.get(canvas) : null;
   if (cached && cached.lost !== true) return cached;
   if (typeof navigator === 'undefined' || !navigator.gpu) return null;
   const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) return null;
-  const device = await adapter.requestDevice();
+  let device;
+  if(observation&&!observation.started){
+    observation.started=true;
+    observation.capability.adapterSupported=adapter.features?.has('timestamp-query')===true;
+    observation.capability.requested=observation.capability.adapterSupported;
+    try {device=observation.capability.requested?await adapter.requestDevice({requiredFeatures:['timestamp-query']}):await adapter.requestDevice();}
+    catch(error){observation.failure=error;observation.capability.status='device-request-failed';throw error;}
+    observation.capability.deviceEnabled=device.features?.has('timestamp-query')===true;
+    observation.capability.status=observation.capability.deviceEnabled&&observation.capability.requested?'enabled':'feature-unavailable';
+  }else device=await adapter.requestDevice();
   const resource = { adapter, device, lost: false };
+  if(observation)observation.resource=resource;
   if (canvas) {
     deviceCache.set(canvas, resource);
     if (device.lost && typeof device.lost.then === 'function') {
@@ -121,8 +154,8 @@ export async function runNativeWebGpuProductionFrameDataPath({
   const renderScale = Number.isFinite(buildConfig?.renderScale)
     ? Number(buildConfig.renderScale)
     : 1;
-  const renderW = Math.max(1, Math.round(canvasWidth * renderScale));
-  const renderH = Math.max(1, Math.round(canvasHeight * renderScale));
+  const renderW = Math.max(1, Math.round(canvasWidth * (isContinuousScene(raw)?1:renderScale)));
+  const renderH = Math.max(1, Math.round(canvasHeight * (isContinuousScene(raw)?1:renderScale)));
   const sx = canvasWidth / renderW;
   const sy = canvasHeight / renderH;
   const projectionContract = buildWebGpuProjectionContract({
@@ -138,7 +171,9 @@ export async function runNativeWebGpuProductionFrameDataPath({
   try {
     const input={raw,buildConfig,projectionData:projectionContract.data,canvasWidth,canvasHeight,
       productionResidentSelectionRequest,backgroundGray:viewerCanvasState?.backgroundGray};
-    if(isFullManualScene(raw)) {
+    if(isContinuousScene(raw)) {
+      adoptedBundle=validateContinuousFrame(input,interactiveScope);
+    } else if(isFullManualScene(raw)) {
       adoptedBundle=validateFullManualFrame(input,interactiveScope);
     } else if(isInteractiveAdoptedScene(raw)) {
       adoptedBundle=validateInteractiveFrame(input,interactiveScope);

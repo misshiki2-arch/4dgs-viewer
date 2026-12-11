@@ -1,4 +1,4 @@
-> **Current project status:** Phase 2 is closed and Phase 3 Step118 is complete. The canonical current-state record, including Step118 claims and non-claims, is [docs/phase3_current_state.md](docs/phase3_current_state.md). Historical status or future-work wording below must not be used by itself to select the next implementation step.
+> **Current project status (2026-12-11 JST)** — Phase 2 is closed. Steps122–126 are complete within their accepted scopes. The user accepted the Step127 and revised Phase 3 closure results. The closure record is being synchronized, with document review, research Git and progress reporting still pending. Usable ordinary operation and playback remain goals for Phase 3.5. See the [current-state record](docs/phase3_current_state.md#step127-migration-reassessment) and the [Phase 3.5 plan](docs/phase3_5_webgpu_redesign_plan.md).
 
 # 4dgs-viewer
 
@@ -28,23 +28,24 @@ Development is organized in phases:
 - **Phase 2**: WebGL2 fixed-record validation, packed-like dry-run validation,
   and a clear boundary check for what WebGL2 can do naturally versus what
   should not be forced into it. This phase is complete.
-- **Phase 3**: current phase. Work has moved into a WebGPU backend prototype so
-  the project can progress toward a realtime 4DGS viewer with more of the core
-  pipeline on the GPU.
+- **Phase 3**: the accepted closure reference covers correct WebGPU rendering,
+  bounded manual operation and same-generation saving under adopted conditions,
+  with verified constraints and cause analysis. Completion processing is underway.
+- **Phase 3.5**: redesign the ordinary WebGPU rendering path to make operation
+  and playback usable. Implementation and comparative performance runs depend on
+  the cross-Step cleanup specified in the [Phase 3.5 plan](docs/phase3_5_webgpu_redesign_plan.md#phase35-start).
+- **Phase 4**: improve speed, quality, resource efficiency and scale once the
+  Phase 3.5 foundation is established. LoD, streaming, out-of-core processing and
+  compression remain subject to their existing necessity and acceptance criteria.
+- **Phase 5**: scientific visualization of directly converted data; see the
+  [approved planning scope](docs/phase4_and_later_scalability_design.md#viewer-phase5-scientific-visualization).
 
-At the moment, the WebGPU path is still a **prototype / validation backend**.
-It is not yet the finished normal viewer path.
-
-The following are still future work:
-
-- a production WebGPU renderer
-- GPU sort / compaction
-- tile-list generation
-- display connection from validated records into the final rendering path
-
-In short: the project has already gone beyond an initial browser demo, but it
-is still in the middle of backend and validation work rather than at a finished
-viewer release.
+Normal WebGPU presentation, ordering/composition and explicit same-generation saving
+have been accepted for adopted B's full 3,248,901 points within the fixed and finite
+manual camera/time scopes of Steps125–126. Step127 connected continuous input,
+playback and quality controls within a limited scope, with verified saving.
+Responsiveness remains below the usability goal. The [closure record](docs/phase3_current_state.md#step127-closure-conditions)
+covers the accepted reference results, remaining work and handoff to Phase 3.5.
 
 ## Repository structure
 

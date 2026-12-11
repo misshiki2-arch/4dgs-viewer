@@ -1,4 +1,5 @@
 import { createFrameResourceOwner } from './webgpu_submission_cleanup.js';
+import {assertContinuousWorkset} from './webgpu_production_workset_owner.js';
 // Private provenance is issued by the evaluator that actually consumed the
 // arrays. Coverage alone cannot detect equal-sized source-interval swaps.
 const stateWorksets = new WeakMap();
@@ -10,7 +11,7 @@ export function assertProductionStateWorkset(resources, workset, device, raw) {
       resources.sourceWorksetResourceIdentity !== origin.identity ||
       resources.statePositionBuffer !== origin.buffers[0] || resources.renderAttributeBuffer !== origin.buffers[1] ||
       resources.footprintPayloadBuffer !== origin.buffers[2] ||
-      !workset.candidateIndices.every((v,i)=>v===origin.start+i))
+      !workset.candidateIndices.every((v,i)=>v===origin.start+i*(origin.stride??1)))
     throw Error('full-scene:state-workset-binding');
   return origin;
 }
@@ -291,7 +292,8 @@ export async function buildWebGpu4DStatePositionsForCandidates({
   const productionGpuOnly = readbackPolicy === 'none';
   if (sourceWorkset && (sourceWorkset.candidateIndices !== candidateIndices || sourceWorkset.rawXyzOpacity !== rawXyzOpacity ||
       sourceWorkset.contract.resourceIdentity !== sourceWorksetResourceIdentity ||
-      !candidateIndices.every((v,i)=>v===candidateIndices[0]+i))) throw Error('full-scene:evaluator-workset');
+      !candidateIndices.every((v,i)=>v===candidateIndices[0]+i*(sourceWorkset.contract.selection?.stride??1)))) throw Error('full-scene:evaluator-workset');
+  if(sourceWorkset?.contract.selection)assertContinuousWorkset(sourceWorkset,raw,device);
   const populationSemanticDiagnosticEnabled =
     populationSemanticDiagnostic === true && !productionGpuOnly;
   const count = candidateIndices?.length ?? 0;
@@ -963,7 +965,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     };
     if (sourceWorkset && result.gpuResources) stateWorksets.set(result.gpuResources, {
       workset:sourceWorkset, raw, device, indices:candidateIndices, packed:rawXyzOpacity,
-      identity:sourceWorksetResourceIdentity, start:candidateIndices[0], count,
+      identity:sourceWorksetResourceIdentity, start:candidateIndices[0], count,stride:sourceWorkset.contract.selection?.stride??1,
       buffers:[outputBuffer,attributeOutputBuffer,footprintOutputBuffer]
     });
     if (result.gpuResources) owner.detach([outputBuffer, attributeOutputBuffer, footprintOutputBuffer]);

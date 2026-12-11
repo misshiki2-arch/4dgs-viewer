@@ -1,3 +1,4 @@
+import {continuousDetailSink} from './common_4dgs_continuous_detail.js';
 import { createFrameResourceOwner } from './webgpu_submission_cleanup.js';
 import { tileInputReadWgsl, tileInputReadLayout, tileInputReadBinding } from './webgpu_tile_input_storage.js';
 import { assertFullTileInput, markFullCoverageCompleted } from './webgpu_full_tile_input.js';
@@ -92,8 +93,9 @@ export async function buildWebGpuGpuOwnedTileListLayout({
   canvasHeight,
   tileSize = 16,
   sourceTileAwareRenderInputContract = null,
-  keepGpuResources = false
+  keepGpuResources = false, detail = null
 } = {}) {
+  detail=continuousDetailSink(detail);detail?.start('layoutIssue');
   const samples = Array.isArray(visibleSamples) ? visibleSamples : [];
   if(tileInputResource?.texture)assertFullTileInput(tileInputResource,device);
   const inputTexture=tileInputResource?.texture??null;
@@ -472,7 +474,9 @@ fn scatterReferences(@builtin(global_invocation_id) id: vec3u) {
   };
   // Scratch must finish before ownership transfer/global sort allocation. This
   // is a queue boundary, not scene-dependent CPU readback.
+  detail?.end('layoutIssue');detail?.start('layoutWait');
   await device.queue.onSubmittedWorkDone();
+  detail?.end('layoutWait');detail?.start('layoutFinish');
   owner.completed();
   if(inputTexture)markFullCoverageCompleted(tileInputResource,device);
   await owner.checkErrors();
@@ -482,8 +486,10 @@ fn scatterReferences(@builtin(global_invocation_id) id: vec3u) {
       executionPlanResources.planBuffer, executionPlanResources.compositorIndirectBuffer]);
     result.gpuResources.transientBuffers = [];
   }
+  detail?.layout(result.gpuResources?.boundedExecutionContract);
   return result;
   } catch (error) { failure = error; throw error; } finally {
     await owner.release(failure);
+    detail?.end('layoutFinish');
   }
 }
