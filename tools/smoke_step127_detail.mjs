@@ -41,7 +41,7 @@ async function run({enabled=true,refs=1,max=2,scale=.333,fault=null,badClock=fal
   cameraIdentity:digest(captured.binding.camera),inputIdentity:digest(captured.binding),binding:copy(captured.binding)};
  if(saveExpected)await writeFile(out+'/expected.json',JSON.stringify({captured,metadata,request:expectedRequest,naming:{work:'step127-detail-cpu',run:1}},null,2)+'\n',{flag:'wx'});
  if(enabled)detail.armContinuousDetail(captured,metadata);
- const latency=lat.createContinuousLatency(op,frame);if(badClock)latency.detail=detail.createContinuousDetail(captured,metadata,()=>NaN);
+ const latency=lat.createContinuousLatency(op,frame,undefined,enabled?detail:null);if(badClock)latency.detail=detail.createContinuousDetail(captured,metadata,()=>NaN);
  const token=await s.latch(frame.requestIdentity,op);assert.deepEqual(copy(token.request),expectedRequest);latency.bind(token);if(badClock)latency.detail.bind(token);
  const t=transport({references:refs}),ob=instrumentFullTransport(t);installPngDom(t.hooks);
  // External transport trace, not a product queue/device proxy.

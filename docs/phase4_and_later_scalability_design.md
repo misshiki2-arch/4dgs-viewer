@@ -1,7 +1,10 @@
 # Phase 4以降のscalability・streaming・科学可視化設計
 
-更新日: 2026-12-11 JST（Phase 3の終了成果受入れとPhase 3.5以降の依存を同期）
+更新日: 2026-12-17 JST（運用の適用範囲を明記。将来の技術計画は維持）
 状態: 将来設計。§3.3のPhase 5名称・責務・評価範囲は計画として承認済みで、具体手段・外部方式は将来候補。現在の作業範囲とfreezeは[現在地正本§29](phase3_current_state.md#step127-migration-reassessment)に従う。本書はPhase 4・5開始、一般freeze解除、新Step、実装、外部方式の採用を認可しない。
+
+Phase 4・5はそれぞれ[Viewer共通規則](governance/viewer-rules-ja.md)を継承し、[Viewerの失敗例](governance/viewer-failure-cases-ja.md)を参照する。
+技術的な依存があっても、[Phase 3.5の実機委任・直接転送の試行とPDCAの設定](governance/phase35-rules-ja.md)や実行枠は自動継承しない。各Phaseの採用設定はその対象と承認範囲で判断する。
 
 ## 1. この文書の目的
 
@@ -69,14 +72,23 @@ image-to-3D生成は、Viewerのscalability責務とは別である。
 <a id="viewer-phase-boundary"></a>
 ## 3. 最重要のPhase境界
 
-採用条件のWebGPU描画・有限な手動操作・同世代保存と、通常経路の制約・原因分析は、Step127と範囲変更後のPhase 3の終了成果として2026-12-11 JSTに受入れ済み。現在は終了記録の文書同期・完了処理中である。通常操作・連続再生の実用性は未達である。 [現在地§29](phase3_current_state.md#step127-migration-reassessment)
+Step127と範囲変更後のPhase 3は、採用条件のWebGPU描画・有限な手動操作・同世代保存、通常経路の制約・原因分析を参照成果として2026-12-11 JSTに完了した。Phase 3では通常操作・連続再生の実用性が未達だった。 [現在地§29](phase3_current_state.md#step127-migration-reassessment)
 
-[Phase 3.5](phase3_5_webgpu_redesign_plan.md)は、WebGL2のCPU依存・GPU処理とデータ受渡しの制約を解消するという当初目的の残りを引き受ける。入力・scene資源から提示・保存まで通常経路を再設計し、操作・再生を利用可能にする。sort、culling、residencyなど通常経路の成立に必要な構成変更は、その技術名にかかわらずPhase 3.5の責務である。
+[Phase 3.5](phase3_5_webgpu_redesign_plan.md)は、入力・scene資源から提示・保存まで通常経路を再設計し、事前に定める機器・データ規模・品質の対応範囲で利用可能な基盤を成立させる。品質を調整しても通常利用を妨げる主要な構造問題はPhase 3.5で検証・是正する。
 
-Phase 4はPhase 3.5で成立した基盤上のLoD、streaming、out-of-core、圧縮と追加最適化を扱う。追加の速度・画質・資源効率・処理規模の改善には既存の必要性・近似誤差・資源評価と実装認可を適用する。Phase 5の表示・照会等は、その基盤と必要な規模対応を前提に、直接変換側とinterfaceを合意して進める。実効条件をそろえた通常経路の評価はPhase 3.5計画、全点の正しさと近似の境界は以下に従う。
+2026-12-18 JST、本人は[Phase 3.5 Step1](phase3_current_state.md#phase35-accepted)の機能を採用B・研究席・指定品質の範囲で受け入れた。開発入口の通常Fは真の4D評価・固定Radix下位処理・固定混合を使う。§9.8の未採用表記は当時の調査記録である。Step1での採用範囲は固定版の下位処理に限る。[Step2](phase3_5_webgpu_redesign_plan.md#phase35-cleanup)は標準入口への移行と最終整理を担い、未着手。
+
+Phase 4はその基盤上のLoD、streaming、out-of-core、圧縮と追加最適化により、扱える規模・品質・効率を広げる。既存の必要性・近似誤差・資源評価と実装認可を適用する。Phase 5の表示・照会等は、その基盤と必要な規模対応を前提に、直接変換側とinterfaceを合意して進める。 [通常経路の評価](phase3_5_webgpu_redesign_plan.md#phase35-evaluation)
+
+**規模を広げるときの基準。** [起動・待ち・規模の調査](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-investigation7/step1-investigation7-report.md#L127)では、正式再生の最大可視6,674件と、実GPUで30,001件から30,000件を採用した境界試料を区別した。常時3万件・高被覆での性能は未実証。時間評価・投影の候補数、採用数と重なり、解像度、単一bindingがどの程度制約するかを必要な入力・品質に沿って判断する。
+
+- 現行はstride 8の常駐母列、上限30,000の配列・shader、固定面寸法を使う。stride 1、より大きな入力・上限・解像度への拡張はUIだけでは実現できない。母列、容量と発行、面・保存寸法、device limitを一体で見直し、分割時も元行順の選別・大域深度順・合成を保つ。
+- [論理量の算式](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-investigation7/step1-investigation7-report.md#L155)で現行の定常GPU資源は64,300,888 B。採用Bを同配置で全行化する仮定では係数だけで311,894,496 Bとなり、V24で確認した単一storage binding 128 MiB・単一buffer 256 MiBを超える。実VRAM消費、未測定の速度、out-of-coreの必然性までは導けない。
+
+[三つの境界](phase3_5_webgpu_redesign_plan.md#phase35-inputs)は時刻評価と3D断面、描画番号と入力版・時点・元レコード、表示面と実表示状態を結ぶ。採用Bの元行から物理粒子IDを推定しない。SPH物理量の妥当性は未検証で、Phase 5の属性表示・照会は未実装である。LoD・streaming等は必要性に応じて判断する。
 
 <a id="viewer-exact-full-scene-gate"></a>
-### 3.1 Phase 3終了前に必要なexact full-scene gate
+### 3.1 Phase 3の参照成果とexact full-scene gate
 
 本節制定時のproduction resident worksetは一つの連続rangeを選択し、device capacityを
 超えるrecordを明示的なnon-resident recordとして扱っていた。そのbounded ownershipだけでは

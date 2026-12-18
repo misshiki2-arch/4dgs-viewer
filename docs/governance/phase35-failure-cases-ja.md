@@ -1,0 +1,76 @@
+# Phase 3.5 Step1の失敗例
+
+[共通の原因・質問](../../../4dgs-development-governance/ADVISOR_FAILURE_PREVENTION_CHECKLIST_JA.md) → [Viewerでの判断](viewer-failure-cases-ja.md) → 本書。
+[適用規則](phase35-rules-ja.md)の下で参照する。各事例の原本は当時の版と条件を保つ。以下の反省は文書に反映したが、対処案の採用や再発防止の実証は別に扱う。
+
+<a id="p35-comparison"></a>
+## F02／E7　何の差を測ったか
+
+[Viewerでの比較の意味](viewer-failure-cases-ja.md#viewer-comparison)を、初回表示と方式選定に当てはめる。
+
+- **復像の原因。** [V13](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation13/step1-validation13-advisor-result-review.md)は値の取得と診断書込みが同時に変わったため、像が戻っても原因を一方に帰せなかった。[V17](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation17/step1-validation17-advisor-result-review.md)では診断なしの対で記述子8語の先行保持が効き、診断ありの別対で要求側7語の先行保持は効かなかった。観測を含め対の中で何だけが違うか。[Fix9](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-fix9/step1-fix9-advisor-result-review.md)に前者を反映済み。対をまたぐ優劣や処理系内部の原因は未確定。
+- **後段を選ぶ根拠。** [Design24のレビュー](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design24/step1-design24-advisor-result-review.md)は、固定混合が寄与前打切りを一般には再現できないという3層の反例から、実入力で比べる前に互換合成を推した。反例から採用Bでの像・動きへの影響は分からず、旧構成の片側の時間から新構成の速度も決められない。どの差なら推奨が変わるか。[Design25の改訂](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design25/step1-design25-advisor-comparison-policy.md)と[再レビュー](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design25/step1-design25-advisor-result-review.md)を経て、同じ整列済み列の後段比較と同じ操作に対する追従・停止・保存の比較を[主計画§4](../phase3_5_webgpu_redesign_plan.md#phase35-options)へ反映。[V22](../phase3_current_state.md#phase35-v22)の比較後、Design27方針反映でFを選定した。後段時間だけで通常利用の優劣は決まらず、[統合後の結果](../phase3_current_state.md#phase35-f-results)のうちV24では連続操作を判定できず、[V27の区間別照合](../phase3_current_state.md#phase35-v27)で指定条件の実用性を確認した。
+
+<a id="p35-evidence"></a>
+## F05／E3・E9　取得前の判定で失ったもの
+
+[画面・確定・保存の区別](viewer-failure-cases-ja.md#viewer-evidence)を基に、認可内の独立した記録を残す場面を考える。
+
+| 範囲と誤った判断 | 証拠と次に問うこと | 反映先・状態 |
+| --- | --- | --- |
+| 初回の内部拒否から撮影も打ち切った | [V8](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation8/step1-validation8-advisor-result-review.md)は画面を失い、黒かも不明。保存できないときでも画面は安全に撮れるか | [取得原則](../viewer_real_device_validation.md#viewer-evidence-first)に反映。失った像は不明のまま |
+| 片側の終了通知を共通の異常と扱った | [V10](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation10/step1-validation10-advisor-result-review.md)はRadixの破棄通知後に終了照合とWebSplatterの開始判断を失った。解放予定と先行喪失を区別できるか。次の独立系列に所有競合や共通制御の危険があるか | [Design8の見直し](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design8/step1-design8-advisor-result-review.md)を取得原則に反映。通知原因は未確定、両版比較は不成立 |
+| 画像の位置検査を次の操作の前提にした | [V18](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation18/step1-validation18-advisor-result-review.md)は初回PNG保全後、標識の整数位置検査で止まり、再描画と保存を失った。画面だけ旧世代の場合と、内部も旧世代で保存できない場合を分けたか | [Design17](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design17/step1-design17-advisor-result-review.md)・[Fix10](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-fix10/step1-fix10-advisor-result-review.md)で取得と判定を分離。上位計画と現在地が接続前のまま残った同期漏れも[DocSync2](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-docsync2/step1-docsync2-report.md)で是正。V18の欠測は維持 |
+| 評価の一部を他の照合の前提にした | [V22のレビュー](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation22/step1-validation22-advisor-result-review.md)では事前表との差で固定readerの保存照合は0対。予定との差と実入力間の差、最終保存元の一致を別に確かめられるか | [独立照合](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation22/step1-validation22-report.md)で保存12対を確認。固定判定は保留のまま。追加取得・判定緩和なし |
+| 撮影を重ね、最後の画面を失った | [V25](../phase3_current_state.md#phase35-v25)は停止時の撮影がwrite 421から422をまたぎ、その途中で最終撮影を見送った。追加ページ通知はその後。通常JSON・PNGは各1件残った | [最小確認](../viewer_real_device_validation.md#viewer-step1-selected)では通常保存を先に発行し、代替を含め撮影は最大1回。保存対と画面の比較可否を分ける |
+
+<a id="p35-focus"></a>
+## F01・F02／E8　全件注視点を初回描画の前提にした
+
+**対象は採用Bで最初の像を見て操作を始めるまで。** 旧距離を厳密に再現するための全件処理を先に固定し、CPUとGPUのどちらで計算するかを比較した。[Design26 §2](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design26/step1-design26-advisor-overall-policy.md)の再集計ではV22の共通準備約23秒のうち14.645〜15.371秒が全件注視点の区間だった。固定した位置・向き・投影で描く初期像と、周回やパンの尺度に使う距離の依存が違う。観測区間の全てが短縮できるとは言えない。
+
+**次の問い**　[Step123の軸選択](viewer-failure-cases-ja.md#viewer-orbit)と同様に、初期像、最初の操作、旧姿勢の再現のどこでその値が要るか。[主計画§2](../phase3_5_webgpu_redesign_plan.md#phase35-inputs)へ初提示と操作距離の分離を反映した。全件規則は旧参照用とした。当時未定だった方式は[通常Fへの統合と実測](../phase3_current_state.md#phase35-f-results)で初提示後の距離適用まで確認した。[V28後の本人所見](../phase3_current_state.md#phase35-v28)は操作感を含む。初期画像や距離だけで判断しない。
+
+<a id="p35-input"></a>
+## F01・F02　163経路を残し、次も4件・2件から考えた
+
+**対象は通常の場面読込み。** [Design26 §3.1](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design26/step1-design26-advisor-overall-policy.md)では全件注視点の必然性を問い直した後も、比較版の163入力経路と検証範囲を通常利用にも残す案を示した。[Design27 §6・9](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design27/step1-design27-advisor-overall-design.md)によると、うち140件は参照PNG・NPY。さらに見直しの途中でも既存ファイル数から4件・2件と先に決めた。件数を減らしても、どの値が利用に必要かを確かめなければ同じ誤りが残る。
+
+**次の問い**　場面を解釈して指定時刻・視点で描く情報と、旧実験の完全性を示す情報は何か。配置やファイル数を変えても必要な値を説明できるか。入力の由来と再現の証拠は保全する。[通常入力の見直し](../phase3_current_state.md#phase35-next)を正式方針へ反映した。ファイル数を固定せず必要な情報から入力を決める。当時未実装だった読込みは[Implement14とV23・V24](../phase3_current_state.md#phase35-f-results)へ進んだ。起動条件・観測負担の違いを残す。 [起動の再検討](../phase3_current_state.md#phase35-limits)でも、待受後の外側2,053 msと、端末照合・配信準備を含む開始からの時間を分けた。
+
+<a id="p35-dependencies"></a>
+## F02／E9　通常経路と証明処理の依存を見落とした
+
+**対象は入力から提示・同世代保存まで。** 比較で共通にした条件を通常利用にも必要と考え、検査結果を消費する後段を十分追わなかった。[Design27 §7〜10](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design27/step1-design27-advisor-overall-design.md)は当時の開発入口の全属性配列、毎要求のダイジェスト、面選択の証明語や保存時の検算と、隔離比較版の順位再検査・履歴を区別している。検査を単に外すと場面作成や提示・保存が成立しない箇所がある。両方式に共通の負担はF/C差から測れない。
+
+**次の問い**　評価器や正解資料がなければ、開く・動かす・止める・保存する操作のどれが、どの値を失って成立しなくなるか。資源の所有・有効世代や実計算に要る情報と、記録・事後検算に要る情報を分けたか。検査の成功を仮定して通す案も避ける。
+[相談役の設計手順](../../../4dgs-development-governance/10_DESKTOP_ADVISOR_COMMAND_DESIGN_RULES_JA.md#adv-design-03)と本書へ判断の誤りを反映した。通常経路と検証の分離、保持済み保存の継続、Fの選定と旧式互換性の評価分離を[DocSync7](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-docsync7/step1-docsync7-report.md)で正式方針へ反映した。[統合後の証拠](../phase3_current_state.md#phase35-f-results)で実装・実測範囲を確認する。通常経路から監査を分離しても、研究時の取得で操作を妨げる問題が残った。
+
+<a id="p35-v24"></a>
+## F02／E9　V24で入力と原本回収が競合する可能性を見落とした
+
+[共通F02の問い](../../../4dgs-development-governance/ADVISOR_FAILURE_PREVENTION_CHECKLIST_JA.md#L27)・[E9](../../../4dgs-development-governance/ADVISOR_FAILURE_PREVENTION_CHECKLIST_JA.md#step-completion-support-review)から、Viewerの[支援の必要性](viewer-failure-cases-ja.md#viewer-support)と[表示・保存・取得の依存](viewer-failure-cases-ja.md#viewer-evidence)をたどる。
+
+**準備で何を見落としたか。** [V24準備レビュー§4・5](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation24/step1-validation24-preparation-advisor-result-review.md#L34)では、従来の観測量を引き継ぎ、何を省くと今回の判断が変わるかを確かめ切れなかった。40操作の模擬配線と単発の取得成功から、実時間で入力と回収が重なる間も独立に進むとは言えない。判定を描画に返さなくても、同じ実行時間や資源を奪い合う。
+
+**原本と処理が示す範囲。** [実機報告§5](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation24/step1-validation24-report.md#L147)・[§7](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation24/step1-validation24-report.md#L233)と[結果レビュー§5](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation24/step1-validation24-advisor-result-review.md#L58)を照合する。
+
+- 入力担当と同じNodeで、受信片ごとの同期書込みとflushに加えて、読戻し・組立も行った。ページ側では転送待ちの間にGPUの仕事量記録用の退避面が二つとも塞がり、未決着件数の上限で履歴が発番前に落ちた。受領済みの全片が一致し番号が連続しても、発番されなかった記録の完全性は証明できない。
+- マウス応答を直列に待ち、3件目の待ち上限で残りを打ち切った。待ちを終えた `Promise.race` は元の操作を取り消さず、停止後に実着した。[連続操作の欠測](../phase3_current_state.md#phase35-f-results)を描画停止と読み替えない。[比較の目的](#p35-comparison)が全世代の提示間隔・古さなら、可視面切替の部分列だけでは採取と公開を結べない。同期I/Oによる滞留は有力な仮説で、通信、OS、ページ負荷との寄与の内訳は未確定。
+
+**採用前に退けた条件。** [保存の依存](#p35-evidence)について、[V24報告の保存案](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation24/step1-validation24-report.md#L242)は、後から来る入力で保存元が変わらないと先に証明させようとした。[結果レビュー§7](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation24/step1-validation24-advisor-result-review.md#L85)では、押下時に実面と状態を確保し、遅着との対応は後で調べる扱いに戻した。さらに[Design29 v1](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design29/step1-design29-report.md)の次予定まで約100〜120 msで行別に打ち切る案と、最小確認でも生成Blobと通常ダウンロードを常に二重取得する案を、相談役が[採用前のレビュー](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design29/step1-design29-advisor-result-review.md#L19)で退けた。いずれも設計案への指摘で、実機で起きた障害には数えない。
+
+**次の問い**　通常出力だけでは何を判断できないか。入力側を止める処理、転送完了まで占有する資源、番号が付く前に失う情報はどれか。未決が残っても停止機会と押下時の対を守れるか。[主計画§2.1](../phase3_5_webgpu_redesign_plan.md#phase35-observation)・[検証設計§6.4](../viewer_real_device_validation.md#viewer-step1-selected)に[Design29 v2](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design29/step1-design29-report-v2.md)を反映した。文書の訂正だけでは時間的な独立や再発防止の効果を実証できない。
+
+**後続の確認。** [V27の原本と判定](../phase3_current_state.md#phase35-v27)では、計時列の転送を操作後に分け、全6回で再生中に40入力ずつ届いた。V24の欠測は残り、同期I/Oだけが原因とは確定していない。全期間で数えると保存後のボタンなし移動8件も入り、固定readerは全回で操作条件を確定できなかった。評価対象はどの時間区間か。追加分が姿勢・表示・要求に影響したか。全件を残し、実状態と区間別の再集計で判断した。
+
+同じ[V27の開始記録](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation27/step1-validation27-report.md#L13)では、認可時刻にミリ秒未満の端数があり、入口の規定と合わず、開始印の前に拒否された。発行者の訂正前は実機0枠、訂正後に1系列6枠を使用した。入口の呼出し、実機開始、取得の有効性を区別する。
+
+<a id="p35-v25"></a>
+## F02／E9　V25でページ数を元対象の有効性と取り違えた
+
+**実機で起きたこと。** [V25の結果レビュー](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation25/step1-validation25-advisor-result-review.md)では、JSONとPNGの通知の間に追加ページ通知があっても、40入力と通常保存対の記録は残った。終了直前にも次の操作を許せるか再確認したため、ページが2件あるだけで終了判定が不成立になった。終了値2と旧readerの否定値は残る一方、終了後の限定観測で残留はなかった。[最終撮影の欠測](#p35-evidence)はこれに先立つ別の問題である。
+
+**見落とした反例。** [旧模擬と接続の分析](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design30/step1-design30-report.md#L131)では追加通知を出してもページ一覧が1件のままで、通知の解除成功を期待していた。早い通知なら操作途中でも止まり得たが、V25でその中断は起きていない。[I16の模擬](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-implement16/step1-implement16-advisor-result-review.md)では2件が残っても元対象で進めた。逆に1件でも同じURLのまま文書が替われば、操作を引き継げない。[V26](../phase3_current_state.md#phase35-v26)では追加通知後も通常保存対、最終画面1枚、所有終了を確認した。実機で2ページが残っていたかは不明。撮影前後のUI差は事後判定に残した。
+
+**採用しなかった設計案。** [Design30のレビュー](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design30/step1-design30-advisor-result-review.md)では、操作後の撮影にも停止状態の証明を求める案を退けた。停止が不明なら時刻選択や保存を控える理由になるが、安全に撮れる画像まで失う理由にはならない。再生中かどうかや前後の状態が分からない画像も保全し、取得後に解釈する。停止の証明を求めたのは設計段階であり、V25の撮影見送りの原因ではない。

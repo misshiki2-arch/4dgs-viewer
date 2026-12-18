@@ -1,6 +1,3 @@
-import {armContinuousDetail,readContinuousDetail,resetContinuousDetail} from './common_4dgs_continuous_detail.js';
-import {createContinuousGpuObservation} from './webgpu_continuous_timestamp.js';
-import {optInProductionTimestamps,productionTimestampResource} from './webgpu_production_frame_data_path.js';
 import {CONTINUOUS_PROFILE} from './common_4dgs_continuous_contract.js';
 import {isContinuousScene,createContinuousSession} from './common_4dgs_continuous.js';
 import {createContinuousOperations} from './common_4dgs_continuous_operations.js';
@@ -230,15 +227,23 @@ let interactiveInputDelivery=null,interactiveRequest=null;
 let interactiveOperations=null,unbindInteractiveOperations=null,interactiveNormal=null,interactiveDiagnosis=null;
 let interactiveObserverResult=null;
 let interactiveLatency=null,interactiveLastObservation=null,fullManualUi=null;
-let continuousGpuObservation=null;
-function configureContinuousGpuObservation() {
-  if(continuousGpuObservation)throw Error('gpu-boundaries:already-configured');
-  const session=Object.freeze({});
-  const capability=optInProductionTimestamps(canvas,session);
-  continuousGpuObservation=createContinuousGpuObservation({session,
-    getResource:()=>productionTimestampResource(canvas,session),snapshot:()=>scheduler.getSynchronousSnapshot()});
-  return capability;
-}
+// The reference fragment is evaluated once at startup; changing it cannot arm a running viewer.
+const continuousDiagnostics = deterministicQueryState.adoptedProfile === CONTINUOUS_PROFILE &&
+  window.location.hash === '#continuous-diagnostics'
+  ? (await import('./viewer_continuous_diagnostics.js')).createContinuousDiagnostics(
+      canvas, () => scheduler.getSynchronousSnapshot())
+  : null;
+
+const phase35Entry = deterministicQueryState.adoptedProfile === CONTINUOUS_PROFILE &&
+  ['#phase35','#phase35-eval','#phase35-eval-on'].includes(window.location.hash)
+  ? await (await import('./phase35_entry.js')).createPhase35Entry({ui,canvas,document,storage:window.localStorage,
+      onNear:pose=>{
+        if(!interactiveOperations||interactiveOperations.state().phase!=='idle')throw Error('静止・確定後に設定してください');
+        camera.position.fromArray(pose.position);controls.target.fromArray(pose.target);camera.up.fromArray(pose.up);
+        camera.lookAt(controls.target);controls.update();submitInteractiveInput();interactiveOperations.commit('near-pose');
+      }})
+  : null;
+
 function observeInteractiveCamera() {
   if(interactiveSession?.profile===CONTINUOUS_PROFILE) {
     const s=interactiveOperations?.state()??{};
@@ -258,7 +263,7 @@ function submitInteractiveInput(updateError=null) {
     if(interactiveInputDelivery?.session===interactiveSession &&
         interactiveInputDelivery.revision===snapshot.revision &&
         interactiveInputDelivery.controlsGeneration===snapshot.controlsGeneration)return;
-    continuousGpuObservation?.input();
+    continuousDiagnostics?.gpu?.input();
     coverInteractiveInput(snapshot);
     // Pose validation alone never starts production.
   } catch(error) {
@@ -363,7 +368,10 @@ function installInteractiveOperations() {
   unbindInteractiveOperations=bindInteractiveOperations(controls,interactiveOperations);
 }
 function scheduleViewerInput() {
-  continuousGpuObservation?.input();
+  continuousDiagnostics?.gpu?.input();
+  if(interactiveSession?.phase35?.settingsChanged()){
+    interactiveOperations.commit('quality');return;
+  }
   if(interactiveSession?.profile===CONTINUOUS_PROFILE) {interactiveOperations?.sample('ui');return;}
   return scheduler.scheduleRender();
 }
@@ -371,14 +379,20 @@ async function renderContinuousFrame({schedulerFrameState}) {
   const operation=schedulerFrameState?.requestMetadata?.continuousOperation;
   if(!operation)return {schedulerDisposition:'superseded'};
   const session=interactiveSession,operations=interactiveOperations,frameRaw=raw,load=fileIO.getLoadGeneration();
-  const latency=createContinuousLatency(operation,schedulerFrameState);
+  const latency=createContinuousLatency(operation,schedulerFrameState,undefined,continuousDiagnostics?.detail);
   let failure=null,observationReceipt=null;
+  const evaluation=session.phase35?.evaluation?.admit(operation,schedulerFrameState.requestIdentity);
   try {
     const token=await session.latch(schedulerFrameState.requestIdentity,operation);
     assertCurrentInteractiveFrame(session,token,frameRaw,load);interactiveFrame=token;
     latestViewerConnectedSchedulerRuntimeState={schedulerFrameState:{...schedulerFrameState}};
+    if(session.phase35){
+      const result=await session.phase35.render(token,operations,evaluation);
+      assertCurrentInteractiveFrame(session,token,frameRaw,load);
+      latestRenderResult=result;return result;
+    }
     latency.bind(token);latency.mark('nativeEnteredAtMs');
-    latency.gpuObservation=continuousGpuObservation?.bind(token)??null;
+    if (continuousDiagnostics?.gpu) latency.gpuObservation=continuousDiagnostics.gpu.bind(token);
     const result=await runNativeWebGpuProductionFrameFromViewerState({normalObservation:true,latency,
       requestedWebGpuBackendMode:'webgpu-exclusive',allowViewerCanvasPresentation:true,enableViewerLoopHook:true});
     assertCurrentInteractiveFrame(session,token,frameRaw,load);
@@ -389,11 +403,12 @@ async function renderContinuousFrame({schedulerFrameState}) {
     latestRenderResult=result;return result;
   } catch(error) {failure=error;throw error;}
   finally {
+    evaluation?.settle(failure);
     // Required settlement is not delegated to scheduler observation callbacks.
     operations.settled(operation,failure);
     try{interactiveLastObservation=latency.finish(operations.state().last,failure);fullManualUi?.refresh();}catch{}
-    continuousGpuObservation?.appSettled({requestIdentity:schedulerFrameState.requestIdentity,
-      receipt:observationReceipt,host:interactiveLastObservation,detail:readContinuousDetail,error:failure});
+    continuousDiagnostics?.gpu?.appSettled({requestIdentity:schedulerFrameState.requestIdentity,
+      receipt:observationReceipt,host:interactiveLastObservation,detail:continuousDiagnostics.detail.readContinuousDetail,error:failure});
   }
 }
 async function renderCommittedInteractive({schedulerFrameState}) {
@@ -6719,6 +6734,7 @@ async function saveCurrentCanvasPng(options = {}) {
       throw Error('manual:capture-pending');
     observeInteractiveCamera();
     const session=interactiveSession,frameRaw=raw,load=fileIO.getLoadGeneration();
+    if(session.phase35)return session.phase35.save({naming:options.naming,download:options.download===false?null:downloadBlob});
     const save=interactiveSession.profile===CONTINUOUS_PROFILE?saveContinuousPresented:saveFullManualPresented;
     return save({session,naming:options.naming,executionKind:'webgpu',
       assertOwnerCurrent:()=>{
@@ -8026,7 +8042,6 @@ async function waitForFinalCanvasPresentationSteadyState(options = {}) {
 }
 
 function installViewerDebugApi() {
-  let observationCancelToken;
   const runPopulationAlignedSemanticComparison = () => {
     const productionEvaluationInputContract =
       latestRenderResult?.webgpuProductionFrameDataPathContract
@@ -8041,27 +8056,8 @@ function installViewerDebugApi() {
     getInteractiveCaptureRequest,
     observeInteractiveCurrent,
     getInteractiveOperationState,
-    armContinuousDetail,
-    readContinuousDetail,
-    configureContinuousGpuObservation,
-    prepareContinuousGpuObservation:(mode,metadata,cancelToken)=>{
-      const owner=continuousGpuObservation;
-      if(!owner)return;
-      const wasIdle=!owner.busy();
-      const prepared=owner.prepare(mode,metadata);
-      // Preparation claims the owner synchronously. A rejected competitor cannot replace its token.
-      if(wasIdle)observationCancelToken=owner.busy()?cancelToken:undefined;
-      return prepared;
-    },
-    cancelContinuousGpuObservation:cancelToken=>{
-      if(cancelToken===undefined||cancelToken!==observationCancelToken)return;
-      observationCancelToken=undefined;
-      continuousGpuObservation?.cancel();
-    },
-    armContinuousGpuObservation:captured=>continuousGpuObservation?.arm(captured),
-    readContinuousGpuObservation:()=>continuousGpuObservation?.read()??null,
-    waitContinuousGpuObservation:()=>continuousGpuObservation?.wait(),
-  getInteractiveRequestedInput: () => interactiveFrame ? structuredClone(interactiveFrame.request) : null,
+    ...continuousDiagnostics?.controls,
+    getInteractiveRequestedInput: () => interactiveFrame ? structuredClone(interactiveFrame.request) : null,
     getNormalStartupEvidence: () => structuredClone(normalInitialFrame),
     getNormalAdoptedScene: () => { currentNormalScope(); return currentNormalPublication() ? raw : null; },
     loadAdoptedBundle: (options) => fileIO.loadAdoptedBundle(options),
@@ -8332,7 +8328,7 @@ function bindSliderTextUpdates() {
     ['timeDurationSlider', 'timeDurationVal', 1]
   ].forEach(([sliderKey, valueKey, digits]) => {
     ui[sliderKey].addEventListener('input', () => {
-      continuousGpuObservation?.input();
+      continuousDiagnostics?.gpu?.input();
       ui[valueKey].textContent = Number(ui[sliderKey].value).toFixed(digits);
       if([FULL_MANUAL_PROFILE,CONTINUOUS_PROFILE].includes(interactiveSession?.profile)) {
         if(interactiveSession.profile===CONTINUOUS_PROFILE&&sliderKey!=='timeSlider'){scheduleViewerInput();return;}
@@ -8390,7 +8386,7 @@ const scheduler = createRenderScheduler({
     });
   },
   onScheduleRequest: (request) => {
-    continuousGpuObservation?.input();
+    continuousDiagnostics?.gpu?.input();
     captureAdmission.scheduled(request,raw,fileIO.getLoadGeneration());
     initialProductionPresentationRecorder.recordScheduleRequest(request);
   },
@@ -8409,7 +8405,7 @@ const scheduler = createRenderScheduler({
     else interactiveOperations?.flush();
     interactiveSession?.settledDisplay?.();
     fullManualUi?.refresh();
-    continuousGpuObservation?.schedulerSettled(schedulerFrameState.requestIdentity);
+    continuousDiagnostics?.gpu?.schedulerSettled(schedulerFrameState.requestIdentity);
   },
   onFrameStarted: (schedulerFrameState) => {
     initialProductionPresentationRecorder.recordFrameStarted(schedulerFrameState);
@@ -8458,7 +8454,7 @@ playback = createViewerPlayback({
   getTimeRange: () => ({ min: parseFloat(ui.timeSlider.min), max: parseFloat(ui.timeSlider.max) }),
   requestNextFrame: (cb) => requestAnimationFrame(cb),
   onPlaybackStateChange: () => {
-    continuousGpuObservation?.input();
+    continuousDiagnostics?.gpu?.input();
     if(interactiveSession?.profile===CONTINUOUS_PROFILE){interactiveOperations.setPlaying(playback.isPlaying());return;}
     scheduler.scheduleRender();
   },
@@ -8469,6 +8465,11 @@ const fileIO = createViewerFileIO({
   ui,
   parseArrayBuffer: (buf) => parseSplat4DV2(buf),
   onSceneLoaded: async (nextRaw, sourceMetadata = {}) => {
+    if(phase35Entry){
+      const generation=fileIO.getLoadGeneration();
+      await phase35Entry.begin();
+      if(fileIO.getLoadGeneration()!==generation)throw new InteractiveSuperseded('phase35-load');
+    }
     captureAdmission.reset();
     normalProduction = null;
     normalInitialFrame = null;
@@ -8477,15 +8478,20 @@ const fileIO = createViewerFileIO({
     fullManualUi?.dispose();fullManualUi=null;
     interactiveOperations?.dispose();unbindInteractiveOperations?.();interactiveOperations=null;
     interactiveNormal=null;interactiveSession=null;interactiveFrame=null;
-    interactiveLatency=null;interactiveLastObservation=null;resetContinuousDetail();continuousGpuObservation?.cancel();
+    interactiveLatency=null;interactiveLastObservation=null;continuousDiagnostics?.reset();
     if([INTERACTIVE_PROFILE,FULL_MANUAL_PROFILE,CONTINUOUS_PROFILE].includes(deterministicQueryState.adoptedProfile)) {
       const continuous=deterministicQueryState.adoptedProfile===CONTINUOUS_PROFILE;
       const manual=deterministicQueryState.adoptedProfile===FULL_MANUAL_PROFILE||continuous;
       if(!(continuous?isContinuousScene(raw):manual?isFullManualScene(raw):isInteractiveAdoptedScene(raw)))throw new Error('interactive:scene-replacement');
       const generation=fileIO.getLoadGeneration();
-      interactiveSession=manual?await (continuous?createContinuousSession:createFullManualSession)(raw,generation,{
+      const session=manual?await (continuous?createContinuousSession:createFullManualSession)(raw,generation,{
         isCurrent:()=>raw===nextRaw&&fileIO.getLoadGeneration()===generation
       }):createInteractiveSession(raw,generation);
+      if(phase35Entry){
+        await phase35Entry.attach({session,scene:generation,isCurrent:()=>raw===nextRaw&&fileIO.getLoadGeneration()===generation});
+        updateStaticUiText();
+      }
+      interactiveSession=session;
       resetInteractiveCamera();
       installInteractiveOperations();
       for(const key of ['playBtn','timeSlider','timeDurationSlider','splatScaleSlider','sigmaScaleSlider',
@@ -8493,7 +8499,7 @@ const fileIO = createViewerFileIO({
         'useRot4dCheck','useNativeRot4dCheck','useNativeMarginalCheck','forceSh3dCheck'])
         if(ui[key])ui[key].disabled=true;
       if(manual)fullManualUi=(continuous?bindContinuousUi:bindFullManualUi)({document,ui,session:interactiveSession,operations:interactiveOperations,
-        save:saveCurrentCanvasPng,onFailure:error=>{if(!(error instanceof InteractiveSuperseded)){
+        save:saveCurrentCanvasPng,onFailure:error=>{if(!interactiveSession?.phase35 && !(error instanceof InteractiveSuperseded)){
           interactiveSession.fail();interactiveOperations.fail(error);
         }}});
     }

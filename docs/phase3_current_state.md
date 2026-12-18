@@ -1,7 +1,8 @@
 # Phase 3 Current State
 
-更新基準: 2026-12-11 JST / Step122–126採用範囲完了・Step127と範囲変更後のPhase 3の終了成果を受入れ済み、完了処理中
-対象ブランチ: `phase3-webgpu-compute-prototype`
+更新基準 2026-12-18 JST。Step127と範囲変更後のPhase 3は参照成果の範囲で完了。**Phase 3.5 Step1は適用範囲と制約を前提に本人が機能受入れ済み。** 採用Bの開発入口で通常Fの利用を確認した。[三評価と本人確認](#phase35-validation-status)・[版と制約](#phase35-accepted)・[完了手続とStep2への引継ぎ](#phase35-step2)を参照。標準入口は旧rendererのまま。新規実機枠なし。
+現行の作業先: `/home/demo/work/GaussianSplats3D_phase35`、`phase35-webgpu-redesign`
+Phase 3の参照・既存WIP保全先: `/home/demo/work/GaussianSplats3D`、`phase3-webgpu-compute-prototype`
 履歴上の基準コミット: `c137ae4 Step121: complete 524288-record semantic parity`
 
 採用B・Gates A–CとStep20完了を維持し、2026-10-25 JSTにStep21機能と今回bundleのGate D入力受入れが承認された。
@@ -16,7 +17,7 @@ Viewer全般のfreezeは維持する。Step122の採用B固定65,536点は実装
 Step124は同日に文書review・ユーザー研究Git/push・remote確認・完了処理を終えた（[§26の完了記録](#step124-host-composite-scope)）。その後続だった固定全点描画は、2026-11-17 JSTに[Step125](#step125-fixed-full-scope)として採用B全3,248,901点・view04・時刻16.6での描画・同世代保存・同条件全点CUDAとの画像整合をユーザー機能受入れ済みとした。
 Step125は同日の[完了報告](../../reports/webgpu-4dgs-viewer/phase3/step125/step125-completion1/step125-completion-report.md)で、文書レビュー・ユーザーの研究Git反映・remote確認・進捗反映を終えた。
 2026-12-01 JST、[Step126](#step126-full-manual-scope)は採用B全点の手動視点・時刻選択による通常描画と、同じ要求・世代の提示結果の明示保存をユーザー機能受入れ済みとし、文書review・ユーザー研究Git・remote確認・進捗／完了処理も終えた。実機4組の独立読戻し、固定カメラ3用途の全点CUDA比較、提示待ち約6.83〜6.91秒の根拠と残課題は§28に集約する。
-2026-12-11 JST、ユーザーは[Step127と範囲変更後のPhase 3の終了成果](#step127-migration-reassessment)を受け入れた。現在は終了記録の文書同期・完了処理中で、相談役の文書レビュー、ユーザーの研究Git反映、push確認後のRedmine反映が残る。通常操作・連続再生の実用性は未達で、通常経路の再設計とともに[Phase 3.5計画](phase3_5_webgpu_redesign_plan.md)へ引き継ぐ。
+2026-12-11 JST、[Step127と範囲変更後のPhase 3](#step127-migration-reassessment)は、参照成果の範囲でユーザー受入れ・文書レビュー・研究Gitと実remoteの確認・進捗反映まで完了した。通常操作・連続再生の実用性はPhase 3.5へ引き継いだ。Step1の到達点、使用済みの実機枠と残課題は[Phase 3.5の現在地](#phase35-validation-status)を参照する。
 
 ### Corrected main統合後の参照先（2026-11-02）
 
@@ -79,7 +80,7 @@ LOD/streaming/compression再評価条件は不変である。
 単に WebGPU canvas が nonblank になること、capture が成功すること、または一つの fixed frame が表示されることだけを最終目的としない。
 
 Phase 2で把握したWebGL2のCPU依存とGPU処理・データ受渡しの制約を解消し、正しさを保って操作・再生・保存できるWebGPU Viewerを完成させる。移行の根拠と当初目的は[Phase 2のCPU計測と移行理由](phase2_webgl2_closure_summary.md#webgpu-migration-rationale)と[バックエンド設計§1–1.1](phase3_webgpu_backend_design.md#phase3-phase4-functional-boundary)にある。
-採用条件での描画・手動操作・同世代保存と、通常経路の制約・原因分析は、範囲変更後のPhase 3の参照成果として[受入れ済み](#step127-closure-conditions)。通常描画経路全体の再設計と操作・再生の実用性確認を[Phase 3.5](phase3_5_webgpu_redesign_plan.md)へ移し、その基盤が成立した後の追加の高速化・効率化・大規模化をPhase 4で扱う。
+採用条件での描画・手動操作・同世代保存と、通常経路の制約・原因分析は、範囲変更後のPhase 3の[完了済み参照成果](#step127-closure-conditions)である。[Phase 3.5](phase3_5_webgpu_redesign_plan.md)は、対応範囲を明示して通常描画経路全体を再設計し、操作・再生の実用性を成立させる。その基盤の規模・品質・効率の拡張をPhase 4で扱う。
 
 この大目的はViewer project固有である。研究program全体の目的階層とprojectの役割は
 [`50_4DGS_RESEARCH_PROGRAM_GOALS_JA.md`](../../4dgs-development-governance/50_4DGS_RESEARCH_PROGRAM_GOALS_JA.md)
@@ -146,7 +147,7 @@ Phase 3 は次の責務を段階的に構築してきた。
 6. capture lifecycle、diagnostic nonmutation、final-writer ownership、artifact / Summary の信頼性
 7. viewer state から native WebGPU production frame を生成し presentation まで接続する data path
 
-状態評価・タイル処理・ソート・合成のGPU経路は実装済みで、正しさの確認範囲は[§24–28](#step122-adopted-range)に記録する。[Step124](#step124-host-composite-scope)では同条件のWebGPU内で合成命令削減と待ち短縮を確認した。通常経路には実用性の未達が残る。[§29](#step127-closure-conditions)の終了成果は受入れ済みで、次は終了記録の文書レビューである。
+Phase 3参照版では、状態評価・タイル処理・ソート・合成のGPU経路が実装済みで、正しさの確認範囲は[§24–28](#step122-adopted-range)に記録する。[Step124](#step124-host-composite-scope)では同条件のWebGPU内で合成命令削減と待ち短縮を確認した。Phase 3の通常経路では実用性が未達だった。[§29](#step127-closure-conditions)の参照成果を起点にPhase 3.5へ移行した。[開発・実機評価の到達点](#phase35-validation-status)を参照する。
 
 StepはPhaseの目的へ向けた意味のある機能・改善を設計から受入れまで扱う単位であり、番号はその参照子である。部品・file・試験ごとの細分化や、番号の大きさを完成度の根拠にしない（GOV-STEP／ADV-STEP-01）。
 
@@ -308,27 +309,18 @@ environment確認や比較実行だけで、Step122完了またはCUDA/WebGPU vi
 
 ## 12. 設計文書の管理
 
-- 現在地と次 Step の設計は、設計管理担当が会話履歴、Git、設計書、artifact、browser 観察を照合して更新する。
-- CODEX は source 調査と実装結果から設計上の影響を報告できるが、明示的な文書更新命令がない限り現在地や次 Step の目的を独自に書き換えない。
-- runtime 修正と設計文書の大規模整理を同じ命令へ混ぜない。
-- 過去の設計文書は削除せず、historical baseline として維持する。
-- 次 Step の設計は、元の不具合、大目的、成功条件、非対象、変更責務、維持契約、停止条件を固定してから追加する。
-- CODEX 命令文の作成と運用は `/mnt/c/Users/isshi/CodexRules/CODEX_COMMAND_CREATION_AND_OPERATION_FIXED_RULES_JA.txt` に従う。
+現在地は設計、実装差分、原本と本人の観察を突き合わせて更新する。過去の設計と受入れの根拠は履歴に残す。
+次のStepの目的・成功条件・維持契約と、個々の命令の範囲・停止点を分ける。命令設計と文書同期は
+[共通正本](../../4dgs-development-governance/README.md)のADV-STEP・ADV-DOC・CEX-DOCに従い、[Viewer規則](governance/viewer-rules-ja.md)と該当Phaseの差分を参照する。実装と文書同期を混ぜない。
 
 <a id="viewer-verification-cleanup"></a>
 ### 検証実装の維持と整理
 
 各Step内の維持・整理判断には共通の[ADV-REVIEW-03](../../4dgs-development-governance/10_DESKTOP_ADVISOR_COMMAND_DESIGN_RULES_JA.md#adv-review-03)を適用する。
 Step127の終了レビューで維持・退役を判断し、終了受入れ前の追加コード整理は不要と確認した。具体的な支援処理の扱いは[§29の終了成果](#step127-closure-conditions)に記録する。
-歴代Stepをまたぐ横断整理は、**範囲変更によるPhase 3の参照成果の受入れ後、Phase 3.5の実装・新旧性能比較前**に、一つの移行作業として実施する。2026-12-11 JSTの受入れにより実施契機は成立した。横断整理は未着手で、別途設計・レビュー・認可を経て行う。
-機能と接続が固まった時点で、用途・依存・正常経路への影響を根拠に整理範囲を設計し、認可を得る。
+歴代Stepをまたぐ事前横断整理は、Phase 3参照成果の受入れと詳細設計のレビューを経て、新backend実装前に完了した。Step127の詳細観測は標準から分離し、旧参照・独立reader・再現に必要な版と依存を保全した。暫定の旧rendererは標準入口に残している。[事前横断整理の実施報告](../../reports/webgpu-4dgs-viewer/phase35-cleanup-implement1/phase35-cleanup-implement1-report.md)
 
-- 製品機能と継続利用する回帰試験・診断・readerは、現行の用途と保守範囲を明確にして維持する。
-- 履歴・再現に必要な一時runner・guide・serverは、原本・失敗証跡・過去成果物とともに、必要な版と依存情報を保全する。履歴保存だけのものを現行の標準手順へ残す理由にはしない。
-- 用途と依存を確認し、現行経路では不要と確定した実装は、認可範囲で現行コード・配信・標準手順から外す。横断整理の完了は、認可した現行接続の除去・分離、参照経路と再現依存の保全、標準手順の切替が実態と一致したことで確認する。検証は影響契約に絞る。適用するレビュー範囲はADV-REVIEW-03に従う。
-
-正常動作や現在の開発への具体的な干渉は、影響範囲を絞って先に扱う。この方針はStep126の受入れ、
-Phase 3の既存受入範囲、原本・失敗証跡とfreezeを維持する。[Phase 3.5の開始条件](phase3_5_webgpu_redesign_plan.md#phase35-start)へ横断整理の完了を接続し、整理の範囲と実行は別途設計・認可する。
+通常Fは開発入口で機能受入れ済み。旧rendererは標準入口が使用中で、切替に依存する旧描画・呼出し・配信・UI・診断・重複依存の最終整理は未実施。[Step2への引継ぎ](#phase35-step2)と[主計画§6](phase3_5_webgpu_redesign_plan.md#phase35-cleanup)を参照する。
 
 ## 13. Step119 の目的
 
@@ -1254,7 +1246,7 @@ Viewer全体・Phase3の受入れや一般freeze解除を意味せず、この�
 [Corrected計画書のStep21](../../4d-gaussian-splatting_main/docs/corrected_camera_intrinsics_retraining_plan.md#step21-handoff)
 が採用baseline・引渡し成果・Gate/Phase依存を所有し、本節が受取側の契約・現在地・必要SH0接続・未達を所有する。
 [Step20完了記録](../../reports/corrected-4dgs/phase4/step20/step20-completion-report.txt)により、機能・Gate C・文書レビュー・
-ユーザー研究Git・完了処理は済んでいる。採用B E3 final、全3,248,901点のSPL4-v2と14視点Reference、Gates A–Cは維持する。
+ユーザー研究Git・完了処理は済んでいる。採用B E3 finalのSPL4-v2（採用Bの4D Gaussian総数3,248,901個）、14視点Reference、Gates A–Cは受入れ済みの範囲で維持する。
 正式出力・使用限界はCorrected計画書を参照し、旧実行記録のfalse Gate flagsや失敗証跡は書き換えない。
 Corrected Phase5/Step21は完了したproject間の引渡し識別であり、ViewerのPhase/Stepを再採番しない。
 Correctedの完了根拠は同project計画書の採用範囲、Viewerの後続課題は本節とViewer進捗票が所有する。
@@ -1660,23 +1652,207 @@ Step126は2026-12-01 JSTに、上記の採用範囲で**完了**した。機能�
 <a id="step127-migration-reassessment"></a>
 ## 29. Step127の終了範囲とPhase 3.5への引継ぎ
 
-2026-12-11 JST、終了整理に対する相談役レビューをユーザーが承認し、**Step127と範囲変更後のPhase 3の終了成果を受け入れた**。現在は終了記録の文書同期・完了処理中。旧Step127の通常操作・連続再生の実用性は未達・未受入れであり、当初のWebGPU移行目的のうちこの部分はPhase 3.5で評価する。受入れの根拠は[ユーザー判断の記録（DocSync3命令§1）](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-docsync3/step127-docsync3-command.md#1-今回の認可と目的)と[終了整理報告](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-closure-design1/step127-closure-design1-report.md)にある。
+2026-12-11 JST、終了整理に対する相談役レビューをユーザーが承認し、**Step127と範囲変更後のPhase 3の終了成果を受け入れた**。同日に文書レビュー・研究Git反映・実remote照合・進捗反映まで完了した。旧Step127の通常操作・連続再生の実用性は未達・未受入れであり、当初のWebGPU移行目的のうちこの部分はPhase 3.5で評価する。受入れの根拠は[ユーザー判断の記録（DocSync3命令§1）](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-docsync3/step127-docsync3-command.md#1-今回の認可と目的)と[終了整理報告](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-closure-design1/step127-closure-design1-report.md)にある。
 
 - **接続と限定成果。** 連続入力、再生、MaxVisible・stride・renderScale、要求管理と同世代保存を既存経路へ接続し、縮小時のnative／提示寸法の結合とタイル端の画素割当を修正した。準備・限定検証の範囲と既存WIPは、[Implement1](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-implement1/step127-implement1-report.md)、[Fix1](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-fix1/step127-fix1-report.md)、[Fix2](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-fix2/step127-fix2-report.md)、[Prepare2](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-prepare-validation2/step127-prepare-validation2-report.md)を参照する。
 - **確かめた成果と未達。** 6原本の正式保存、独立読戻しとCPU比較に成功した。小診断は独立CPU期待値に適合し、continuousのJSONとnative PNGは確定要求・世代・入力に結合した。固定全点の初期カメラ・時刻16.6では同条件CUDA画像とのRGB最大差1 LSB、1 LSB超0画素。ユーザーが指摘した通常操作の不成立は残る。数値と資格は[Investigation1](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-investigation1/step127-investigation1-report.md)を参照する。
 - **確認済みの待ちと未確定の主因。** 約12.647秒／8.368秒は停止中のbase／light品質比較2要求のsample→提示で、ドラッグ平均・FPS・GPU単体時間を測った値ではない。sort・合成・提示を含む長いhost区間と、可視制限後も候補数・参照容量に応じて残る仕事を確認した。CPUの構築／投入、GPU処理、queue待ち、pipeline準備の各寄与は未分離。Step126・Phase 2・Step124の値は各条件の実績として扱う。
 
-- **現行の実機証拠。** Fix13 run1の4要求と最終世代の通常JSON／PNGは独立照合済み。入力から提示は11.09～11.29秒。計測ONの2要求でsortは5.54～5.69秒、合成は3.15～3.17秒。sortは計測したGPU区間の約64%で、計算自体と区間内の投入待ちの寄与は未分離。初回collectorは相対grant指定で失敗し、同じ保存入力の独立照合が後で成立した。初回のreceiptと既存の `accepted=false` は当時の記録として保全する。 [Validation2](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-validation2/step127-validation2-report.md)・[計測証跡](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-validation2/timing-analysis.json)
-- **コードとCPU対照。** 予約容量に基づくsort発行を製品入口で再現した。834→576件の局所削減案は比較材料で、採用は未決定、時間短縮は未計測。固定checkoutのOSSコード比較も再設計の根拠であり、同一入力での実機性能・互換性は未検証。 [Investigation5](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-investigation5/step127-investigation5-report.md)・[Phase 3.5の方式比較](phase3_5_webgpu_redesign_plan.md#phase35-options)
+- **Phase 3参照版の実機証拠。** Fix13 run1の4要求と最終世代の通常JSON／PNGは独立照合済み。入力から提示は11.09～11.29秒。計測ONの2要求でsortは5.54～5.69秒、合成は3.15～3.17秒。sortは計測したGPU区間の約64%で、計算自体と区間内の投入待ちの寄与は未分離。初回collectorは相対grant指定で失敗し、同じ保存入力の独立照合が後で成立した。初回のreceiptと既存の `accepted=false` は当時の記録として保全する。 [Validation2](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-validation2/step127-validation2-report.md)・[計測証跡](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-validation2/timing-analysis.json)
+- **コードとCPU対照。** 予約容量に基づくsort発行を製品入口で再現した。834→576件の局所削減案は比較材料で、採用は未決定、時間短縮は未計測。固定checkoutのOSSコード比較も再設計の根拠であり、Step127終了時点では同一入力での実機性能・互換性は未検証だった。その後の隔離比較は[V20・V21](#phase35-v20-v21)を参照する。 [Investigation5](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-investigation5/step127-investigation5-report.md)・[Phase 3.5の方式比較](phase3_5_webgpu_redesign_plan.md#phase35-options)
 
 [2026-12-04の改訂方針v2](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-docsync1/step127-docsync1-advisor-policy-v2.md)は、原因を切り分けて是正範囲を判断するまでの経緯として扱う。局所Fixを続けるかを判断する段階を経て、通常経路全体の構成変更を[Phase 3.5](phase3_5_webgpu_redesign_plan.md)へ移管する方針を承認した。Step125・126の限定受入れと、Step127の有用な修正・検証の依存を保全する。
 
 <a id="step127-closure-conditions"></a>
 ### Step127の終了成果と反映順序
 
-1. **参照実装と検証結果。** Step125・126の限定受入れと、Step127の限定接続・修正・保存検証を、各実行版・条件ごとの比較・再現用の参照として受け入れた。終了整理で現行製品182ファイルとFix13の封印済み配信の一致を確認した。Step125・126とStep127 Prepare2の画像検証は別の保存版に属する。実装・依存・入力・候補・原本・readerと検証範囲は[参照対応記録](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-closure-design1/reference-baseline.json)へ結ぶ。
+1. **参照実装と検証結果。** Step125・126の限定受入れと、Step127の限定接続・修正・保存検証を、各実行版・条件ごとの比較・再現用の参照として受け入れた。終了整理で当時の製品182ファイルとFix13の封印済み配信の一致を確認した。Step125・126とStep127 Prepare2の画像検証は別の保存版に属する。実装・依存・入力・候補・原本・readerと検証範囲は[参照対応記録](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-closure-design1/reference-baseline.json)へ結ぶ。
 2. **原因分析。** 処理・データ・待機の流れ、上記の実測区間と容量依存の発行構造、個々の時間寄与が未分離である点を終了成果に含める。追加GPU計測・再取得・局所性能Fixを終了の必須作業にしない。
 3. **支援処理の維持・退役と移管。** 終了受入れ前の追加コード整理は不要と判断した。参照再現・独立読戻しに必要な版と依存を保持し、入力由来・tile領域・保存世代・取消・資源寿命などの回帰や明示診断を用途に応じて維持する。一回限りの候補配信・案内・収集入口は履歴に保全し、将来の標準取得手順には継承しない。初回collectorの失敗と独立読戻し成功は両方を保存する。共有経路をまたぐ整理は[§12](#viewer-verification-cleanup)、通常操作・再生の未達は[Phase 3.5計画](phase3_5_webgpu_redesign_plan.md)へ渡す。
-4. **正本・受入れ・Git・進捗記録。** 終了整理、相談役レビュー、ユーザー受入れを経て、今回の文書同期に至った。残る完了処理は、相談役の文書レビュー、ユーザーの研究Git反映、push確認後の相談役によるViewer全体・Phase単位のRedmine反映の順とする。状態・進捗率は反映時に終了範囲と照合して判断する。原本・manifest・receipt・grantと旧報告の `accepted=false`、失敗・未確認の記録は当時の証拠として維持する。
+4. **正本・受入れ・Git・進捗記録。** DocSync3の後、相談役の文書レビュー、ユーザーの研究Git反映、push後の実remote照合とViewer全体・Phase単位の進捗反映を終えた。原本・manifest・receipt・grantと旧報告の `accepted=false`、失敗・未確認の記録は当時の証拠として維持する。 [Step127・範囲変更後Phase 3の完了報告](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-completion1/step127-completion-report.md)
 
-「残りは操作接続中心でPhase 3はほぼ完了」という旧概算は当時の評価として残す。相談役は後続のPhase単位の反映時に、確認済みの能力・残責務・不確実性に基づいて再評価する。
+「残りは操作接続中心でPhase 3はほぼ完了」という旧概算は当時の評価として残す。Phase 3の完了は受入れ済みの参照成果の範囲であり、通常操作・連続再生の実用性は[Phase 3.5計画](phase3_5_webgpu_redesign_plan.md)の対応範囲で評価する。進捗と実機認可は以下に記録する。
+
+<a id="phase35-validation-status"></a>
+### Phase 3.5の現在地（2026-12-18 JST）
+
+**Step1「新WebGPU経路での通常利用の確立」は本人が機能受入れ済み。** [方式比較と選定](#phase35-v22)から[実装・初回V23・正式A/Bと保存・重畳V24](#phase35-f-results)、[最小接続V25・V26](#phase35-design29)、[正式Cの補完V27](#phase35-v27)、[通常版の本人確認V28](#phase35-v28)までが対象。[受入れの根拠と限界](#phase35-accepted)・[Step2未着手](#phase35-step2)を現状とし、以下の取得履歴は当時の版と判定で読む。運用は[Phase規則](governance/phase35-rules-ja.md)、評価目的・本人判断は[承認範囲](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-docsync1/step1-docsync1-instruction.txt#L8)と[主計画§5〜7](phase3_5_webgpu_redesign_plan.md#phase35-evaluation)、実機の取得原則は[検証設計§6.1](viewer_real_device_validation.md#viewer-evidence-first)を参照する。
+
+#### 旧開発入口の履歴（帯別処理）
+
+以下の起動指定と証拠は当時の配信版に属する。[V19の部分証拠](#phase35-v19)、[V20・V21の隔離比較](#phase35-v20-v21)、[Implement13・V22のF/C比較](#phase35-v22)も各版の実効条件で読む。
+
+- **開発入口とCPU回帰。** 詳細設計と事前横断整理を経て、採用Bの `#phase35` に自前WebGPU backendを接続した。操作・再生・停止・時刻選択・保存の接続をCPUで検証した。明示評価用は `#phase35-eval`／`#phase35-eval-on`。[設計報告](../../reports/webgpu-4dgs-viewer/phase35-design1/phase35-design1-report.md)・[整理報告](../../reports/webgpu-4dgs-viewer/phase35-cleanup-implement1/phase35-cleanup-implement1-report.md)・[実装報告](../../reports/webgpu-4dgs-viewer/phase35-implement1/phase35-implement1-report.md)
+- **入力とCPU対照。** 入力は採用Bの4D Gaussian総数3,248,901個。実ローダーで配信候補の163経路と入力の同一性を確認した。別のCPU小場面は保存画像の全230,400画素を独立照合し、RGB最大差0・alpha 255を確認した。stride 8では常駐候補406,113個、MaxVisible上限30,000個。実採用数は要求ごとに確認する。[入力総数の原記録](../../reports/corrected-4dgs/phase4/step20/step20-implement1/reference-run/bundle/population.json)・[ローダー照合](../../reports/webgpu-4dgs-viewer/phase35-prepare-validation1/cpu/logs/adopted-publication-verified/stdout.log)・[準備報告](../../reports/webgpu-4dgs-viewer/phase35-prepare-validation1/phase35-prepare-validation1-report.md)
+- **環境の証拠。** [デスクトップ](../../reports/environment/edge-webgpu-desktop-validation1/edge-webgpu-desktop-validation1-report.md)と[VS Code](../../reports/environment/edge-webgpu-vscode-validation1/edge-webgpu-vscode-validation1-report.md)で確認した4,096画素の小試料は環境確認に限る。Viewerが実際に使った機器と配信は試行別に照合する。
+
+**初回枠は使用済み。** `phase35-first` run 1の[本人認可原本](../../reports/webgpu-4dgs-viewer/phase35-validation1/browser-authorization.json)は発行時の `operator=user`、`authorized-not-executed`、`accepted=false` を維持する。[V2の委任認可](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation2/step1-validation2-authorization.json)と[開始印](../../reports/webgpu-4dgs-viewer/phase35/step1/phase35-first-run1.started)により同枠を一度使用した。[候補票取得でEdge起動前に停止](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation2/step1-validation2-advisor-result-review.md)。描画未到達でも初回枠は復活しない。
+
+**合成の局所比較は終了。** [V13の隔離復像](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation13/step1-validation13-advisor-result-review.md)には値の取得と診断の複合差があった。[V17の正逆両巡](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation17/step1-validation17-advisor-result-review.md)で合成内診断なしの対は記述子側8語の先行保持（B1、変更X）で復像し、診断ありの別対は要求側7語の先行保持だけでは両方とも空だった。[Fix9](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-fix9/step1-fix9-advisor-result-review.md)はXだけを開発入口の合成に反映。オフラインで生成WGSLと実効配線、旧面保持、拒否・取消と保存を照合した。処理系内部の原因、変更の唯一性、方式の優位は未特定。[主計画§2.2の選択と確定](phase3_5_webgpu_redesign_plan.md#phase35-layers)を参照する。
+
+**V18はG0まで。** [Implement10の実機結果](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation18/step1-validation18-advisor-result-review.md)は専用Edge・RTX 3080 Ti Laptop GPU、`#phase35-eval` direct、GPU計時OFF、採用Bの初期view04・停止16.60秒、通常品質。要求1・世代1・epoch 1で内部確定し、K＝406,113、V＝A＝4,941、R＝20,495、8帯、検査語340。[画面原本](../../reports/webgpu-4dgs-viewer/phase35-step1-validation18/G0.png)のUI外529,600画素で非黒55,408、V7の作業面を2倍にした画像およびV17 B1両巡の交換前主面と同じ露出域でRGB差0。UI下392,000画素、原寸全面・合成時alphaは未観測。[画素照合](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation18/pixel-analysis.json)
+
+標識の上端が目標352に対し352.0062561035156 CSS pxで、[整数位置の検査](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-implement10/evidence.py#L383)がPNG保全後・復号前に停止した。混色444画素を含む標識から事後に緑・16.60・世代1を読めたが、当時の結果は維持する。Start以降の操作0、G1・4原本・実測sessionと独立readerは未到達。所有終了、[当時の判定](../../reports/webgpu-4dgs-viewer/phase35-step1-validation18/result.json)は `incomplete-requires-review`、終了値2、`accepted=false`、`performanceEligible=false`、[残枠0](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation18/entry-result.json)。
+
+<a id="phase35-v19"></a>
+#### V19の到達点と不足
+
+[Design17](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design17/step1-design17-advisor-result-review.md)を受けた[Fix10](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-fix10/step1-fix10-advisor-result-review.md)は製品外接続を修正し、固定配信187件・入力163経路と製品版を維持した。V18のG0原本でStartを選ぶまでをオフラインで照合し、その先は模擬した。固定版を示す[候補票](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-fix10/seal.json)は実行権限を含まない。[固定版の実機手順](viewer_real_device_validation.md#viewer-step1-direct)
+
+**V19は1系列を使用済み、残枠0。** [開始印](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-fix10-direct.started)・[実行報告](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation19/step1-validation19-report.md)・[相談役レビュー](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation19/step1-validation19-advisor-result-review.md)・[独立照合](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation19/step1-validation19-advisor-review-evidence.json)。専用Edge・RTX 3080 Ti Laptop GPU、Fix9を含む `#phase35-eval` direct、GPU計時OFF。採用Bの初期view04・停止16.60、通常品質の一条件で、以下を確認した。
+
+| 対象 | 取得できた証拠 | 判定の限界 |
+| --- | --- | --- |
+| [初回G0](../../reports/webgpu-4dgs-viewer/phase35-step1-validation19/G0.png)・[停止再描画G1](../../reports/webgpu-4dgs-viewer/phase35-step1-validation19/G1.png) | 世代・epochは1→2、選択検査語340→681。両要求ともK＝406,113、V＝A＝4,941、R＝20,495、8帯。UI外529,600画素で保存PNGの2倍nearestとRGB差0 | UI下は未観測。標識は事後に緑・16.60と各世代を読めたが、小数座標と混色があり既定の厳密検査は両方不成立 |
+| G1の[通常保存PNG](../../reports/webgpu-4dgs-viewer/phase35-step1-validation19/browser-originals/1/phase35-direct-run1-phase35-native.png)と[record](../../reports/webgpu-4dgs-viewer/phase35-step1-validation19/browser-originals/2/phase35-direct-run1-phase35-record.json) | 世代2の確定と同一textureの選択層2・物理添字1のコピー記録が整合。原寸640×360を独立復号し非黒18,060画素、全alpha 255、V7作業面と全RGB差0 | コピー元は提出時の製品記録。保存前の生alpha、独立GPUトレースは未取得。V7との一致だけでは4D数式全体の正しさを示せない |
+
+[子ログ](../../reports/webgpu-4dgs-viewer/phase35-step1-validation19/edge.jsonl)941〜961行と[親ログ](../../reports/webgpu-4dgs-viewer/phase35-step1-validation19/timeline.jsonl)を照合した[Investigation6](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-investigation6/step1-investigation6-report.md)と[レビュー](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-investigation6/step1-investigation6-advisor-result-review.md)によると、保存2件の通知後、Fix10が追加ページ通知を共通異常として元Viewerの状態確認を打ち切った。通知の発生元と、その後も元の文書を安全に操作できたかは不明。終了開始時に2件とも書込み未決着で、終了処理中に完送した。Saveの正常応答は得られず、Finishは未発行。expected・seriesとGPU履歴は未取得で、4原本の共有・collector・系列の独立readerには進んでいない。
+
+専用ブラウザの解放記録はある。終了照合で同じPIDを再使用した別のWindows個体1件の帰属が不明で、所有終了の総合確認は未成立。これは履歴欠測より後の別件である。[取得時の判定](../../reports/webgpu-4dgs-viewer/phase35-step1-validation19/result.json)は `incomplete-requires-review`、終了値2、`accepted=false`、`performanceEligible=false` のまま。旧Fix13停止Q0・18.89との速度比、純通常入口の実用性、連続再生は判定できない。
+
+<a id="phase35-v20-v21"></a>
+#### V20・V21　採用Bの隔離比較
+
+[Design21](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design21/step1-design21-advisor-result-review.md)と[Design22](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design22/step1-design22-report.md)から、[Implement11](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-implement11/step1-implement11-report.md)・[Implement12](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-implement12/step1-implement12-report.md)で比較用の入口を開発入口から分離した。**V20は9入口、V21はBevy 5版を各1系列使用済み。いずれも残枠0、`accepted=false`、`performanceEligible=false`。** 以前の失敗記録は維持する。
+
+- [V20開始印](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation20/v20.started)・[報告](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation20/step1-validation20-report.md)・[相談役レビュー](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation20/step1-validation20-advisor-result-review.md)。現行、Radix、WebSplatter、4dgaussianで時刻・視点変更による画像変化と復帰を確認。Bevy 5版は共通ホストが初回1更新目の未ロード通知各10件で準備を打ち切った。原寸と画面は黒、ガウシアン描画と3対の効果は未確認だった。
+- [Fix11](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-fix11/step1-fix11-advisor-result-review.md)は同一要求内で対象の非同期準備を待つよう接続を修正し、[実ラベルによる事後照合](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-fix11/step1-fix11-scatter-report.md)も訂正した。[V21開始印](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation21/v21.started)・[報告](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation21/step1-validation21-report.md)・[相談役レビュー](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation21/step1-validation21-advisor-result-review.md)。5版とも初回に同じ通知があり、2更新目は整列15発行、3更新目に再び整列15発行と間接描画を確認した。接続変更の個別の寄与は未分離。記録40要求で最終更新の実発行と原寸・実画面を照合した。後巡・追従の733要求に命令列はなく、発行の有無を推定しない。
+
+研究席の専用Edge・RTX 3080 Ti Laptop GPU。採用B、初期view04・停止16.60秒、黒、SH0/0、stride 8、内部640×360。同条件の再描画、16.50→16.70→16.60、水平＋3度と元姿勢を記録あり・診断コピーなしの順に比較し、10秒追従後に停止した。[時刻と件数の根拠](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design23/step1-design23-advisor-evidence.json)・[9方式の画像](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation21/step1-validation21-advisor-comparison.html)
+
+| 実描画した系列 | 10秒内返却 | 全返却／追従入力 | 追従中央値 ms | 停止1回 ms | 後巡6操作中央値 ms | 初回／うち注視点 秒 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| V20 現行開発版 | 123 | 124／1,183 | 97.65 | 38.6 | 21.00 | 22.85／14.88 |
+| V20 GPU 4D＋Radix | 554 | 555／1,183 | 23.00 | 24.3 | 8.85 | 23.66／14.97 |
+| V20 GPU 4D＋WebSplatter | 388 | 389／1,196 | 28.50 | 40.0 | 8.35 | 22.96／15.10 |
+| V20 4dgaussian＋係数変換 | 229 | 231／1,196 | 50.80 | 50.4 | 7.55 | 24.88／15.61 |
+| V21 Bevy U | 144 | 145／1,143 | 78.00 | 69.6 | 28.85 | 25.97／15.37 |
+| V21 M1 | 151 | 152／1,116 | 81.85 | 78.1 | 24.10 | 25.54／15.54 |
+| V21 M1k | 147 | 148／1,136 | 79.45 | 52.5 | 25.25 | 25.93／15.74 |
+| V21 M2 | 124 | 125／1,128 | 86.50 | 71.9 | 18.85 | 26.29／16.16 |
+| V21 M3 | 132 | 133／1,143 | 82.10 | 74.7 | 22.80 | 26.13／16.08 |
+
+返却はページでの処理完了。追従・停止・後巡は入力採取から返却まで、初回は起動呼出しから返却まで。全返却には10秒を越えた分を含む。入力の置換と採用時刻、後段仕事量、待ちと観測負担が異なる。GPU採用と提示完了を対応付けた実提示数、表示FPS、GPU単体時間、統合後の速度や実用性には換算できない。Radixは追従と停止に利点を示した一方、初回は現行より約0.81秒長かった。Radixの初回時間の約63%を全件の注視点計算が占めた。
+
+- **選別と合成。** 初回の現行V＝A＝4,941、R＝20,495。Radixの圧縮後とWebSplatterの可視数は各4,693。差248から脱落行や両者の元行一致は決まらない。Radix比較版には元順上限の接続がない。4dgaussianは6,640件中、負時差3,193件の画素寄与が未確認。
+- **原寸と保存。** 両比較で通常JSON／PNGを照合したのは[V20現行の停止epoch 14・世代139](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation20/same-generation.json)だけ。他方式の観測用コピーとは区別する。現行保存像に対する停止原寸のRGB差はRadix 7,914画素、WebSplatter 2,703画素、最大はともに8。WebSplatterの右端38列の帯は外部画面だけに現れた。現行を独立の正解像とは置かず、別条件の旧Fix13停止Q0の合否を推定しない。
+- **Bevyの対照。** 初回はU→M1の共分散の積順で19,813画素、M1k→M2の整列中心で7,325画素、M2→M3の整列尺度で1,701画素が変わった。M1→M1kは配線差もある。Uでは直交回転なら積順により時空間交差項が消える。補正版も末尾31個を含む406,144個を全長整列・間接描画した。M3と現行の停止原寸の最大差は112。色・投影・合成等の寄与は未分離である。
+
+[Design25の原本再照合](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design25/step1-design25-advisor-result-review.md)では、V20の現行とRadixの追従中、ページ内の要求番号が同じ65組のうち、実効時刻と投影44語の両方が一致した組は0だった。別々の採番なので、番号だけで同じ描画入力を特定できない。他の組合せの一致は不明で、新候補の結果も示さない。
+
+#### Design25時点の比較方針（V22後の現方針は後述）
+
+[Design23](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design23/step1-design23-advisor-adoption-policy.md)は固定混合を先に検討し、[Design24の全体設計](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design24/step1-design24-report.md)と[当時のレビュー](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design24/step1-design24-advisor-result-review.md)は打切り規則の差から互換合成を先に推した。**両方の優先順位を撤回した。** 全件注視点から4D評価、整列、提示・確定と同世代保存までの共通設計を継ぎ、合成後段は採用Bで実機比較してから選ぶ。[Design25改訂方針](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design25/step1-design25-advisor-comparison-policy.md)・[SE詳細設計](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design25/step1-design25-report.md)・[相談役レビュー](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design25/step1-design25-advisor-result-review.md)
+
+<a id="phase35-v22"></a>
+#### Implement13・V22　隔離比較まで完了
+
+[Implement13](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-implement13/step1-implement13-report.md)で共通前段・二後段と取得・独立照合を隔離実装し、オフライン回帰と[レビュー](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-implement13/step1-implement13-advisor-result-review.md)を経た。[V22の認可](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation22/step1-validation22-authorization.json)で採用Bを専用Edge・RTX 3080 Ti Laptop GPUで比較した。詳細F→C、軽量F→C・C→Fの順で**各方式3系列を消費、残枠0**。標準・開発入口の変更はない。[実行・独立照合報告](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation22/step1-validation22-report.md)・[実測表](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation22/step1-validation22-tables.md)・[相談役レビュー](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation22/step1-validation22-advisor-result-review.md)
+
+- **同じ整列済み列。** 軽量正逆の温間22対すべてでFの後段が短く、対内差の中央値は正順3.7 ms、逆順4.3 ms。旧Fix13停止Q0との原寸RGBはCが全画素一致、Fは1,548画素に差があり、うち1画素で2階調差。当時の最大1階調条件との不適合は原記録に残す。現方針では旧式互換性とF自身の式の精度を分ける。断面は統合後の正式な保存PNG試験を代替しない。
+- **同じ操作。** 全3,642対で実入力が一致し、両側が提出した3,641対で実効語が一致した。軽量の提示間隔p95差は各姿勢で0.9 ms以内。事前表とカメラ値に差があり、固定readerは保存12対の照合を保留した。提示履歴・保存元・JSON／PNGから独立に全12対の世代とRGBを確認した。固定判定は維持し、通常入口の性能や本人の体感は未評価。
+
+<a id="phase35-next"></a>
+#### Design27の方針反映と当時の計画
+
+利用者の「正本と全体設計・方針設計を更新し、その後詳細設計をCODEXにさせる命令文を作成」の指示に基づき、[DocSync7](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-docsync7/step1-docsync7-report.md)で[主計画](phase3_5_webgpu_redesign_plan.md)と依存文書へDesign27を反映した。真の4D評価＋固定Radix下位処理＋Fを新通常経路に選ぶ。旧全件注視点、163経路の監査、証明成功への依存を通常起動・提示・保存から外し、保持済み保存は後の世代更新だけで破棄しない。旧Q0一致は互換性指標、Fの実装精度は同式の独立参照で評価する。
+
+[Design26](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design26/step1-design26-advisor-overall-policy.md)・[Design27原案](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design27/step1-design27-advisor-overall-design.md)・[V22後の推奨](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation22/step1-validation22-advisor-adoption-policy.md)は経緯として保全する。原案の「未採用」は当時の状態で、正式方針は主計画が所有する。失敗例は[各層の事例](governance/phase35-failure-cases-ja.md)へ結ぶ。方針反映は技術的解決・速度改善・再発防止の実証ではない。
+
+DocSync7時点の[主計画§7](phase3_5_webgpu_redesign_plan.md#phase35-step1-pdca)に沿う計画を下記に残す。当時はV22各方式3系列を消費済みで、新規実機枠はなかった。現状は[Step1の受入れ記録](#phase35-accepted)を参照する。
+
+1. VS Code担当による読込みから保存・研究用取得までの詳細設計と相談役の全体レビュー。当時の次の命令の範囲は詳細設計報告まで。
+2. 別途命令による一方式の開発入口への実装・統合とオフライン回帰。その後、認可された[初回系列・正式三評価](viewer_real_device_validation.md#viewer-step1-selected)、通常入口での本人確認とStep1受入れ。
+3. Step1受入れ・完了処理後に別途判断する[Step2の標準入口移行・旧実装の最終整理](phase3_5_webgpu_redesign_plan.md#phase35-cleanup)。
+
+<a id="phase35-f-results"></a>
+#### 開発入口の通常Fと実機で確認した範囲
+
+[Design28](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design28/step1-design28-report.md)・[レビュー](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design28/step1-design28-advisor-result-review.md)で読込みから初提示、視点・再生、停止・選択、表示面と保存の寿命を詳細設計した。[Implement14](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-implement14/step1-implement14-report.md)・[レビュー](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-implement14/step1-implement14-advisor-result-review.md)で採用Bの `#phase35` に統合し、オフライン回帰を実施した。場面と表示状態から真の4D評価、固定Radixの下位処理と固定混合Fへつなぐ。操作距離の取得を初提示から分離し、表示した世代の像と状態を押下時に確保する。実機の記録はそれぞれの観測付き取得版に限る。
+
+**初回V23** [1系列の報告](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation23/step1-validation23-report.md)・[レビュー](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation23/step1-validation23-advisor-result-review.md)。採用B、初期view04・停止16.60秒で初回表示、同条件の新要求による再描画、確定要求2からの通常保存を確認した。JSONの状態と実要求が対応し、PNG全230,400画素のRGBはコピー元・原寸と一致した。実画面はUIに覆われない範囲で照合した。初回1系列は使用済み。性能・連続操作の評価には使わない。
+
+**正式三評価V24** [実機報告](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation24/step1-validation24-report.md)・[レビュー](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation24/step1-validation24-advisor-result-review.md)。1系列18枠の取得と所有終了、独立照合を終えた。**18枠使用済み・残り0。** 下表のA・B・Cは評価区分で、合成方式の符号とは別である。
+
+| 対象 | 有効な証拠 | 限界・欠測 |
+| --- | --- | --- |
+| A　正しさ | 20断面で元行・選別、実キーの安定順、間接引数、原寸とcanvasの対応を確認。独立Fとの原寸RGB最大差は断面ごとに0または1階調。 | 新しい許容差は定めない。旧Q0は黒マスク一致、1,548画素に差、青1成分で差2（90→92）。旧互換の最大1階調条件は未達。 |
+| A-q0　復元表示 | 場面交代で同じ面番号・z順となった。復元前後の画面、公開世代、実面とコピー元から実露出と保存元を別途支持する。 | 変更通知による裏付けは欠測。[固定readerの結果](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation24/step1-validation24-report.md#L94)は `confirmedSurface=false`・`within2s=null` を維持。コピー一致や露出の補足で時間資格を補わない。 |
+| B　構成改善 | 温間停止Q0・同じ実効設定のOFF 2対。採取から対応queue完了まで旧13,444.3／10,913.4 msに対しF 18.5／19.2 ms。旧1,431提出からFは1提出。Fの測定要求は256 B、粒子再転送・後段発行用の件数読戻しなし。 | 定常の発行・転送・同期の改善を支持する。観測負担があり、起動倍率、無観測性能、連続FPSへ外挿しない。 |
+| C　実用性 | 代表・近接各3回。観測できた停止・最終選択の確定と対応保存の両生成は個別時間条件内。独立の可視面切替記録も残った。 | 全6回で予定40入力中2件応答、3件目は待ち上限を超えて停止後に実着、37件未発行。回転・ズームの要求なし。履歴欠測もあり、正式な提示間隔・古さ・追従は判定できない。通常F自体の速度不足とは断定しない。 |
+| 保存・重畳O | 保存10対で実要求とJSON、実コピー元とPNG全RGB、生成物と外部受信20件を照合。重畳時には元PNGの生成完了前に次世代を公開し、元面への次の描画も提出した。 | 元面の次の公開はPNG生成後。保存の成立だけで連続操作や全要求の提示を認定しない。 |
+
+<a id="phase35-design29"></a>
+#### 最小接続で確認した範囲と残課題
+
+[Design29 v2](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design29/step1-design29-report-v2.md)の[設計レビュー](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design29/step1-design29-advisor-result-review.md)を経て、[Implement15（I15）](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-implement15/step1-implement15-report.md)で入力制御と原本回収を通常Fの外に実装し、[オフライン回帰](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-implement15/step1-implement15-advisor-result-review.md)を終えた。
+
+<a id="phase35-v25"></a>
+**V25の実機結果。** [近接1系列の報告](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation25/step1-validation25-report.md)・[結果レビュー](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation25/step1-validation25-advisor-result-review.md)。I15の最小接続で実施し、**1/1使用済み・残り0**。
+
+- 再生中に予定40入力がすべて停止前に届き、視点が変化した。再生前と保存後の予定外移動2件とwheelの送出値・実着値の差があり、入力全列の厳密一致は偽。停止時の4.85秒と再選択した16.60秒はデータ時刻である。
+- 保存押下時の確定面（scene 2、要求1266、epoch 5、write 422）に通常JSONと640×360のPNGが対応した。各1件を受領し、追加回収は0。停止時の撮影はwrite 421から422をまたぎ、最終撮影は先行撮影と競合して見送られた。保存付近の安定した同世代画面との比較は欠測。
+- 最終撮影の見送りより後、JSONとPNGの通知の間に追加ページ通知があった。終了前の再確認でページが2件あり、旧条件が成立しなかった。終了値2と旧readerの `releaseConfirmed=false` を維持する。別途、Viewerと専用contextの終了を確認し、専用ブラウザ・profile・所有プロセス・待受の確認範囲で残留は観測されなかった。追加ページの生成原因は不明。
+
+<a id="phase35-design30"></a>
+**Design30と新版の到達点。** [設計](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design30/step1-design30-report.md)と[レビュー訂正](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design30/step1-design30-advisor-result-review.md)を[Implement16（I16）](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-implement16/step1-implement16-report.md)に反映し、[オフライン回帰のレビュー](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-implement16/step1-implement16-advisor-result-review.md)を終えた。2ページが残っても元対象で操作・保存・終了が進み、1ページでも元文書や主frameを失えば誤操作を防いだ。撮影を保留しても両原本の書込みが進んだ。保存まで進んだ模擬7条件のうち通常受領は6条件、1条件は不足PNGを既存リンクから回収した。この段階の模擬と、次の実機で観測できた事実を分ける。
+
+<a id="phase35-v26"></a>
+**V26での最小確認。** [I16による近接1系列](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation26/step1-validation26-report.md)・[結果レビュー](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation26/step1-validation26-advisor-result-review.md)。**1/1使用済み、残枠0、所有終了確認済み。** 再生中の40入力が届き、停止・16.60秒選択後の確定面（要求1206、write 396）と通常JSON／PNG各1件を照合した。追加ページ通知後もPNGを受領し、追加回収なしで最終画面を1枚取得した。ページの生成原因・存続時間は不明。表示世代は同じでも撮影前後のUI高が18 CSS px変わり、厳密な安定判定は偽。共通露出部の差214画素はx=760に集中した。wheelの値にも差がある。これだけで連続性・速度は判定しない。
+
+<a id="phase35-v27"></a>
+#### V27で補った正式Cの実用性
+
+[Implement17（I17）](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-implement17/step1-implement17-report.md)でI16の操作・受領を再利用し、製品外の隔離版に計時を加えた。[実機報告](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation27/step1-validation27-report.md)・[固定読戻し](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation27/readback.json)・[結果レビュー](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation27/step1-validation27-advisor-result-review.md)。認可の時刻形式で開始印前に拒否された回は実機0枠。発行者の訂正後、**1系列6/6枠使用済み、残枠0、全枠の所有終了を確認。** V24のCは当時の未判定を維持する。
+
+代表18.89秒・近接16.60秒の設定を各3回復元した。各回10秒以上の再生中に計画40入力の送出・応答・trusted実着と35回の視点変化を確認し、停止、時刻選択、確定面からの保存まで追った。計7,668要求のうち4,644件は提出前に置換し、3,024件を提出した。停止で失効した6件を除く3,018公開から初回・暖機・停止・選択を分け、再生区間内に採取し実際に公開した2,994件と隣接2,988間隔を照合した。
+
+| 各回で求めた指標 | 6回中の最大値 | [既存目標](phase3_5_webgpu_redesign_plan.md#phase35-evaluation) |
+| --- | ---: | ---: |
+| 提示間隔p95 | 41.9 ms | 150 ms以内 |
+| 両端を含む最長空白 | 79.2 ms | 500 ms以内 |
+| 採取から公開までの古さp95 | 42.8 ms | 250 ms以内 |
+| 停止から確定 | 43.1 ms | 500 ms以内 |
+| 時刻選択から確定 | 6.3 ms | 500 ms以内 |
+| 保存開始からJSON／PNG両生成 | 76.1 ms | 2,000 ms以内 |
+
+**正式Cは指定条件で成立。** 固定readerは保存後のボタンなし移動8件も数え、全6回で `conditions=null`、`metricsMet=false`。取得報告の総合保留・`performanceEligible=false` も残す。相談役は全イベントを調べた[区間別照合](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation27/step1-validation27-advisor-result-review.md#L25)を採用した。全間隔と古さの独立再計算は保存済み集計と一致した。計画240入力は再生区間内で完結し、区間外8件の前後で姿勢・表示・再生状態の変化も新要求もなかった。wheelの送出値と実着値の差は残し、符号と実軌道を照合した。全列の厳密一致や無計時版のFPSを示すものではない。
+
+通常保存6対は選択確定時の表示面と対応した。UI高の変化で `stable=false`、`sameAsPress=false` は維持した。共通露出部431,850画素で差は代表158・近接214画素、いずれもUI右端x=760の1列。UI下、全フレームや物理画面の走査までの一致は未証明。
+
+<a id="phase35-v28"></a>
+#### V28の通常版と本人確認
+
+[専用Edgeの起動](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation28/step1-validation28-start-report.md)から[終了・独立照合](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation28/step1-validation28-completion-report.md)まで**専用1セッション使用済み、再起動なし、終了済み**。専用Edge・一時profile・Node・待受の残留なし。初期view04・16.60秒、stride 8・scale 0.5で開いた。計時接続・入力監視・自動操作・撮影はなく、端末とCDPの機種照合に限る。個別GPUDeviceや中間列は捕捉していない。
+
+- **通常出力。** 本人の自由姿勢、32.34秒、stride 32、scale 0.25、原寸320×180、候補K＝101,529。確定した要求8375、write 4950の[JSON](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation28/scene1-frame4950-save1.json)と[PNG](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation28/scene1-frame4950-save1.png)を1対受領した。独立FとのRGB一致57,041／57,600画素、残る559画素は最大1階調差（黒・非黒の違いは15画素）。[終了レビュー](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation28/step1-validation28-completion-advisor-result-review.md)時点の画面欠測と、旧readerでのbinding・copy・nativeの未照合は残す。この対は正式計時の対象外。
+- **本人所見。** 終了レビュー後に、見た目・操作感・速度とも問題なしとの評価を得た。[本人の発言と解釈](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation28/step1-validation28-step1-acceptance-summary.md#L40)は画像の自動照合と別の根拠である。
+
+<a id="phase35-accepted"></a>
+#### Step1の機能受入れと適用範囲
+
+2026-12-18 JST、[Step1総括](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation28/step1-validation28-step1-acceptance-summary.md)と[Investigation7の相談役レビュー](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-investigation7/step1-investigation7-advisor-result-review.md)を踏まえ、[本人が今回の適用範囲と制約を前提にStep1を受け入れた](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-docsync10/step1-docsync10-user-acceptance.md)。方式比較・選定から開発入口への統合、三評価、本人確認までの機能成果に対する判断である。取得時・総括時の `accepted=false`、固定readerの否定、失敗・欠測と旧Q0の不一致は当時のまま保全する。
+
+| 移行前の基準 | 確認範囲 |
+| --- | --- |
+| 版 | Design28／Implement14（I14）の通常F。`demo/4dgs_gpu_viewer.html?adoptedProfile=adopted-b-continuous#phase35`。[版照合](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation28/step1-validation28-step1-acceptance-evidence.json)で未コミット分を含む通常Fの38ファイルが固定配信と一致。[V24配信表](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation24/routes.json)・[V28候補](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation28/candidate.json)を併用し、HEADだけに依存しない。 |
+| 機器・入力 | 研究席Windows 11 Pro、専用Edge 158.0.4370.61、RTX 3080 Ti Laptop GPU、driver 32.0.16.1742、AC（V28はBalanced）。採用B SPL4 v2、view04、黒背景、SH0/0、duration 33秒、divisor 1。 |
+| 三評価の基本品質 | stride 8、MaxVisible上限30,000、scale 0.5、原寸640×360、提示1280×720 nearest。入力3,248,901 Gaussian、常駐406,113件。実効strideによる毎要求の候補K、上限前の可視V、元行順で上限まで採るAを区別。[調整範囲](phase3_5_webgpu_redesign_plan.md#phase35-evaluation)内の全組合せ・全時刻・全姿勢の性能保証はない。 |
+
+<a id="phase35-limits"></a>
+**起動・待ち・規模の制約。** [Investigation7報告](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-investigation7/step1-investigation7-report.md)・[検証記録](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-investigation7/step1-investigation7-verification.json)に基づく。
+
+- V28の待受からreadyまでの外側の1例は2,053 ms。ページ準備、読込み、初提示、保存可能UI・機器確認を含む。開始印からの約12,894 msには先行する端末照合・配信準備・Edge起動等も含む。V24の初提示6.39〜6.69秒は機器照合と読込みが重なった。機器照合分を単純に引いて純起動時間や冷間倍率は算出できない。
+- 定常はGPU内で真の4D評価・投影・選別・間接整列・描画・固定混合を行う。先行1件の完了と異常確認、公開または失効まで次は提出せず、未提出の最新1件を保持する。V27の完了通知→公開は各回p95が0.2〜0.3 ms。次要求が既にあった1,779区間の公開→次提出戻りは各回中央値0.2〜0.3 ms。提出戻り→通知にはGPU処理・queue・通知・JS再開が混在し、寄与は未分離。待ちゼロや最適稼働は保証しない。
+- 正式C（V27）の再生中は最大V＝6,674で上限切捨てなし。V24の実GPU境界試料でV＝30,001から先頭A＝30,000の採用と整列を確認した。常時3万件・高被覆の再生性能、stride 1全点高速化は未実証。母列・固定容量・面寸法と[deviceの制約](phase4_and_later_scalability_design.md#viewer-phase-boundary)を守る。現範囲の意図しない欠落・誤保存・操作障害はPhase 3.5で扱う。
+
+<a id="phase35-step2"></a>
+#### 完了手続とStep2への引継ぎ
+
+**2026-12-18 JST、[相談役の文書レビュー](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-docsync10/step1-docsync10-advisor-result-review.md)を通過した。** 本人の研究Git反映・push、pushと必要な受入れの確認後の相談役による進捗反映は未了。Step1の完了処理、Phase 3.5全体の完了を記録する段階には至っていない。新しい実行枠はない。
+
+[Step2「標準入口への移行と旧実装の最終整理」](phase3_5_webgpu_redesign_plan.md#phase35-cleanup)は未着手。Step1の完了処理後、本人が開始を判断し、詳細設計、相談役レビュー、実施認可を経て実装する。実機確認は該当する認可範囲に限る。
+
+1. 上記の版・実効設定・V23〜V28の有効な原本と本人所見を基準に、標準起動から読込み・設定復元、初提示、再生中視点操作、停止・時刻選択、実表示世代のJSON／PNG保存までを通常Fでつなぐ。まず通常操作と出力を確認し、計時や詳細診断は判断に必要な場合に分離して行う。
+2. 標準切替に合わせて旧描画・呼出し・配信・旧専用UI・診断・重複依存を用途別に整理する。共有処理、旧参照・SH2・独立fallback、必要な回帰、独立reader・原本・再現依存を保全する。[支援処理の点検](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation28/step1-validation28-step1-acceptance-summary.md#L71)に従い、I16／I17を通常配信に加えない。
+3. 移行の影響範囲で同条件の画像・世代・設定・応答・保存・資源の退行を確認し、変わらない有効証拠を再利用する。本人が標準入口で利用確認する。時刻から3D断面、描画番号から入力版・時点・元行、表示面から実表示状態への三境界を保つ。規模拡張、SPH物理精度やPhase 5の属性照会は別責務である。

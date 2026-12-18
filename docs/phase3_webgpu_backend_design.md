@@ -2,15 +2,14 @@
 
 # Phase 3 WebGPU Backend Design
 
-> The user accepted the Step127 and revised Phase 3 closure results on 2026-12-11 JST. Documentation review and completion processing remain pending. Ordinary operation and playback remain below the usability goal and pass to the Phase 3.5 redesign. See [CURRENT_STATE §29](phase3_current_state.md#step127-migration-reassessment) and the [Phase 3.5 plan](phase3_5_webgpu_redesign_plan.md).
+> Step127 and revised Phase 3 completed on 2026-12-11 JST within the accepted reference scope, including documentation review, user research Git, remote verification and progress reporting. Ordinary operation and playback remained unresolved in that reference version. [Completion record and scope](phase3_current_state.md#step127-closure-conditions)
 
 Date: 2026-06-09
 
-This document is the Phase 3 design contract for moving the realtime 4DGS
-viewer toward a normal WebGPU rendering backend. It is not a step history. It is
-the contract that future Phase 3 implementation steps should preserve when they
-change samples, display adapters, selectors, presentation, validation, or
-summary fields.
+This document records the Phase 3 reference design, the implemented contracts
+and their Step history. Use the accepted contracts as the reference for samples,
+display adapters, selectors, presentation, validation and summary fields. The
+[Phase 3.5 plan](phase3_5_webgpu_redesign_plan.md) owns the current redesign policy.
 
 ## 1. Phase 3 Goal
 
@@ -82,15 +81,16 @@ and continuous operation remain outside these acceptances.
 The accepted Phase 3 closure reference covers correct rendering, bounded manual
 operation and same-generation saving under the adopted conditions, together with
 the verified constraints and cause analysis. The finite manual scope and Step127
-evidence apply to their recorded versions and conditions. The acceptance and
-remaining completion steps are recorded in [CURRENT_STATE §29](phase3_current_state.md#step127-closure-conditions).
+evidence apply to their recorded versions and conditions. Acceptance and
+completion are recorded in [CURRENT_STATE §29](phase3_current_state.md#step127-closure-conditions).
 
-[Phase 3.5](phase3_5_webgpu_redesign_plan.md) owns the remaining migration work on
-the ordinary rendering path, including usable operation and playback. The
-accepted exact path, correctness and save contracts below remain the reference.
-Phase 4 handles additional scale and efficiency once the Phase 3.5 foundation is
-established. Apply the current plan to work assignment and the section below to
-the history of the migration purpose and comparison requirements.
+[Phase 3.5](phase3_5_webgpu_redesign_plan.md) owns the new ordinary path. The user
+[accepted Step 1](phase3_current_state.md#phase35-accepted) at the development entry within its device, data and quality limits.
+The default still runs the Phase 3 renderer pending [Step 2](phase3_current_state.md#phase35-step2). The accepted exact path, correctness
+and save contracts below remain the reference. Phase 4 expands scale, quality
+and efficiency once the Phase 3.5 foundation is established. Apply the current
+plan to work assignment and the section below to the history of the migration
+purpose and comparison requirements.
 
 #### 1.1 Migration purpose and Phase 3/4 boundary — approved revision, 2026-12-04 JST
 

@@ -55,9 +55,10 @@ async function moduleAt(path) {
     return new vm.SourceTextModule(source,{context,identifier:path});
   })());return modules.get(path);
 }
-async function linker(name,ref) {return moduleAt(name==='three'?resolve('node_modules/three/build/three.module.js'):resolve(dirname(ref.identifier),name));}
+const threeModule=resolve(process.env.VIEWER_CPU_THREE_ROOT || 'node_modules/three','build/three.module.js');
+async function linker(name,ref) {return moduleAt(name==='three'?threeModule:resolve(dirname(ref.identifier),name));}
 export async function load(path) {const m=await moduleAt(resolve(path));if(m.status==='unlinked')await m.link(linker);if(m.status==='linked')await m.evaluate();return m.namespace;}
-export const three=await load('node_modules/three/build/three.module.js');
+export const three=await load(threeModule);
 export async function setup() {
   const file=await load(root+'/viewer_file_io.js'),parser=await load(root+'/splat4d_parser_v2.js'),manual=await load(root+'/common_4dgs_full_manual.js');
   let raw;const io=file.createViewerFileIO({ui:{},parseArrayBuffer:parser.parseSplat4DV2,onSceneLoaded:r=>raw=r,scheduleRender:()=>{throw Error('fallback');}});

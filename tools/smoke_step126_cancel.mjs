@@ -23,7 +23,7 @@ async function prepare(){
  s.observe(camera,controls,true);
  return {s,raw,io,camera,controls,surface,notifications:()=>notifications,bind(){
   const scheduled=[],ctx={interactiveSession:s,raw,fileIO:io,camera,controls,interactiveOperations:null,unbindInteractiveOperations:null,
-   interactiveInputDelivery:null,interactiveDiagnosis:null,ui:{timeSlider:{value:String(s.getTime())}},
+   continuousDiagnostics:null,interactiveInputDelivery:null,interactiveDiagnosis:null,ui:{timeSlider:{value:String(s.getTime())}},
    scheduler:{state:{rendering:false,renderPending:false},scheduleRender:q=>scheduled.push(q.metadata.interactiveOperation)},
    FULL_MANUAL_PROFILE:s.profile,CONTINUOUS_PROFILE,...op};
   app=vm.runInNewContext(appSource+'\ninstallInteractiveOperations();({operations:interactiveOperations,submit:submitInteractiveInput,ui,delivery:()=>interactiveInputDelivery,dispose:()=>{unbindInteractiveOperations();interactiveOperations.dispose();}})',ctx);

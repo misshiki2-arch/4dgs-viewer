@@ -16,13 +16,17 @@ const f=bundleFixture(({manifest})=>{
     r.camera.values.camera_center=[-8,0,0];
     r.native.matrices[13]=stored;r.native.matrices[14]=stored;r.native.matrices[22]=[-8,0,0];
   }
-}),root=resolve('demo/js'),copy=structuredClone;
+}),root=resolve(process.env.VIEWER_CPU_DEMO_ROOT || 'demo','js'),copy=structuredClone;
 const scope={id:'synthetic-fixed',input:{baseUrl:'/synthetic-bundle/',authority:f.authority,selection:f.selection},rows:3,
   frame:['train',4,'images/view4.png',.5],mathVersion:'cuda-aligned-composite-v1',
   depthOrder:'positive-depth-ascending-source-index-ascending-v2',sortAlgorithm:'bounded-global-bitonic-stage-v2-depth-ascending-source-index'};
 const scopeId=createHash('sha256').update(JSON.stringify(scope)).digest('hex');
+const threeRoot = resolve(process.env.VIEWER_CPU_THREE_ROOT || 'node_modules/three');
+const deliveryLib=process.env.VIEWER_CPU_DEMO_ROOT&&resolve(root,'../lib');
+const threeModule = deliveryLib?resolve(deliveryLib,'three.module.js'):resolve(threeRoot,'build/three.module.js');
 let reads=0;const raf=[];
-const context=vm.createContext({console,crypto:webcrypto,TextEncoder,TextDecoder,URL,URLSearchParams,
+// Partial app fixtures run the ordinary entry with no optional observer.
+const context=vm.createContext({continuousDiagnostics:null,console,crypto:webcrypto,TextEncoder,TextDecoder,URL,URLSearchParams,
   ArrayBuffer,DataView,Float32Array,Float64Array,Uint32Array,Int32Array,Uint8Array,Uint8ClampedArray,
   setTimeout,clearTimeout,structuredClone,performance,requestAnimationFrame:fn=>raf.push(fn),
   fetch:async url=>{reads++;const path=new URL(url,'http://cpu.invalid').pathname.split('/synthetic-bundle/')[1];
@@ -50,11 +54,14 @@ async function getModule(path){
   const pending=(async()=>{
     let source=await readFile(path,'utf8');
     if(path===resolve(root,'common_4dgs_normal_adopted_scope.js'))source=`export const NORMAL_ADOPTED_SCOPE=${JSON.stringify(scope)};export const NORMAL_SCOPE_IDENTITY=${JSON.stringify(scopeId)};`;
-    return new vm.SourceTextModule(source,{context,identifier:path});
+    return new vm.SourceTextModule(source,{context,identifier:path,
+      importModuleDynamically: (name, ref) => load(resolve(dirname(ref.identifier), name))});
   })();modules.set(path,pending);return pending;
 }
 async function linker(name,ref){
-  if(name==='three')return getModule(resolve('node_modules/three/build/three.module.js'));
+  if(name==='three')return getModule(threeModule);
+  if(name==='https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js')
+    return getModule(deliveryLib?resolve(deliveryLib,'OrbitControls.js'):resolve(threeRoot,'examples/jsm/controls/OrbitControls.js'));
   if(name.startsWith('node:')) {const api=await import(name);return new vm.SyntheticModule(Object.keys(api),function(){
     for(const key of Object.keys(api))this.setExport(key,api[key]);},{context});}
   return getModule(resolve(dirname(ref.identifier),name));
@@ -64,7 +71,7 @@ async function load(path){const m=await getModule(resolve(path));if(m.status==='
 const profile=await load(root+'/common_4dgs_interactive_profile.js'),parser=await load(root+'/splat4d_parser_v2.js');
 const adopted=await load(root+'/common_4dgs_adopted_bundle.js'),policy=await load(root+'/common_4dgs_compositing_policy.js');
 const query=await load(root+'/viewer_query_state.js'),file=await load(root+'/viewer_file_io.js');
-const consumer=await load(root+'/common_4dgs_interactive_capture.js'),three=await load('node_modules/three/build/three.module.js');
+const consumer=await load(root+'/common_4dgs_interactive_capture.js'),three=await load(threeModule);
 const fixture=await load('tools/step21_adopted_bundle_fixture.mjs');
 async function scene(){let raw;const io=file.createViewerFileIO({ui:{},parseArrayBuffer:parser.parseSplat4DV2,
   onSceneLoaded:r=>{raw=r;},scheduleRender:()=>{throw Error('unexpected fallback');}});
@@ -79,4 +86,11 @@ function snapshot(raw,t){const p=policy.resolveCompositingPolicy({interactiveSco
   return fixture.readySnapshot(raw,{interactiveToken:t,compositingPolicy:policy.compositingExecutionEvidence(p,true,0,1280*720),
     frameFields:policy.compositingFrameFields(p)});}
 
+export const wasModuleRequested = path => modules.has(resolve(path));
+// An already loaded product implementation can be decorated at the VM import boundary.
+export function provideCpuExports(path,exports) {
+  modules.set(resolve(path),new vm.SyntheticModule(Object.keys(exports),function(){
+    for(const [key,value] of Object.entries(exports))this.setExport(key,value);
+  },{context}));
+}
 export {root,copy,context,raf,load,linker,setup,snapshot,profile,adopted,policy,query,consumer,three,reads};

@@ -132,6 +132,12 @@
   <div id="drop">ここに .splat4d をドロップ</div>
 </div>
 
-<script type="module" src="./js/viewer_app_gpu.js"></script>
+<script type="module">
+  import {start} from './js/phase35_f/entry.js';
+  start().catch(error => {
+    document.getElementById('info').textContent = String(error);
+    console.error(error);
+  });
+</script>
 </body>
 </html>
