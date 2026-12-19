@@ -15,11 +15,10 @@ self.onmessage=async({data})=>{
   }
   try{
     let origin;
-    const start=performance.timeOrigin+performance.now();
     const result=await decode(chunksOf(data.source,value=>{origin=value;}),{
-      header:header=>postMessage({header,origin,start}),
+      header:header=>postMessage({header}),
       acquire,send:win=>postMessage({win},[win.buffer])
     });
-    postMessage({done:{...result,...origin},end:performance.timeOrigin+performance.now()});
+    postMessage({done:{...result,...origin}});
   }catch(e){postMessage({error:String(e)});}
 };

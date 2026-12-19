@@ -1,6 +1,6 @@
 # Phase 4以降のscalability・streaming・科学可視化設計
 
-更新日: 2026-12-17 JST（運用の適用範囲を明記。将来の技術計画は維持）
+更新日 2026-12-20 JST。[Phaseの引継ぎと役割終了](viewer_phase_lifecycle_design.md#viewer-phases)を適用する。本書はPhase 4・5で必要に応じて選ぶ技術候補と評価方法を扱う。
 状態: 将来設計。§3.3のPhase 5名称・責務・評価範囲は計画として承認済みで、具体手段・外部方式は将来候補。現在の作業範囲とfreezeは[現在地正本§29](phase3_current_state.md#step127-migration-reassessment)に従う。本書はPhase 4・5開始、一般freeze解除、新Step、実装、外部方式の採用を認可しない。
 
 Phase 4・5はそれぞれ[Viewer共通規則](governance/viewer-rules-ja.md)を継承し、[Viewerの失敗例](governance/viewer-failure-cases-ja.md)を参照する。
@@ -42,7 +42,7 @@ compression、LODだけに属する。別projectのPhase番号、ticket、設計
 4DGS Viewerは、入力元に依存しない汎用的なブラウザ表示基盤である。
 
 - WebGPUがproduction renderingを所有する。
-- WebGL2はfallback、regression、comparison oracleとして残す。
+- WebGL2はPhase 2・3当時の制約と比較を調べるための再現先に置く。将来のfallback、通常配信、回帰経路として常設する義務はない。
 - Three.jsはUI、camera、viewer shellのadapterであり、4DGS renderer semanticsの
   ownerにはしない。
 - CUDAはreference、先行手法の評価、将来のオフライン変換に利用できるが、
@@ -64,7 +64,7 @@ Phase 4以降で優先して検討する対象は、次の通りである。
 - payload compressionとformat adapter
 - WebGPU向けsort、culling、overdraw削減
 - device、GPU memory、network bandwidthに応じたbudget制御
-- CUDA / exact WebGPU結果に対する性能・品質・物理量誤差評価
+- 採用方式に応じた参照（旧CUDA互換を調べる場合は対応するCUDA、全点基準なら該当方式の全点結果）による性能・品質・物理量誤差評価
 
 ゲーム物理、衝突判定、AIによる未観測領域生成、アバター、影、一般的な
 image-to-3D生成は、Viewerのscalability責務とは別である。
@@ -76,16 +76,18 @@ Step127と範囲変更後のPhase 3は、採用条件のWebGPU描画・有限な
 
 [Phase 3.5](phase3_5_webgpu_redesign_plan.md)は、入力・scene資源から提示・保存まで通常経路を再設計し、事前に定める機器・データ規模・品質の対応範囲で利用可能な基盤を成立させる。品質を調整しても通常利用を妨げる主要な構造問題はPhase 3.5で検証・是正する。
 
-2026-12-18 JST、本人は[Phase 3.5 Step1](phase3_current_state.md#phase35-accepted)の機能を採用B・研究席・指定品質の範囲で受け入れた。開発入口の通常Fは真の4D評価・固定Radix下位処理・固定混合を使う。§9.8の未採用表記は当時の調査記録である。Step1での採用範囲は固定版の下位処理に限る。[Step2](phase3_5_webgpu_redesign_plan.md#phase35-cleanup)は標準入口への移行と最終整理を担い、未着手。
+[Phase 3.5 Step1](phase3_current_state.md#phase35-accepted)は2026-12-18 JSTに採用B・研究席・指定品質の範囲で本人受入れと完了処理を終えた。開発入口の通常Fは真の4D評価・固定版Radix下位処理・固定混合を使う。§9の外部候補、未採用表記や旧bitonic・tile構成との比較は各調査時点のもの。
 
-Phase 4はその基盤上のLoD、streaming、out-of-core、圧縮と追加最適化により、扱える規模・品質・効率を広げる。既存の必要性・近似誤差・資源評価と実装認可を適用する。Phase 5の表示・照会等は、その基盤と必要な規模対応を前提に、直接変換側とinterfaceを合意して進める。 [通常経路の評価](phase3_5_webgpu_redesign_plan.md#phase35-evaluation)
+[Step2の改訂方針](phase3_5_webgpu_redesign_plan.md#phase35-cleanup)に従い、Implement2で標準入口を通常Fに一本化し、旧参照画面・旧描画器とその専用UI・専用試験を現役から外した。旧版の再現手段を保全し、2026-12-19 JSTの移行後実機確認・本人確認と通常保存の照合を経て、[2026-12-20 JSTに本人がStep2の機能を受け入れた](phase3_current_state.md#phase35-step2-acceptance)。[Step2の完了処理とPhase 3.5の最終判断](phase3_current_state.md#phase35-remaining)は残る。規模拡張やPhase 5の開始は別途判断する。
+
+Phase 4は必要な規模・品質での不足がある場合に対象を絞る。追加高速化、LoD、streaming、out-of-core、圧縮等から目的に必要な手段を選び、近似内容と誤差・資源・速度を評価する。目的を満たせば不要な候補は実施しない。[Phase 3.5の通常品質と評価](phase3_5_webgpu_redesign_plan.md#phase35-evaluation)は出発点であり、現容量や寸法を将来上限として固定しない。
 
 **規模を広げるときの基準。** [起動・待ち・規模の調査](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-investigation7/step1-investigation7-report.md#L127)では、正式再生の最大可視6,674件と、実GPUで30,001件から30,000件を採用した境界試料を区別した。常時3万件・高被覆での性能は未実証。時間評価・投影の候補数、採用数と重なり、解像度、単一bindingがどの程度制約するかを必要な入力・品質に沿って判断する。
 
-- 現行はstride 8の常駐母列、上限30,000の配列・shader、固定面寸法を使う。stride 1、より大きな入力・上限・解像度への拡張はUIだけでは実現できない。母列、容量と発行、面・保存寸法、device limitを一体で見直し、分割時も元行順の選別・大域深度順・合成を保つ。
+- 現行は常駐母列（基本設定はstride 8で406,113件）、上限30,000の配列・shader、固定面寸法を使う。stride 1、より大きな入力・上限・解像度への拡張はUIだけでは実現できない。母列、容量と発行、面・保存寸法、device limitを一体で見直し、分割時も元行順の選別・大域深度順・合成を保つ。
 - [論理量の算式](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-investigation7/step1-investigation7-report.md#L155)で現行の定常GPU資源は64,300,888 B。採用Bを同配置で全行化する仮定では係数だけで311,894,496 Bとなり、V24で確認した単一storage binding 128 MiB・単一buffer 256 MiBを超える。実VRAM消費、未測定の速度、out-of-coreの必然性までは導けない。
 
-[三つの境界](phase3_5_webgpu_redesign_plan.md#phase35-inputs)は時刻評価と3D断面、描画番号と入力版・時点・元レコード、表示面と実表示状態を結ぶ。採用Bの元行から物理粒子IDを推定しない。SPH物理量の妥当性は未検証で、Phase 5の属性表示・照会は未実装である。LoD・streaming等は必要性に応じて判断する。
+[三つの境界](phase3_5_webgpu_redesign_plan.md#phase35-three-boundaries)は時刻評価と3D断面、描画番号と入力版・時点・元レコード、表示面と実表示状態を結ぶ。採用Bの元行から物理粒子IDを推定しない。SPH物理量の妥当性は未検証で、Phase 5の属性表示・照会は未実装である。LoD・streaming等は必要性に応じて判断する。
 
 <a id="viewer-exact-full-scene-gate"></a>
 ### 3.1 Phase 3の参照成果とexact full-scene gate
@@ -97,7 +99,7 @@ scene全体を処理したことにならないため、以下のexact gateを�
 [Step126](phase3_current_state.md#step126-full-manual-scope)の有限な手動操作・同世代保存で、
 各採用条件の全点処理・CUDA比較が成立している。これは任意入力・全時刻・全deviceへの保証ではない。
 
-採用入力の全source recordsについて、最終的なvisual parityまたはproduction acceptanceを主張する前に、次のいずれかが必要である。現行の入力identityと点数は[現在地正本§24](phase3_current_state.md#step122-adopted-range)に従い、本節制定時の旧3,231,588件を固定値として継承しない。
+**全点処理の主張。** 対象の入力版・時刻・実効条件と全母集団を明示し、全source recordsを扱った根拠を次のいずれかで示す。過去の3,231,588件や[採用B](phase3_current_state.md#step122-adopted-range)の件数を他入力の定数にしない。
 
 1. device limit内で全recordを同時residentにする。
 2. correctness-preservingなchunk処理により、全recordを欠落なく処理する。
@@ -106,9 +108,7 @@ exact chunkingは全点の正しさを成立させるための方式であり、
 device limitを越えるsceneで全点の正しさを主張する場合は、対象経路で上記gateを満たす。
 採用条件のPhase 3参照成果と今回の終了条件は[現在地§29](phase3_current_state.md#step127-closure-conditions)に従う。
 
-exact chunkingで複数chunkを処理するとき、各chunkを独立に最終画像へalpha合成
-するだけでは、一般にはCUDAと同じ結果にならない。異なるchunkのGaussian間にも
-depth orderがあるため、少なくとも次のいずれかを満たす必要がある。
+**合成の正しさ。** 各chunkを独立に最終画像へ合成するとchunkをまたぐ深度順が失われ得る。採用した数値方式の大域順序と合成を成立させる。次はPhase 3のCUDA互換を主張する場合の具体例である。
 
 - 全chunkが生成したtile referenceを統合し、同一のglobal per-tile orderingと
   compositorへ渡す。
@@ -118,13 +118,12 @@ depth orderがあるため、少なくとも次のいずれかを満たす必要
 silent omission、chunk単位の不正な合成、fixed resident rangeだけによる
 full-scene完了宣言は禁止する。
 
-このgateは正確な全点表示・保存の基準であり、操作中・再生中の全frameで全点を描く義務ではない。
-Phase 2由来の点数制限・間引き・解像度調整による表示は、実効条件を区別して利用できる。
-その表示・保存をexact full-sceneの結果と偽らず、既存の全点経路と受入れ済みの数値・保存契約を維持する。
+全点の根拠が必要なのは正確な全点表示・保存を主張する場合である。操作・再生中はPhase 2由来の点数制限・間引き・解像度調整を利用でき、表示・保存には実効条件を付ける。
+旧全点経路の数値・保存契約は当時版で再現する。現行Fの全層混合と旧CUDAの寄与前打切りへの互換性を分け、旧全点rendererの常設や全方式のCUDA同値を要求しない。
 
 ### 3.2 Phase 4のapproximate scalability
 
-Phase 4では、accepted parity boundaryの内側でperformanceとscalabilityを進める。
+Phase 4では対象方式の受入れ済みの意味と適用範囲を基準にperformanceとscalabilityを検討する。
 LOD、opacity-aware culling、early termination、quantizationなど、結果を近似する
 可能性がある機能は、exact full-scene modeと別のacceptance contractを持つ。
 
@@ -136,7 +135,7 @@ LOD、streaming、compressionは現在の必須実装ではない。real-time利
 
 | mode | 目的 | 完了条件 |
 |---|---|---|
-| exact full-scene | 全source populationの正しさを証明する | silent omissionなし、CUDA full-scene比較合格 |
+| exact full-scene | 対象方式での全source populationの正しさを証明する | 欠落・重複なし、大域順序・合成を確認。旧CUDA互換を主張する場合は対応するfull-scene比較に合格 |
 | progressive exact | 表示途中は不完全でも、最終的にexactへ収束する | missing / inflightを明示し、収束後にexact gate合格 |
 | budgeted LOD | device / network budget内で対話性能を得る | 近似内容、品質誤差、物理量誤差、poppingを別評価 |
 
@@ -144,7 +143,7 @@ LOD、streaming、compressionは現在の必須実装ではない。real-time利
 
 ### 3.3 Viewer Phase 5「科学可視化」（計画上の方針承認・未着手）
 
-Viewer Phase 5が前提とする通常経路の成立と、その後の規模対応は[§3のPhase区分](#viewer-phase-boundary)に従う。
+Phase 5の前提は利用可能な描画基盤と対象入力の明示契約である。対象規模が3.5で足りれば、Phase 4の一括実施を経ずに進む候補になる。必要な規模対応だけを利用し、開始は別途判断する。直接変換側の科学的評価もViewer Phase 5完成を待たない。
 Viewer Phase 5は、直接変換されたSPHデータを研究者が
 自由視点・時系列で読み解くための**表示・照会**を担う。今回承認されたのは名称・責務・評価範囲であり、
 既存の近似誤差評価とStep124の限定受入れは、その採用条件に従う。
@@ -197,16 +196,15 @@ format-specific index / payload
 -> scheduler
 -> fetch/cache
 -> GPU residency owner
--> existing 4D state / footprint / tile / sort / compositor
+-> selected 4D evaluation / projection / selection / ordering / composition
 ```
 
 rendererがSOG、SPZ、RAD、LCC等の形式名で分岐しないようにする。形式固有処理は
 decoder adapterまでに閉じ、scheduler以降は共通contractを消費する。
 
 Pascal Editorから参考にするのはrenderer codeそのものではなく、core state、
-viewer、UI/editorを分け、dirtyな対象だけを更新する責務分離である。現在の
-`common / webgpu / webgl2 / three` 境界を崩さず、streaming UIやload statusを
-production mathへ混ぜない。
+viewer、UI/editorを分け、dirtyな対象だけを更新する責務分離である。入力・操作・描画の責務を分け、
+streaming UIやload statusをproduction mathへ混ぜない。旧モジュールの分割・内部配置は固定しない。
 
 ## 5. canonical chunk contract候補
 
@@ -430,7 +428,7 @@ SuperSplat独自のProjectedSplatRendererと、そこから利用するEngine Co
 3DGS pipelineであり、cross-device WebGPU executionのdesign spike候補とする。
 wait-free radix sort、dispatch間同期、hardware rasterizationの使い方、
 opacity-aware処理、sort cost、temporary / peak memory、device portabilityを、
-現在のglobal-storage bitonic orderingおよびrenderer責務と比較する。
+当時のglobal-storage bitonic orderingおよびrenderer責務と比較する。
 
 現行sortまたはcompositorへ直ちに移植しない。accepted parity成立前のalgorithm
 置換を認可せず、semantic mismatch修正とsort / rasterization変更を同じStepへ
@@ -522,7 +520,7 @@ Viewerは既存3DGS / 4DGSの表示、Splat.jsは複数写真から静的3DGSを
 させている公開実装として、次をread-only design spikeの比較対象にする。
 
 - Gaussian属性のGPU data layout、temporary buffer、peak memoryの管理
-- global sorted binningと、現在のtile-reference / sort / compositor構成との差
+- global sorted binningと、当時のtile-reference / sort / compositor構成との差
 - anisotropic Gaussian、SH、Mip-Splatting opacity compensationのshader境界
 - Gaussian relocation / growthを含む可変populationのcapacity管理
 - JavaScript WorkerによるCPU処理とWebGPU computeの分担
@@ -681,7 +679,7 @@ footprint拡張を含む上流実装を、本Viewerの画素合成条件と分�
 ブレンドalphaをそのまま1超にする意味ではない。提案の「mass」はSPH物理質量・保存量保証ではない。
 Section 4のdecoder／共通contract／renderer分離を維持するが、decoderだけで完結するとは限らず、
 共通描画契約に収まるかは別途評価する。形式名によるrenderer分岐や数式採用は行わない。
-現在のStep122 alpha cap 0.99・CUDA比較基準・残差調査とは別の将来候補である。
+Step122当時のalpha cap 0.99・CUDA比較基準・残差調査とは別の将来候補である。
 
 評価はSection 9.2／10へ接続し、SOG v2/v3・SPZ・現行canonical入力とその派生payloadを、
 容量、decode/upload、CPU/GPU一時容量、復元誤差、ID完全一致、LoDによる意味変化で比較する。
@@ -1028,9 +1026,9 @@ canonicalな4DGS入力と科学属性を置換せず、再構成学習とSPH直�
 
 - scene source record countとprocessed unique source countが一致する。
 - duplicate、silent omission、out-of-bounds source indexがない。
-- required / scattered / sorted / composited reference countが一致する。
-- chunk境界を跨ぐdepth orderingがCUDA full-scene semanticsと一致する。
-- fixed camera / timeでCUDA full-scene imageと所定のsemantic / visual toleranceを満たす。
+- 採用方式の各段で処理対象と実行結果を対応付ける。旧tile方式の再現ではrequired / scattered / sorted / composited reference countの一致を調べる。
+- chunk境界を跨ぐdepth orderingと合成が、対象方式で定めた全点の意味と一致する。
+- 旧CUDA互換を主張する場合は、固定camera / timeでCUDA full-scene imageと所定のsemantic / visual toleranceを満たす。
 - missing、inflight、failed chunkをculledと分類しない。
 - observer readbackがproduction scheduling decisionにならない。
 
@@ -1044,7 +1042,7 @@ canonicalな4DGS入力と科学属性を置換せず、再構成学習とSPH直�
 
 ### 10.3 LOD acceptance
 
-- exact full-scene resultをreferenceにする。
+- 評価対象の数値方式で全点を処理した結果をreferenceにする。旧全点rendererを通常配信する必要はない。
 - image MAE / RMSEだけでなく、coverage、depth order、alpha、temporal flickerを測る。
 - source / particle identityの保持率を測る。
 - position、scale、time、表示中の物理量に対するerror boundを測る。
@@ -1074,8 +1072,7 @@ Issue #40による追加計測候補は、LOD探索/選択時間と、取消・�
 
 ## 11. 段階的な導入順
 
-以下はfreeze解除後に別途認可を受ける場合の将来順序であり、いずれのStageも
-本書によって開始済みにはならない。
+必要性と対象規模に応じて選ぶ導入候補である。以下の順序は依存する手段を選ぶ場合の例で、全Stageの実施を義務にしない。開始には別途認可が必要である。
 
 ### Stage 0: read-only investigation
 
@@ -1096,7 +1093,7 @@ Issue #40による追加計測候補は、LOD探索/選択時間と、取消・�
 
 - LODやquantizationを入れず、全record処理を成立させる。
 - unified ordering / compositor semanticsを維持する。
-- full-scene CUDA comparisonを通す。
+- 対象方式の全点結果で検証する。旧CUDA互換の主張には同条件のfull-scene CUDA comparisonを使う。
 
 対象sceneに全点の正しさを主張するために必要な場合は、該当Phaseの経路で[§3.1のexact gate](#viewer-exact-full-scene-gate)へ接続する。
 
@@ -1133,7 +1130,7 @@ SPH直接変換は別projectの凍結を維持し、再開は利用可能なView
 
 ## 12. 未決事項
 
-- exact multi-chunk orderingを現在のtile-reference ownerへどう接続するか。
+- exact multi-chunk orderingを対象方式の整列・合成へどう接続するか。
 - current resource capacityで、record bufferとtile-reference bufferをどの単位で
   page化するか。
 - dynamic Gaussianのspatial boundsをreference time、swept bounds、window別treeの
@@ -1145,8 +1142,7 @@ SPH直接変換は別projectの凍結を維持し、再開は利用可能なView
 - compression errorをimage errorとphysical quantity errorへどう配分するか。
 - mobile / integrated GPU / discrete GPUでbudget policyをどう調整するか。
 
-これらはPhase 3 semantic parityとfull-scene gateの結果、実datasetのmotion / time
-distribution、device telemetryを確認してから決める。
+これらは対象方式の成立範囲、必要な全点比較、実datasetのmotion / time distribution、device telemetryに照らして決める。Phase 3の比較結果は当時の条件で利用する。
 
 ## 13. 採用判断の原則
 

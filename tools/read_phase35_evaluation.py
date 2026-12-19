@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 import numpy as np
 from PIL import Image
-from verify_full_scene_capture import fnv
+# Pixel checksum retained from the full-scene reader for archived banded captures.
 
 NODE = '/home/demo/.nvm/versions/node/v20.20.1/bin/node'
 
@@ -281,5 +281,10 @@ def main():
     print(json.dumps(result,ensure_ascii=False))
     return 2 if result['status']=='incomplete-requires-review' else 0
 
+
+def fnv(data):
+    value=2166136261
+    for byte in data: value=((value^byte)*16777619)&0xffffffff
+    return format(value,'08x')
 
 if __name__=='__main__':raise SystemExit(main())

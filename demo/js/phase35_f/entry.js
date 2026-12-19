@@ -1,15 +1,15 @@
-export function route(location){
-  const query=new URLSearchParams(location.search);
-  if(query.get('adoptedProfile')!=='adopted-b-continuous'||
-     !['#phase35','#phase35-eval','#phase35-eval-on'].includes(location.hash))return null;
-  if(query.size!==1)throw Error('adopted-b-continuous の起動指定が重複または競合しています');
-  return {evaluation:location.hash!=='#phase35',timing:location.hash==='#phase35-eval-on'};
-}
-
+// Check the complete initial URL before loading the viewer or touching storage.
 export async function start(){
-  const mode=route(location);
-  if(!mode)return import('../viewer_app_gpu.js');
+  if(location.search||location.hash){
+    const link=document.createElement('a');
+    link.href='./4dgs_gpu_viewer.html';
+    link.textContent='指定なしで通常Fを開く';
+    document.getElementById('info').replaceChildren(
+      'この起動指定は対象外です。旧版は該当Stepの保存版、開発版はStep1完了版で再現してください。 ',link);
+    return;
+  }
   const {mount}=await import('./viewer.js');
-  const observe=mode.evaluation?(await import('./evidence.js')).observation:null;
-  return mount({observe,timing:mode.timing,detail:mode.evaluation&&globalThis.phase35Detail===true});
+  const app=mount();
+  document.getElementById('controls').disabled=false;
+  return app;
 }

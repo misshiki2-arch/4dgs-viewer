@@ -4,7 +4,7 @@ Step127と範囲変更後のPhase 3は、2026-12-11 JSTに受入れ済み参照�
 
 2026-12-17 JST、利用者の正本・全体設計・方針設計更新指示に基づき、[Design27](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design27/step1-design27-advisor-overall-design.md)を本計画へ反映した。真の4D評価＋固定版Radixの下位処理＋固定混合Fを通常経路に選んだ。通常利用・研究時の記録・取得後の精査を分離し、読込みから保存まで再設計した。[方針の文書同期](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-docsync7/step1-docsync7-report.md)を経て、Design28に基づく通常Fを開発入口へ実装した。
 
-**2026-12-18 JST、本人がStep1の機能を§5の適用範囲と制約の下で受け入れた。** [開発入口の通常F、三評価、本人確認の根拠](phase3_current_state.md#phase35-accepted)を移行基準とする。標準入口は旧rendererを使う。[Step2の移行・最終整理](#phase35-cleanup)は未着手で、Step1の完了手続とPhase 3.5の最終判断は[§7](#phase35-step1-pdca)に従う。
+**Step1は2026-12-18 JSTに完了。2026-12-20 JSTに本人がStep2の機能を受け入れた。** [開発入口の通常F、三評価、本人確認](phase3_current_state.md#phase35-accepted)を§5の適用範囲で移行基準とした。[§6](#phase35-cleanup)の標準移行・旧実装整理について、[実機確認と受入れ範囲](phase3_current_state.md#phase35-step2-acceptance)と[Step2完了処理・Phase 3.5最終判断の残事項](phase3_current_state.md#phase35-remaining)を区別する。
 
 共通正本 → [Viewer規則](governance/viewer-rules-ja.md) → [Phase 3.5規則](governance/phase35-rules-ja.md)を適用する。本書がPhase 3.5の技術方針を所有し、旧設計・条件は当時の実装と証拠の再現に用いる。
 
@@ -14,7 +14,7 @@ Step127と範囲変更後のPhase 3は、2026-12-11 JSTに受入れ済み参照�
 
 採用Bの4D Gaussian総数3,248,901個と保存済み参照を検証の起点とする。元行は入力内のGaussianを識別する。入力総数、常駐数、毎要求の候補数・可視数・実採用数を区別する。stride・MaxVisible・解像度調整は通常利用の機能として扱い、実効設定を記録する。選んだ品質条件の範囲で正しく描画し、容量不足や意図しない欠落は明示する。全点常駐・最高品質・高速再生の同時達成を一律の終了条件にしない。
 
-Phase 3.5では、品質を下げても通常利用を妨げる容量依存の発行、CPU往復や待ちなどの主要な構造問題を検証・是正する。時刻評価などに必要な全候補処理が残る場合は理由と負荷を示す。Phase 4は成立した基盤に対するLoD、streaming、out-of-core、圧縮等の追加最適化と規模・品質・効率の拡張を担う。Phase 5は物理属性表示、粒子照会等の科学可視化の将来計画である。ViewerはSPH直接変換結果の利用・検証基盤であり、直接変換projectは独自の凍結を維持し、再開は別途判断する。 [Phase 4以降の設計](phase4_and_later_scalability_design.md#viewer-phase-boundary)・[研究programの目的と役割](../../4dgs-development-governance/50_4DGS_RESEARCH_PROGRAM_GOALS_JA.md)
+Phase 3.5では、品質を下げても通常利用を妨げる容量依存の発行、CPU往復や待ちなどの主要な構造問題を検証・是正する。時刻評価などに必要な全候補処理が残る場合は理由と負荷を示す。[Phaseの引継ぎ](viewer_phase_lifecycle_design.md#viewer-phases)に従い、Phase 4は必要規模・品質で不足があるときに限り、成立した基盤に対するLoD、streaming、out-of-core、圧縮等の追加最適化と規模・品質・効率の拡張を担う。Phase 5はPhase 4の全候補の実施を要さず、物理属性表示、粒子照会等の科学可視化の将来計画である。ViewerはSPH直接変換結果の利用・検証基盤であり、直接変換projectは独自の凍結を維持し、再開は別途判断する。 [Phase 4以降の設計](phase4_and_later_scalability_design.md#viewer-phase-boundary)・[研究programの目的と役割](../../4dgs-development-governance/50_4DGS_RESEARCH_PROGRAM_GOALS_JA.md)
 
 Step127の停止中Q0で確認した待ちと容量依存の発行構造は、通常経路全体を再設計する根拠である。834→576発行の局所sort削減案は比較材料にとどめ、必須Fixに含めない。効果は実GPU未測定である。 [Step127の証拠と限界](phase3_current_state.md#step127-migration-reassessment)
 
@@ -112,6 +112,7 @@ CPUは操作ごとに時刻、姿勢、投影、品質を小さな一組とし�
 
 **保存開始後に次の操作が来ても、押した時点の像を確保できているなら、その時点の保存として最後まで出す。** 後続の像とは混ぜない。次の操作だけで先の正常な出力を捨てない。コピー元を失った場合も、残る画面・記録・エラーを別々に残す。別時刻の像で穴埋めしない。これは新通常経路の保存仕様である。旧版の公開抑止規則と当時の判定はそのまま保全する。場面交換でも保存が保持した資源は使用終了まで保護する。
 
+<a id="phase35-three-boundaries"></a>
 ### 2.4 将来の研究利用に必要な境界
 
 時間評価を表示用の3D断面に結ぶ境界、表示順から入力版・時点・元レコードへ戻れる境界、実際の像と表示状態を結ぶ境界を残す。GPU内で処理を融合してもよく、各境界でCPU向けの全件表は要らない。時刻評価の規則はデータ側の定義による。将来の入力が個別粒子・統合単位・多対多対応を持つ場合も、描画番号と物理IDを分ける。
@@ -121,9 +122,13 @@ CPUは操作ごとに時刻、姿勢、投影、品質を小さな一組とし�
 資源量の最小化を独立目的にしない。読込み・準備・定常・保存時のCPU／GPU別の保持量、転送、待ち、最大bindingとピークを詳細設計で示す。旧自前版の128 MiB予算や二層textureを新経路の固定条件にしない。容量不足・device lossは実際の状態を示し、品質やbackendを黙って切り替えない。
 
 <a id="phase35-layers"></a>
-### 2.5 標準入口・開発入口と過去の比較版
+### 2.5 標準入口と取得版の区別
 
-標準入口はPhase 3のrendererを維持する。[開発入口](../README.md#viewer-entry-points)では採用Bの連続操作用プロファイルと `#phase35` の組がImplement14の通常Fを選ぶ。明示評価用の指定と通常利用を分ける。旧開発入口の帯別・二層面・証明語と、V22の隔離比較版F/Cは各取得版の参照である。[現在地](phase3_current_state.md#phase35-validation-status)、[旧実装報告](../../reports/webgpu-4dgs-viewer/phase35-implement1/phase35-implement1-report.md)、[変更前の計画](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-docsync7/before/docs/phase3_5_webgpu_redesign_plan.md)に当時の構成・割当・保存規則を保全する。
+[通常起動](../README.md#standard-viewer)は `build/viewer` の `4dgs_gpu_viewer.html` を無指定で開く。Implement2では通常Fだけが起動する。非空のquery・fragmentには説明と無指定入口へのリンクを返し、旧参照画面と旧 `/demo/` 付きの両入口はHTTP 410で再現先を案内する。
+
+Step1完了版では標準が旧rendererで、採用Bの連続操作用プロファイルと `#phase35` の組がImplement14の通常Fを選んだ。計時・観測指定も取得当時の条件である。Step2 Implement1で標準をFに変えた際の開発指定の互換処理・旧参照分岐は[当時版の記録](phase3_current_state.md#phase35-step2)に残す。
+
+旧開発入口の帯別・二層面・証明語とV22の隔離比較版F/Cは各取得版に帰属する。[履歴](phase3_current_state.md#phase35-validation-status)、[旧実装報告](../../reports/webgpu-4dgs-viewer/phase35-implement1/phase35-implement1-report.md)、[変更前の計画](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-docsync7/before/docs/phase3_5_webgpu_redesign_plan.md)に当時の構成・割当・保存規則を保全する。
 
 [Design27 §7](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design27/step1-design27-advisor-overall-design.md)が示す全属性所有、毎要求ダイジェスト、提示の証明語、比較版の順位再検査、保存時の集計について、実際の値と出力面を必要とする後段へ接続し直すのが通常Fの設計である。検査を常に真にしたり、欠測を成功値で埋めたりしない。Phase 2・3の数式・操作・CPU資産は意味に応じて再利用し、旧待ちや検証依存まで継承しない。
 
@@ -133,7 +138,7 @@ CPUは操作ごとに時刻、姿勢、投影、品質を小さな一組とし�
 
 全件注視点の起動前計算、全入力監査・全属性配列所有、毎要求の証明、提示・保存を検査成功に従属させる契約は新通常経路へ継承しない。Fの全層混合と旧式の寄与前打切りを分け、旧Q0一致は§5.2の互換性評価へ置く。保存中の世代変更は§2.3の保持済み画像の保存完了へ変更する。
 
-legacy SH2、独立WebGL2 fallback、既存consumerの共有128-byte staging、Phase 3の数値・画像参照と当時の保存契約は保全する。旧内部配置・監査を新経路へ強制しない。通常追従の画像・中間列・件数のCPU読戻しは行わず、明示保存・研究取得と、必要な一回の操作情報取得を用途別に区別する。productionとdiagnosticのdevice責務分離を維持する。原本・reader・失敗・当時のaccepted=falseは取得版と条件へ結ぶ。[Phase 3参照設計](phase3_webgpu_backend_design.md#phase3-phase4-functional-boundary)
+[要件の寿命と配置](viewer_phase_lifecycle_design.md#viewer-lifetimes)に従い、[Phase 3参照設計](phase3_webgpu_backend_design.md#phase3-phase4-functional-boundary)の数値・画像・保存、legacy SH2、独立WebGL2 fallback、共有128-byte stagingは当時版の再現範囲に置く。SH2の意味・係数資料は保全し、SH0/0の受入れと分ける。将来の高次属性は必要な入力能力を別途定める。通常追従の画像・中間列・件数のCPU読戻しは行わず、明示保存・研究取得と必要な一回の操作情報取得を区別する。productionとdiagnosticのdevice責務分離を維持する。原本・reader・失敗・当時のaccepted=falseは取得版と条件へ結ぶ。
 
 <a id="phase35-options"></a>
 
@@ -143,7 +148,7 @@ legacy SH2、独立WebGL2 fallback、既存consumerの共有128-byte staging、P
 
 | 構成 | 目的に対する利点と制約 | 判断 |
 |---|---|---|
-| 真の4D評価＋固定版Spark Radixの下位処理＋固定混合F | 実件数を直接使い、タイル順位表・列挙を省ける。後ろの寄与も処理し、旧式と異なる | 開発入口の通常Fに採用。§5の条件で連続操作を含む機能受入れ済み |
+| 真の4D評価＋固定版Spark Radixの下位処理＋固定混合F | 実件数を直接使い、タイル順位表・列挙を省ける。後ろの寄与も処理し、旧式と異なる | Step1で開発入口の通常Fを採用し、§5の条件で連続操作を含め受入れ済み。Step2で標準へ移行し、§6の範囲で機能受入れ済み |
 | 同じ前段＋互換合成C | 手前からの寄与前打切りを再現し、密な重なりで早期終了できる。表構築・同期の費用あり | 旧来の規則が必要な評価の対照。密集時の逆転や実画像の不利益があれば通常候補も再考 |
 | GPUでの4D評価＋WebSplatter | 静止時に更新を省けるが、時刻変更時の属性更新と再選別を含めて比較する必要がある | V20・V21の根拠を保全。採用したFの利点が統合後に消える場合の代替 |
 | 4D対応OSSを直接使う | Bevy原版の採用Bに対する時空間交差、補正版の全長処理、4dgaussianの係数対応の適用範囲を区別する | 現在の根拠では通常全体を委ねない。入力形式名だけで同等と扱わない |
@@ -163,7 +168,7 @@ V22比較版の起動時の共通準備約23秒、うち全件注視点14.645〜
 <a id="phase35-evaluation"></a>
 ## 5. 受入れの三つの評価目的
 
-**Phase 3.5 Step1「新WebGPU経路での通常利用の確立」** では、採用Bを再生しながら視点を動かし、目的の時刻で止めて見ている状態を保存する。開発入口での以下の三評価と通常利用の本人確認を受入れの根拠とした。[実績と残る制約](phase3_current_state.md#phase35-accepted)を同条件での移行後の比較に使う。
+**Phase 3.5 Step1「新WebGPU経路での通常利用の確立」** では、採用Bを再生しながら視点を動かし、目的の時刻で止めて見ている状態を保存する。開発入口での以下の三評価と通常利用の本人確認を受入れの根拠とした。[実績と残る制約](phase3_current_state.md#phase35-accepted)を移行の基準とし、Step2での確認は§6に示す。
 
 ### 5.1 対象と通常品質
 
@@ -219,26 +224,37 @@ V22比較版の起動時の共通準備約23秒、うち全件注視点14.645〜
 | 停止と時刻選択 | 停止からその確定まで、最後の時刻選択からその確定まで各500 ms以内。各要求と確定世代・実効時刻を照合する |
 | 通常保存 | 確定画面の保存開始から正しいJSON／PNG対の生成完了まで2秒以内。利用者のダイアログ操作は除く |
 
-[集計](../tools/read_phase35_evaluation.py#L250)とともに、時刻・表示世代の進行、要求の滞留と資源回収を確認する。実提示不足・履歴超過・時計不一致などで指標を算出できない回は合格にしない。別の対照で保存中の次世代への移行、保持済み保存対の完了、描画継続と資源回収を検証する。実際に重ならなければその点は未確認とする。以上は指定条件での判定基準であり、実測値や一律のFPS保証を表さない。取得後に対象や閾値を緩めない。数値は事後評価に使い、実行時の打切りタイマーや独立した取得の前提にしない。
+[旧版の集計例](../tools/read_phase35_evaluation.py#L250)は当時の取得条件に限る。通常Fでは[正式Cの対象区間と実公開](viewer_real_device_validation.md#viewer-step1-selected)に基づき、時刻・表示世代の進行、要求の滞留と資源回収を確認する。実提示不足・履歴超過・時計不一致などで指標を算出できない回は合格にしない。別の対照で保存中の次世代への移行、保持済み保存対の完了、描画継続と資源回収を検証する。実際に重ならなければその点は未確認とする。以上は指定条件での判定基準であり、実測値や一律のFPS保証を表さない。取得後に対象や閾値を緩めない。数値は事後評価に使い、実行時の打切りタイマーや独立した取得の前提にしない。
 
-ユーザーは通常の開発入口 `#phase35` で画質・ちらつき、水平ドラッグの方向と自然さ、追従、再生・停止・時刻選択、保存の使い勝手を確認する。自動評価と本人の結果が食い違う場合は両方を保全し、原因を確認する。
+Step1の本人確認は[取得当時の通常F](phase3_current_state.md#phase35-v28)の開発入口 `#phase35` で行った。移行後の本人確認で重視するのは画質・ちらつき、水平ドラッグの方向と自然さ、追従、再生・停止・時刻選択、保存の使い勝手である。[標準入口の本人所見](phase3_current_state.md#phase35-step2-acceptance)は全体についての発言として扱い、個別の判定を補わない。自動評価と本人の結果が食い違う場合は両方を保全し、原因を確認する。
 
 <a id="phase35-cleanup"></a>
-## 6. 横断整理と入口切替の完了条件
+## 6. Step2 標準入口への移行と旧実装の最終整理
 
-**Phase 3.5 Step2「標準入口への移行と旧実装の最終整理」** は[Step1受入れ時の版・設定・有効証拠](phase3_current_state.md#phase35-accepted)を移行前の基準とする。[引継ぎ](phase3_current_state.md#phase35-step2)ではI14通常Fと共用部を版記録で特定し、未コミット分を含める。計時接続や詳細検査は通常利用に持ち込まない。Step1の完了処理後に、ユーザーの別途の開始判断、移行の詳細設計、相談役レビュー、実施認可を経て切り替える。共存中は旧rendererが標準表示を担う。
+[Design2の承認方針](../../reports/webgpu-4dgs-viewer/phase35/step2/step2-design2/step2-design2-advisor-overall-policy.md)と[詳細設計](../../reports/webgpu-4dgs-viewer/phase35/step2/step2-design2/step2-design2-report.md)に基づき、Implement2で通常Fと必要な共有機能を標準化し、旧Viewerの現役維持を終了した。新backend実装前の[事前横断整理](phase3_current_state.md#viewer-verification-cleanup)で標準切替まで残した接続も今回整理した。
 
-| 判定時点 | 完了条件 |
-| --- | --- |
-| 新backend実装・新旧性能比較前の事前横断整理 | 不要と判断した支援・接続を認可範囲で現行の開発・標準手順から除去または分離する。旧参照、独立reader、再現依存を保全し、参照・暫定経路の案内と実態を照合する。実施結果は[現在地§12](phase3_current_state.md#viewer-verification-cleanup)を参照する |
-| 標準入口への移行 | 開発用URL指定や一時的なConsole操作なしで、標準起動から採用Bの読込み、設定復元、初回提示、再生中の視点操作、停止、時刻選択、確定した実表示世代のJSON／PNG保存まで通常Fで成立する。起動先・配信・UI・案内、設定値と実効値、範囲外の拒否、提示面・状態と保存元の対応を保つ。 |
-| 最終整理 | 新作業先の旧描画処理・呼出し・配信接続・旧専用UI・診断分岐・重複依存・検証専用処理を用途と依存から点検する。不要分を撤去・統合・分離し、通常起動への混入や暗黙の旧経路復帰がないことを確認する |
+### 6.1 選択と適用範囲
 
-旧作業先は受入れ済み参照版と既存WIPの保全先とし、採用Bの入力、参照画像、失敗証跡、再現に必要な版・依存を保全する。旧成果の再現専用処理は原則として旧参照版に委ねる。新作業先で共有する読込み・操作・保存、継続利用する回帰試験・reader、必要な正確全点参照は研究用に保全し、通常の読取り・計算・資源管理と独立の正解検査を分ける。[§2.4の三境界](#phase35-inputs)を維持し、規模・品質の拡張、SPH物理量の妥当性検証やPhase 5の照会実装は別の責務とする。
+| 選択肢 | 判断と根拠 |
+|---|---|
+| WebGL2だけを外す、または旧機能を参照HTMLへ移す | 不採用。旧appを配る限り、その専用UI、内部配置、回帰まで継続する理由が循環する |
+| 通常Fに必要な機能を残し、旧再現を当時版と隔離成果物へ委ねる | 採用方針。追従・停止・保存と再現の両方を支え、二重保守を終える |
+| 旧資産の一括削除、Fの全面再実装 | 不採用。再現根拠と共有依存を壊す危険があり、方式を選び直す根拠もない |
 
-SH2と独立fallbackを含む維持対象の再現手段を確認する。まず通常操作と通常出力を確認する。追加診断は残る判断に必要な場合に絞る。回帰と別途認可された実機確認ではStep1と同条件の画像・世代・応答・保存・資源を影響範囲に応じて再確認し、条件と経路が変わらない証拠は再利用する。移行に起因する退行はStep2で是正する。移行前からの未達が判明した場合は元の証拠と影響を照合し、Step1の受入範囲を再評価する。重要な範囲変更はユーザー判断に戻す。
+[Step1の版・実効設定と受入れ範囲](phase3_current_state.md#phase35-accepted)を基準に、標準起動、場面・camera読込み、設定復元、初提示、視点・時刻操作と再生、停止、実表示世代の原寸PNGとJSON、場面交換・終了を一つのWebGPU経路で成立させる。開発URL、Console操作、監査・collectorの成功を前提にしない。設定値と実効値、範囲外の指定、GPU不成立・喪失を明示し、旧版へ自動で戻さない。対応するF保存の復元を保ち、旧URL・旧保存には非対応の説明や再現先の案内を用いる。同等性を装う転送や旧描画器の再配信はしない。
 
-判定を左右する未説明の悪化を残さず、ユーザーが標準入口で実際に利用してStep2の機能受入れを判断する。最終整理は一覧化にとどめず影響確認まで行い、Phase 4へ持ち越さない。
+### 6.2 整理と確認の範囲
+
+- **標準配信。** Implement1の入力・復元・品質設定と帯版撤去を引き継いだ。専用buildとhandlerは通常Fの静的資材を同じ一覧で扱う。入力は採用BのSPL4とview04のcameraを従来の論理URLで配信する。通常Fが使う投影規約・実効品質計算・品質UIを維持し、汎用demoとlibraryの用途を分けた。
+- **撤去と保全。** 旧参照画面、全点・固定範囲・手動・連続profile、WebGL2・旧SH2の描画系、専用UI・診断・試験、評価入口・詳細shader・計時と観測用の転送を現役から外した。[旧作業先、Step1完了版、Implement1の再現先](phase3_current_state.md#phase35-step2)に、各版の入力・画像・保存・失敗記録とreaderの組を保全する。旧帯版はStep1側にある。CPU参照と独立readerは開発用に残し、比較C・他OSSや計時版は通常配信から分離する。
+- **維持した条件。** [§2.4の三境界](#phase35-three-boundaries)に従い、選択秒からf32実効時刻の表示断面を求め、描画順から候補と元行へ遡れるようにし、押下時の実表示面と描画時の状態を組で保存する。真の4D評価、GPU常駐係数、元順の上限適用、固定版Radixによる安定深度順と全列反転、固定混合F、Threeと許諾を維持した。初回の操作中心取得と明示保存用コピーを残し、定常描画では件数をCPUへ読み戻さない。1件先行と最新要求、§5の適用範囲と上限は変わらない。
+- [移行の確認](viewer_real_device_validation.md#viewer-step2-migration)は通常操作と最小出力を先にする。Step1三評価と本人所見を生かし、変更による画像・世代・設定・応答・保存・資源への影響を確認する。廃止対象の新規実GPU試験や変更のない演算の全面再試験を義務にしない。移行による退行はStep2で是正する。移行前からの問題が判明した場合は元の証拠と影響を照合し、受入れ範囲を再評価する。重要な変更は本人判断に戻す。
+
+[継承判断の見直し](governance/phase35-failure-cases-ja.md#p35-step2-lifetime)後に詳細設計の[必要性と適合性をレビュー](governance/viewer-rules-ja.md#viewer-design-review)し、[Implement2の結果レビュー](../../reports/webgpu-4dgs-viewer/phase35/step2/step2-implement2/step2-implement2-advisor-result-review.md)を経た。
+
+2026-12-19 JST、Validation1では標準起動・操作・再生・停止・時刻選択、V28保存の復元、ローカル入力と採用B復帰、通常保存3対と終了を確認した。Validation2では本人が計時接続なしで利用した。自由視点26.27秒、stride 8、上限30,000、scale 0.35、原寸448×252の保存1対を独立照合し、専用資源の終了を確認した。
+
+判定を左右する未説明の悪化は今回のレビューでは見つからず、[本人がStep2を受け入れた](phase3_current_state.md#phase35-step2-acceptance)。最終整理は実利用への影響まで確認し、Phase 4へ持ち越さない。§5の三評価は各取得版の根拠として維持し、移行後のCPU参照との画素差から閾値を追加しない。
 
 <a id="phase35-start"></a>
 ## 7. 作業先・開始条件と役割
@@ -248,9 +264,9 @@ SH2と独立fallbackを含む維持対象の再現手段を確認する。まず
 | `/home/demo/work/GaussianSplats3D_phase35`、`phase35-webgpu-redesign` | Phase 3.5の現行正本と、別途認可される作業の作業先 |
 | `/home/demo/work/GaussianSplats3D`、`phase3-webgpu-compute-prototype` | 受入れ済みPhase 3の参照と既存WIPの保全先。参照版は完了時のcommitと封印成果物で識別する |
 
-作業用cloneは準備済みである。開始点は[完了時の機械照合記録](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-completion1/remote-verification.json)に従う。旧フォルダのPhase 4文書WIPは旧側で保全する。
+Phase 3.5開始時の基準は[Step127完了時の機械照合記録](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-completion1/remote-verification.json)に従う。Step2は[Step1完了版とその後のWIP](phase3_current_state.md#phase35-step2)を区別する。旧フォルダのPhase 4文書WIPは旧側で保全する。
 
-Phase 3 Step127は完了済みで再開しない。Phase 3.5のStep1は方式比較から開発入口への統合、§5の評価と本人確認までを扱う。Step2は§6の移行・最終整理を担う。検証支援、計測、必要な修正・再検証は当該Stepに含める。この二つは機能の区切りで、工数・進捗率・完了保証には使わない。旧成果の名称・パス・番号は維持する。[現在地](phase3_current_state.md#phase35-validation-status)
+Phase 3 Step127は完了済みで再開しない。Phase 3.5のStep1は方式比較から開発入口への統合、§5の評価と本人確認までを扱い、完了した。Step2は§6の移行・最終整理について機能受入れを得た。検証支援、計測、必要な修正・再検証は当該Stepに含める。この二つは機能の区切りで、工数・進捗率・完了保証には使わない。旧成果の名称・パス・番号は維持する。[現在地](phase3_current_state.md#phase35-validation-status)
 
 <a id="phase35-step1-pdca"></a>
 ### Step1の実施順序と見直し
@@ -266,8 +282,15 @@ V20・V21とDesign25／Implement13・V22の比較、Design27の選定、Design28
 
 [PhaseのPDCA](governance/phase35-rules-ja.md#phase35-pdca)と直接転送・委任設定を適用する。指摘された箇所だけを直して全体設計済みとせず、[失敗例](governance/phase35-failure-cases-ja.md)を設計判断に使う。新しい検査基盤や停止条件を増やす根拠にしない。承認方針の変更が必要なら理由・代替・影響を示す。通常の実装方法の選択はSE裁量であり、細目ごとに本人へ戻さない。
 
+<a id="phase35-step2-sequence"></a>
+### Step2の移行後確認
+
+実装結果の文書レビュー後、[移行後の客観確認の指示](../../reports/webgpu-4dgs-viewer/phase35/step2/step2-docsync2/step2-docsync2-user-authorization.md)と[本人確認の開始指示](../../reports/webgpu-4dgs-viewer/phase35/step2/step2-validation2/user-authorization.md)に従い、[実機検証設計§6.5](viewer_real_device_validation.md#viewer-step2-migration)の各確認を行った。それぞれ準備レビューと新規認可を経て実施し、[両系列の結果レビュー](phase3_current_state.md#phase35-step2-acceptance)まで終了した。両認可に残枠はない。
+
 ### 各Stepの節目とPhaseの最終判断
 
-各Stepの完了レビューで[支援処理の用途・依存・通常経路への干渉](../../4dgs-development-governance/10_DESKTOP_ADVISOR_COMMAND_DESIGN_RULES_JA.md#adv-review-03)を確認し、Step1では比較用配信・収集・診断・依存を点検し、失敗証跡と必要な独立対照・再現手段を保全する。標準切替に依存する整理だけを移行時に回す。機能受入れ後の完了処理は[GOV-FLOW-01](../../4dgs-development-governance/00_GOVERNANCE_AND_ROLE_BOUNDARIES_JA.md)による。両Stepの機能受入れを経て、三評価、標準入口での結果と残る制約を踏まえ、ユーザーがPhase 3.5の最終受入れを別に判断する。
+各Stepの完了レビューで[支援処理の用途・依存・通常経路への干渉](../../4dgs-development-governance/10_DESKTOP_ADVISOR_COMMAND_DESIGN_RULES_JA.md#adv-review-03)を確認し、Step1で点検した比較用配信・収集・診断の証拠と必要な再現手段を保全する。標準切替に依存する整理は§6で扱う。機能受入れ後の完了処理は[GOV-FLOW-01](../../4dgs-development-governance/00_GOVERNANCE_AND_ROLE_BOUNDARIES_JA.md)による。両Stepの機能受入れを経て、三評価、標準入口での結果と残る制約を踏まえ、ユーザーがPhase 3.5の最終受入れを別に判断する。
+
+[USR-GIT-09／10](../../4dgs-development-governance/40_USER_GIT_AND_ACCEPTANCE_RUNBOOK_JA.md)に従い、実装結果の文書同期だけで中間commit・pushやclean化を求めない。Step2は機能受入れ後の文書レビュー待ち。レビュー後に相談役が直前の変更対象を確認し、本人による研究Git反映へつなぐ。以降の[完了処理とPhase最終判断](phase3_current_state.md#phase35-remaining)は現在地にまとめる。
 
 詳細設計では、既存処理の再利用、API、buffer／bank／一時領域、sort／key、pass／submit、要求・資源の状態遷移、保存の接続、回帰検証の根拠を示す。全体整合・構成の成立見込み・保持契約・対応範囲と受入条件をレビューする。担当と判断の範囲は[Phase 3.5規則](governance/phase35-rules-ja.md)を参照する。

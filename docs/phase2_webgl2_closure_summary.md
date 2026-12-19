@@ -155,8 +155,8 @@ Timestamped frames and denser sequences from its operation intervals were inspec
   that the optional automatic drag override was enabled in that recording.
   The Phase 2 source also contains temporary interaction/playback quality controls:
   [quality overrides](../demo/js/gpu_quality_override_utils.js),
-  [drag lifecycle](../demo/js/gpu_interaction_utils.js) and
-  [render scheduling](../demo/js/viewer_render_scheduler.js) are reuse references.
+  [archived drag lifecycle](../../GaussianSplats3D/demo/js/gpu_interaction_utils.js) and
+  [archived render scheduling](../../GaussianSplats3D/demo/js/viewer_render_scheduler.js) are reuse references.
   With the interaction override enabled, dragging restricts MaxVisible, stride and
   renderScale; releasing the drag returns to configured base quality and requests
   another render. Playback has a separate optional override. These are existing

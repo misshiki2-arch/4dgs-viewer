@@ -20,9 +20,9 @@ criteria for reconsidering LOD, streaming and compression.
 ## Viewer phase responsibilities
 
 - Step127 and revised Phase 3 completed on 2026-12-11 JST within the accepted reference scope, including documentation review, user research Git, remote verification and progress reporting. See the [current state and closure record](docs/phase3_current_state.md#step127-migration-reassessment).
-- Phase 3.5 owns the redesign needed for usable ordinary rendering, operation, playback and same-generation saving within the declared device, data and quality scope. The [Phase 3.5 plan](docs/phase3_5_webgpu_redesign_plan.md) owns the approved policy. See the [Phase 3.5 status](docs/phase3_current_state.md#phase35-validation-status) for the accepted scope of Step 1 and the pending Step 2 migration.
+- Phase 3.5 owns the redesign needed for usable ordinary rendering, operation, playback and same-generation saving within the declared device, data and quality scope. The [Phase 3.5 plan](docs/phase3_5_webgpu_redesign_plan.md) owns the approved policy. See the [Phase 3.5 status](docs/phase3_current_state.md#phase35-validation-status) for the accepted scope of each Step and the [remaining decisions](docs/phase3_current_state.md#phase35-remaining).
 - For device work, use the [Viewer validation design](docs/viewer_real_device_validation.md) and the applicable Phase settings and execution authorization. See [GOV-ROLE-05](../4dgs-development-governance/00_GOVERNANCE_AND_ROLE_BOUNDARIES_JA.md#gov-role-05).
-- Phase 4 adds performance, efficiency and scale once the Phase 3.5 foundation is established. Classify GPU work by its purpose and apply the existing quality, approximation-error, resource and necessity criteria to additional optimizations.
+- Phase 4 addresses demonstrated needs for additional performance, efficiency or scale. Phase 5 needs only the scale required by its input. Classify GPU work by its purpose and apply the existing quality, approximation-error, resource and necessity criteria to additional optimizations.
 - Viewer Phase 5 **Scientific Visualization（科学可視化）** is a user-approved future planning scope for displaying and querying directly converted SPH data in free-viewpoint and time-series use. Its policy and evaluation boundary are owned by [the Phase 5 design section](docs/phase4_and_later_scalability_design.md#viewer-phase5-scientific-visualization).
 - This planning approval starts no implementation or Step and changes none of the adopted Step acceptance scopes. Converter research and acceptance follow their own plan; Viewer phase order is not a prerequisite for them. Viewer Phase 5 is distinct from direct conversion itself and from Corrected's Phase 5.
 
@@ -40,9 +40,11 @@ Use more local `AGENTS.md` files for directory-specific implementation rules.
 - The adopted checkpoint/SPL4/Reference paths remain unchanged. See the [updated handoff v2](../reports/webgpu-4dgs-viewer/corrected-completion-handoff-20261025/viewer-restart-handoff-v2.txt). Its 2026-10-25 predecessor is historical; current Viewer scope/WIP/acceptance remain owned by this repository's live documents and approved instructions.
 
 ## Current freeze and future-design boundary
+
+The Step21 and Phase 3 contracts below describe their recorded builds. They do not add deployment requirements to ordinary F.
 - The canonical current-state record is `docs/phase3_current_state.md`.
 - The user accepted Corrected Step21 function and Gate D input acceptance for the adopted bundle on 2026-10-25 JST. [CURRENT_STATE §24](docs/phase3_current_state.md#corrected-b-handoff) owns the implemented intake/SH0 connection, CPU/browser evidence and bounded acceptance. Adopted B and Gates A–C remain accepted.
-- The general Viewer freeze remains outside explicitly authorized work. Step21 acceptance alone did not renumber Viewer work or resume Step122/Phase4. Document review, user research Git/push and Step21 completion processing are complete. Corrected is complete within its adopted scope, including the Phase5 handoff; remaining Viewer duties belong to this project and do not count as unfinished Corrected work. Preserve legacy SH2 and the shared 128-byte staging contract.
+- The general Viewer freeze remains outside explicitly authorized work. Step21 acceptance alone did not renumber Viewer work or resume Step122/Phase4. Document review, user research Git/push and Step21 completion processing are complete. Corrected is complete within its adopted scope, including the Phase5 handoff; remaining Viewer duties belong to this project and do not count as unfinished Corrected work. The legacy SH2 and shared 128-byte staging contracts apply to reproduction of those versions.
 - Step122 adopted-B fixed-range numerical/image alignment was user-accepted on 2026-10-30 JST; the implemented `adopted-b-fixed-range` normal-ON startup/capture/comparison was functionally user-accepted on 2026-11-01 JST for the same fixed 65,536 records. Step122 was completed within that adopted scope on 2026-11-02 JST. [CURRENT_STATE §24](docs/phase3_current_state.md#step122-adopted-range) owns scope, completion evidence and limits; the [backend contract](docs/phase3_webgpu_backend_design.md#step122-adopted-compositing) owns implemented numerical/state/policy/frame semantics.
 - Step123 operation-end rendering for the adopted finite population was functionally user-accepted and completed on 2026-11-10 JST. Follow the [backend contract](docs/phase3_webgpu_backend_design.md#step123-interactive-camera) for implemented operation/display/save semantics and the distinct interactive/fixed entry profiles; [CURRENT_STATE §25](docs/phase3_current_state.md#step123-interactive-scope) owns Prepare6/8/10 evidence, historical waiting-time limits and completion evidence.
 - Step124 host composite command reduction and bounded reset-wait improvement were functionally user-accepted and completed on 2026-11-12 JST. [CURRENT_STATE §26](docs/phase3_current_state.md#step124-host-composite-scope) owns the fixed-range evidence, completion record and remaining limits; the [backend contract](docs/phase3_webgpu_backend_design.md#step124-host-composite-bound) owns the safe command bound and preserved semantics.
@@ -50,7 +52,7 @@ Use more local `AGENTS.md` files for directory-specific implementation rules.
 - Step126 was functionally user-accepted and completed within the adopted scope on 2026-12-01 JST for adopted B's full 3,248,901 points at black 1280×720, active SH0/0, stride 1, time divisor 1 and duration 33. It covers one manually committed camera/time state at a time, normal WebGPU presentation and explicit same-generation save. [CURRENT_STATE §28](docs/phase3_current_state.md#step126-full-manual-scope) owns the evidence, limits and completion record after document review, user research Git, remote verification and progress reflection. Follow the [backend Step126 contract](docs/phase3_webgpu_backend_design.md#step126-manual-initial-camera-contract) for input origin, cancellation, resources and save binding.
 - Step127 has bounded continuous-operation and save evidence. In that Phase 3 reference version, ordinary operation and playback fell short of the usability goal. The accepted reference results, cause analysis, support-tool decisions and handoff are recorded in the [Step127 closure record](docs/phase3_current_state.md#step127-closure-conditions).
 - The general freeze remains in effect outside explicitly authorized work, including general performance, unrelated sort/compositor changes and scalability, LOD, streaming and higher/temporal SH activation. Cross-Step cleanup, Phase 3.5 work and any real-device execution each require explicit authorization. The SPH direct-conversion project remains frozen under its own plan.
-- Preserve the already-completed infrastructure from Phase 3 and Steps 118–122 work, including production/diagnostic device separation and production readback-none.
+- Keep production and diagnostic device responsibilities separate and preserve steady-state production readback-none. Reuse Phase 3 components only for identified current needs.
 - `docs/phase4_and_later_scalability_design.md` records future Viewer design candidates; it does not start Phase 4, lift the freeze, or authorize implementation.
 - External methods named in that document are unadopted investigation or design-spike candidates, not implementation contracts.
 - Do not carry a Phase number, ticket, or design from another project into this Viewer project.
@@ -68,19 +70,35 @@ merely because a later generation is shown.
 On 2026-12-18 JST the user [accepted Step 1](docs/phase3_current_state.md#phase35-accepted)
 for Implement14's ordinary F path at the development entry within the documented limits.
 Implement16 and Implement17 are separate collection and timing tools.
-The default still uses the Phase 3 renderer. [Step 1 closeout and Step 2](docs/phase3_current_state.md#phase35-step2) remain pending.
+[Step 1 closeout](docs/phase3_current_state.md#phase35-step2) includes user Git,
+remote verification and progress reporting.
 
-Preservation rules protect unrelated behavior and
-historical consumers; they do not require preserving superseded internals.
-A one-time small interaction-information readback, if needed, is separate from
-steady-state production readback-none. Existing SH2, independent fallback and
-128-byte staging consumers remain protected. Implementation and real-device
-execution still need their own authorized scope.
+[Step 2 Implement2](docs/phase3_current_state.md#phase35-step2) passed implementation
+and offline review under Design2. The [standard entry](README.md#standard-viewer)
+loads ordinary F from `build/viewer` only with an empty query and fragment.
+Implement1's reference page, legacy routes and evaluation hooks have been retired.
+Use the recorded versions for reproduction. After the standard-entry checks
+on 2026-12-19 JST, the user [accepted Step 2 functionality](docs/phase3_current_state.md#phase35-step2-acceptance)
+on 2026-12-20 JST within the documented limits. Step 2 closeout and the user's
+final Phase 3.5 decision remain pending.
+
+Apply the [Viewer lifecycle](docs/viewer_phase_lifecycle_design.md#viewer-lifetimes)
+and [revised Step 2 policy](docs/phase3_5_webgpu_redesign_plan.md#phase35-cleanup).
+Retain input meaning, source mapping, effective settings, camera and time,
+the displayed generation and its save, attribution and licenses. Keep a
+one-time read of interaction information separate from steady-state production
+readback-none. Preserve the corresponding builds, evidence and readers for
+legacy reproduction. The old renderer, full/manual/continuous profiles,
+WebGL2, SH2, staging layout and diagnostic UI have no standing deployment
+or regression requirement. Trace the current need for each shared dependency.
+For the [migration checks](docs/viewer_real_device_validation.md#viewer-step2-migration),
+the advisor issued separate authorizations after preparation review. Both were used and closed.
+Implementation and real-device execution require their own authorization.
 
 ## Main architecture principles
-- Keep `viewer_app_gpu.js` thin. It is a wiring and orchestration file, not the place for new rendering logic.
+- Use the ordinary F entry for current rendering. In the legacy build, `viewer_app_gpu.js` owns wiring only.
 - Keep rendering math, screen-space build, draw path policy, draw execution, and debug formatting separated.
-- Treat fallback as an independent path, not as an unnamed `else` branch.
+- Report unavailable WebGPU and device loss explicitly. Do not silently switch renderers.
 - Keep candidate generation separated by method.
 - Do not mix debug-only logic into the main render path unless strictly necessary.
 

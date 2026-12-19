@@ -1,6 +1,6 @@
 # Viewer実機検証設計
 
-2026-12-18 JST。§1〜6.1と§7・8はViewer共通の検証方法で、個別Phaseの参照はそのPhaseに限る。Phase 3.5 Step1では、[選定前の実機比較](#viewer-step1-comparison)と[選定後の初回・正式三評価](#viewer-step1-selected)を分ける。§6.2・6.3はFix10固定版に限る。実施順序は[主計画§7](phase3_5_webgpu_redesign_plan.md#phase35-step1-pdca)、試行結果・残枠は[現在地§29](phase3_current_state.md#phase35-validation-status)を参照する。
+2026-12-20 JST。§1〜6.1と§7・8はViewer共通の検証方法で、個別Phaseの参照はそのPhaseに限る。Phase 3.5 Step1では、[選定前の実機比較](#viewer-step1-comparison)と[選定後の初回・正式三評価](#viewer-step1-selected)を分ける。§6.2・6.3はFix10固定版に限る。[§6.5](#viewer-step2-migration)がPhase 3.5 Step2の確認範囲を扱う。実施順序は主計画§7の[Step1](phase3_5_webgpu_redesign_plan.md#phase35-step1-pdca)・[Step2](phase3_5_webgpu_redesign_plan.md#phase35-step2-sequence)、試行結果・残枠は[現在地§29](phase3_current_state.md#phase35-validation-status)を参照する。
 
 ## 1. 目的
 
@@ -77,7 +77,7 @@ Phase 3.5での担当・一括認可と追加取得の扱いは[Phase規則](gov
 | 再描画G1 | 新要求の終端・状態・画面を残す。現G1の確定が直前にも有効で未コピー、保存可能ならSaveを一度。**画面だけ旧世代でも現G1を保存**し、不一致を残す。**内部が旧面・拒否・別要求・失効・不明なら保存しない**。G0や再描画で代替しない |
 | 記録終了 | 同一記録が開始済みで未終了、先行操作が決着し制御・帰属が保たれ、処理待ち・書込み中がなく直前の状態も安定していればFinishを一度。G1拒否・保存未発行が明確な場合や、保存失敗でも再び保存可能になり決着が確認できた場合は履歴を回収できる。クリックの成否不明、保存中・決着不明、別文書や制御喪失では押さない |
 
-各世代の撮影は最大1枚。固定候補の先行接続なし・候補照会一度、段階別の上限と全体期限を守る。期限後は撮影・操作・転送・収集を新たに始めず、到着済みの原本保全と所有終了を優先する。[開始処理](../demo/js/phase35_evaluation.js#L54)は固定版の同期的な状態変更で、内部変数を外から直接読めない。初期状態・名称・上限、正しい一度の発行と実着・復帰、例外や介入がなく安定した状態から開始を推定し、後で `beginAt`、名称、提出前要求・履歴行で裏付ける。終了の再発行は既存記録を再出力し得るため行わない。
+各世代の撮影は最大1枚。固定候補の先行接続なし・候補照会一度、段階別の上限と全体期限を守る。期限後は撮影・操作・転送・収集を新たに始めず、到着済みの原本保全と所有終了を優先する。[開始処理](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-fix10/bundle/delivery/js/phase35_evaluation.js#L54)は固定版の同期的な状態変更で、内部変数を外から直接読めない。初期状態・名称・上限、正しい一度の発行と実着・復帰、例外や介入がなく安定した状態から開始を推定し、後で `beginAt`、名称、提出前要求・履歴行で裏付ける。終了の再発行は既存記録を再出力し得るため行わない。
 
 **この2要求の内部照合**（[要求と遷移](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-fix10/evidence.py#L246)・[終端16語](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-fix10/evidence.py#L136)）。各時点の完全な状態で判定し、複数時点から都合のよい欄をつなぎ合わせない。
 
@@ -93,7 +93,7 @@ Phase 3.5での担当・一括認可と追加取得の扱いは[Phase規則](gov
 - **専用先での保全。** [撮影と前後の状態](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-fix10/edge.cjs#L750)、操作列、端末・GPU、通知・失敗・時刻、受信したファイルを試行別・通知別に残す。通知だけ、部分転送、破損を区別する。自試行の遅着や重複も別に残す。出所不明の通知は記録し、危険なパスには書かない。先行エラー時も[所有終了と遅着・残存の照合](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-fix10/connect.py#L1049)を試みる。所有不明の処理を終了せず、未決着を記録する。
 - **出力の区別。** `phase35-direct-run1-phase35-` に続く通常保存の `native.png`・`record.json` と、明示評価でFinishが追加する `expected.json`・`series.json` が4原本。端末・実使用device・配信版の実測と認可参照から別に作る `session.json`、外部観測、G0／G1の画面PNGはこの4件に含めない。
 - **共有・収集。** [親の条件](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-fix10/connect.py#L1107)と[原本検査](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-fix10/evidence.py#L424)に従う。期限内で制御・所有終了・書込み決着、操作列と現G1、外部記録・実測sessionの帰属を確認する。自試行のSave 2件→Finish 2件の通知・出所・名前・順序・転送完了、各非空実体の同一性、混入・重複・衝突なしを全て確認してから排他的に複製する。個別複製のため途中失敗時は一部が残り得る。再照合できた完全な組だけをcollectorへ渡す。通知4件でも転送未完の片があれば共有しない。完送した内容の誤りは独立に検出する。
-- **事後の判定。** [ローカルの個別読戻し](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-fix10/evidence.py#L617)は共有・収集の成否と分け、読める各片を評価する。G0は開始前のため履歴行に含めず、初回要求・終端・画面と `firstConfirmed` を照合する。G1は提出前要求、履歴行、確定記録、画面、実コピー元、保存原本の世代・実効条件・時刻を突き合わせる。保持1・選択2と検査語、同じtextureの物理添字1（原点0,0,1、範囲640×360×1、行間隔2,560 bytes）を[実コピー記録](../demo/js/phase35_backend.js#L150)と照合する。画面の露出域と標識、UI下も含む原寸PNG全域・alpha、履歴・保存・独立readerの成否を相互に代用しない。
+- **事後の判定。** [ローカルの個別読戻し](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-fix10/evidence.py#L617)は共有・収集の成否と分け、読める各片を評価する。G0は開始前のため履歴行に含めず、初回要求・終端・画面と `firstConfirmed` を照合する。G1は提出前要求、履歴行、確定記録、画面、実コピー元、保存原本の世代・実効条件・時刻を突き合わせる。保持1・選択2と検査語、同じtextureの物理添字1（原点0,0,1、範囲640×360×1、行間隔2,560 bytes）を[実コピー記録](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-fix10/bundle/delivery/js/phase35_backend.js#L150)と照合する。画面の露出域と標識、UI下も含む原寸PNG全域・alpha、履歴・保存・独立readerの成否を相互に代用しない。
 
 [保存済みオフライン対照](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-fix10/offline/loop-02/results.json)では、画面だけ旧世代の `stale` は4件を取得して画面差が残り、内部拒否の `rejected` は保存0・履歴2件、`busy` はFinishなし。`partial` の7 bytesは専用先に残り、`wrong-z` はreader成功とコピー層の反証が両立した。いずれも実機での取得実績には数えない。
 
@@ -179,6 +179,25 @@ Phase 3.5での担当・一括認可と追加取得の扱いは[Phase規則](gov
 V27では全期間のイベントを監査したうえで、再生開始の採取から停止採取前までに採取・公開が収まる世代を使い、各回の隣接間隔・両端の空白・古さを再計算した。提出前置換や失効を提示数に加えない。保存後の移動8件は実状態と新要求への影響を調べた。全期間を数えた[固定判定](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation27/readback.json)の否定と[区間別評価の採用](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-validation27/step1-validation27-advisor-result-review.md#L25)は両方残す。件数だけで先頭40件を抜き出したり、入力の差を一般に無視したりしない。
 
 [起動と待ちの調査](phase3_current_state.md#phase35-limits)に従い、外側の準備・初提示と対応する操作を分ける。機器照合と並行する読込みから照合時間を差し引かず、提出戻りから完了通知までをGPU時間や通知遅延の単独値にしない。通常利用は操作と通常出力から確認し、移行後も有効な証拠を生かす。
+
+<a id="viewer-step2-migration"></a>
+### 6.5 Phase 3.5 Step2　標準移行の確認範囲
+
+[Design2に基づくImplement2](phase3_current_state.md#phase35-step2)の実装・オフライン回帰と文書のレビュー後、[主計画§7](phase3_5_webgpu_redesign_plan.md#phase35-step2-sequence)に沿って標準入口を確認した。[Validation1の客観確認](../../reports/webgpu-4dgs-viewer/phase35/step2/step2-docsync2/step2-docsync2-user-authorization.md)と[Validation2の本人確認](../../reports/webgpu-4dgs-viewer/phase35/step2/step2-validation2/user-authorization.md)は本人が個別に指示した。それぞれ準備レビュー後に相談役が新規認可を発行し、2026-12-19 JSTに各1系列を実施した。両方とも所有終了・結果レビュー済みで、残枠はない。旧枠を再利用しない。
+
+通常操作と最小限の状態・出力を先に確認する。旧profile、計時接続、collector、取得前の評価を通常利用の条件にしない。
+
+| 確認対象 | 通常操作と事後の判断 |
+|---|---|
+| 標準起動と場面 | [無指定の標準入口](../README.md#standard-viewer)で採用Bとview04の初提示を確認する。ローカルSPL4とcameraの組へ交換し、採用Bへ明示的に戻る。設定の適用と対応するF保存の復元を区別し、選んだ入力、時刻、姿勢と実効品質の対応を見る |
+| 追従・停止・保存・終了 | 再生中に視点を変え、停止・時刻選択を経て表示中の像を保存する。反映待ちでは押下時に見えていた面を基準とする。場面交換・終了時の旧応答、保存の決着と資源の解放を確認できた範囲で記録する |
+| 取得と保全 | [§6.1](#viewer-evidence-first)の安全・所有と実操作の依存を守り、通常JSON／PNG、必要な最終画面、エラー、実使用機器・環境・版と操作事実を先に残す。画像・文字列の一致やページ数の判定で後続の独立した取得を止めない。片側の欠測があっても独立に取得できた原本を保全する |
+| 事後照合 | 保存名・受領実物、提示世代・面と保存元、JSONの状態と復号画像を突き合わせる。欠測と描画差・時間差を分け、通常出力で決められない内部履歴や実露出時刻を推定で補わない。判定に影響する不足に限って追加観測を検討する |
+| 移行の影響 | [Step1の三評価と本人所見](phase3_current_state.md#phase35-accepted)は取得版・条件・限界と組で用い、Fの正しさと旧CUDA互換性を区別する。入口、配信、UI、入力・復元、資源寿命と共有依存の変更を重点にする。旧版の再現は当時版に戻し、旧三評価18枠の一律再実行や廃止機能の新規実GPU試験は求めない |
+
+**移行後の実績。** Validation1で標準起動から再生中の視点操作・停止・時刻選択、V28保存の復元、ローカル入力・採用B復帰と通常保存3対を確認した。復元PNGは旧本人PNGと全バイト一致。Validation2では本人が計時接続なしで利用した。起動時の原寸は640×360。保存対は保存時の自由視点、26.27秒、原寸448×252で照合した。両系列とも追加ページ通知が各1件あり、元の対象で保存を受領して専用資源を解放した。CPU参照との差は観測値にとどめる。
+
+[実効条件、本人所見と独立照合](phase3_current_state.md#phase35-step2-acceptance)を踏まえ、2026-12-20 JSTに本人がStep2の機能を受け入れた。[Step2完了処理とPhase 3.5の最終判断](phase3_current_state.md#phase35-remaining)は後続である。
 
 ## 7. 利用者確認
 

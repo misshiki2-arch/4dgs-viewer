@@ -23,7 +23,9 @@
 
 **Phase 3 Step126とStep完了レビュー。** 本人の目的は全点の手動操作・提示・同世代保存だった。入力欄だけの確認を準備したことで、その実施まで機能受入れに必須とした。[撤回とその後の限定確認](../../../reports/webgpu-4dgs-viewer/phase3/step126/step126-prepare-validation3/step126-prepare-validation3-advisor-result-review.md)は別の判断である。一方、完了時には保存や文書・Git反映に注目し、取得支援をいつまで通常手順に残すかの検討を欠いた。
 
-**次に問うこと**　追加確認でどの機能の判断が変わるか。支援を外すと通常動作、独立した読戻し、旧版再現のどれに影響するか。[現在地§12](../phase3_current_state.md#viewer-verification-cleanup)の事前整理は完了。旧rendererを標準入口が使う間はその依存が残る。[標準移行時](../phase3_current_state.md#phase35-step2)に、通常起動から分ける計時・収集、再現に必要な参照・reader、撤去できる重複を用途別に判断する。旧番号や検査専用という理由だけで削除しない。
+**次に問うこと**　追加確認でどの機能の判断が変わるか。支援を外すと通常動作、独立した読戻し、旧版再現のどれに影響するか。[現在地§12](../phase3_current_state.md#viewer-verification-cleanup)の事前整理は完了。当時の標準入口が旧rendererに依存した理由を、移行後にも当てはめていないか。[標準移行時](../phase3_current_state.md#phase35-step2)に、通常起動から分ける計時・収集、再現に必要な参照・reader、撤去できる重複を用途別に判断する。旧番号や検査専用という理由だけで削除しない。
+
+[Phase 3.5 Step2の継承判断](phase35-failure-cases-ja.md#p35-step2-lifetime)を参照。案のとおり動くことと、その機能を現行製品に残す必要性を[設計・レビュー](viewer-rules-ja.md#viewer-design-review)で別々に問う。
 
 <a id="viewer-evidence"></a>
 ## F05／E3・E9　表示・保存・取得の依存

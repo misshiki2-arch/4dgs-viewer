@@ -7,4 +7,7 @@ globalThis.fetch=async url=>{
   return new Response(workerData.bytes);
 };
 await import(workerData.url);
-parentPort.on('message',data=>self.onmessage({data}));
+parentPort.on('message',data=>{
+  if(data.fileMetadata)Object.assign(data.source,data.fileMetadata);
+  self.onmessage({data});
+});

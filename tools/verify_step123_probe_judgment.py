@@ -2,7 +2,26 @@
 import copy, hashlib, io, json, sys
 from pathlib import Path
 from PIL import Image
-from verify_step123_normal_output import read_json, pixels
+
+# Keep the archived probe reader independent of the old JS source set.
+def require(ok, reason):
+    if not ok: raise ValueError(reason)
+
+def unique(pairs):
+    d={}
+    for k,v in pairs:
+        require(k not in d,'duplicate-key'); d[k]=v
+    return d
+
+def read_json(path):
+    require(path.stat().st_size <= 2*1024*1024,'json-bound')
+    return json.loads(path.read_text(encoding='utf-8'),object_pairs_hook=unique)
+
+def pixels(data,stride,fmt,w,h):
+    require(fmt in ('rgba8unorm','bgra8unorm') and stride>=w*4 and stride%256==0 and len(data)==stride*h,'raw-layout')
+    b=bytearray().join(data[y*stride:y*stride+w*4] for y in range(h))
+    if fmt=='bgra8unorm': b[0::4],b[2::4]=b[2::4],b[0::4]
+    return bytes(b)
 
 def terminal(t, request, n):
     p, o = t['executionPlan'], t['observations']

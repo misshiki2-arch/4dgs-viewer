@@ -1,30 +1,28 @@
 import {openDevice,backend} from './gpu.js';
 import {cameraInput} from './camera.js';
 
-async function cameraData(source){
+async function cameraData(source,signal){
   if(typeof source!=='string')return JSON.parse(await source.text());
-  const response=await fetch(source,{mode:'same-origin'});
+  const response=await fetch(source,{mode:'same-origin',signal});
   if(!response.ok)throw Error('camera '+response.status);
   return response.json();
 }
 
 // Worker buffers are returned only after the corresponding upload is complete.
 // This bounds in-flight staging, including when the reader outruns GPU preparation.
-export function loadScene({source,camera,canvases,scene,observer,onError,gpu=navigator.gpu,
+export function loadScene({source,camera,canvases,scene,onError,gpu=navigator.gpu,
   worker=new Worker(new URL('./read_worker.js',import.meta.url),{type:'module'}),load}){
   let closed=false,graph,rejectInput,fail,stream;
-  const record=observer?.record;
-  record?.('open',{scene,start:performance.timeOrigin,entry:globalThis.location?.href});
-  const device=openDevice(gpu,observer).then(d=>{
+  const device=openDevice(gpu).then(d=>{
     if(closed){d.destroy();throw Error('retired');}
     try{
-      graph=backend({device:d,canvases,scene,observer,onError,format:gpu.getPreferredCanvasFormat(),load});
+      graph=backend({device:d,canvases,scene,onError,format:gpu.getPreferredCanvasFormat(),load});
       return graph;
     }catch(e){d.destroy();throw e;}
   });
-  const pose=cameraData(camera).then(data=>{
+  const abort=new AbortController();
+  const pose=cameraData(camera,abort.signal).then(data=>{
     const reference=cameraInput(data);
-    record?.('camera',{reference,time:data.camera.frame.effective_time});
     return {reference,time:data.camera.frame.effective_time};
   });
   const input=new Promise((resolve,reject)=>{
@@ -37,7 +35,6 @@ export function loadScene({source,camera,canvases,scene,observer,onError,gpu=nav
       if(closed)return;
       if(data.error)return fail(Error(data.error));
       if(data.header){
-        record?.('header',data);
         stream=device.then(g=>g.initialize(data.header));
         stream.catch(fail);
       }else if(data.win){
@@ -50,7 +47,7 @@ export function loadScene({source,camera,canvases,scene,observer,onError,gpu=nav
         });
         jobs.push(job);job.catch(fail);
       }else if(data.done){
-        record?.('read',data);worker.terminate();
+        worker.terminate();
         Promise.all([stream,...jobs]).then(()=>resolve(data.done),fail);
       }
     };
@@ -65,7 +62,7 @@ export function loadScene({source,camera,canvases,scene,observer,onError,gpu=nav
   let closing;
   return {ready,close(){
     if(!closed){
-      closed=true;worker.terminate();rejectInput(Error('retired'));
+      closed=true;abort.abort();worker.terminate();rejectInput(Error('retired'));
       closing=graph?graph.close():device.catch(()=>{});
     }
     return closing;

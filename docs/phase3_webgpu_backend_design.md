@@ -7,9 +7,11 @@
 Date: 2026-06-09
 
 This document records the Phase 3 reference design, the implemented contracts
-and their Step history. Use the accepted contracts as the reference for samples,
-display adapters, selectors, presentation, validation and summary fields. The
-[Phase 3.5 plan](phase3_5_webgpu_redesign_plan.md) owns the current redesign policy.
+and their Step history. Reproduce the recorded samples, display adapters,
+selectors, presentation, validation and summaries with the corresponding version.
+The [Viewer lifecycle](viewer_phase_lifecycle_design.md#viewer-lifetimes) defines
+which requirements continue. The [Phase 3.5 plan](phase3_5_webgpu_redesign_plan.md)
+owns the ordinary path and the migration policy.
 
 ## 1. Phase 3 Goal
 
@@ -37,8 +39,8 @@ require eliminating all CPU use or all avoidable work.
 - WebGPU normal backend owns new compute-shaped rendering work: visible records,
   tile-list generation, tile composite output, render-target handoff, and viewer
   canvas presentation.
-- WebGL2 remains fallback, validation path, and regression oracle. It should not
-  be mixed with WebGPU presentation in the same frame.
+- WebGL2 provided a separate fallback and regression oracle while WebGPU
+  was being established. Phase 3 kept the two outputs separate in each frame.
 - Three.js and OrbitControls are camera input adapters. They provide user input,
   camera state, canvas sizing, and viewer shell behavior, but they are not the
   core 4DGS renderer.
@@ -49,7 +51,7 @@ The important boundary is that WebGPU display experiments must advance toward a
 real viewer backend without quietly relying on WebGL2 drawing, fallback samples,
 or summary-only success.
 
-The production roadmap order is:
+The Phase 3 production roadmap used the following order for CUDA parity:
 
 1. Keep the WebGPU production runtime stable.
 2. Make real rendering output comparable against a reference.
@@ -86,11 +88,18 @@ completion are recorded in [CURRENT_STATE §29](phase3_current_state.md#step127-
 
 [Phase 3.5](phase3_5_webgpu_redesign_plan.md) owns the new ordinary path. The user
 [accepted Step 1](phase3_current_state.md#phase35-accepted) at the development entry within its device, data and quality limits.
-The default still runs the Phase 3 renderer pending [Step 2](phase3_current_state.md#phase35-step2). The accepted exact path, correctness
-and save contracts below remain the reference. Phase 4 expands scale, quality
-and efficiency once the Phase 3.5 foundation is established. Apply the current
-plan to work assignment and the section below to the history of the migration
-purpose and comparison requirements.
+Step 1 closeout is complete. [Step 2 Implement2](phase3_current_state.md#phase35-step2)
+passed implementation and offline review. The plain standard page starts only WebGPU F with the pinned Radix sorting code.
+Under the [Step 2 policy](phase3_5_webgpu_redesign_plan.md#phase35-cleanup),
+Implement2 retired the legacy renderer, reference page and dedicated regression tests.
+The Step125 source links below point to the preserved Phase 3 checkout.
+After the 2026-12-19 JST device checks the user [accepted Step 2 functionality within scope](phase3_current_state.md#phase35-step2-acceptance) on 2026-12-20 JST. [Step 2 closeout and the Phase 3.5 decision](phase3_current_state.md#phase35-remaining) remain pending.
+
+A full-population claim needs evidence of coverage, global ordering and
+composition under the stated semantics. CUDA equivalence belongs to the
+specific comparison. F blends all layers and assesses compatibility with
+the old cutoff separately. Phase 4 addresses demonstrated scale or quality
+needs. See the [Phase roles](viewer_phase_lifecycle_design.md#viewer-phases).
 
 #### 1.1 Migration purpose and Phase 3/4 boundary — approved revision, 2026-12-04 JST
 
@@ -160,9 +169,13 @@ work and real-device execution follow their own authorization.
 
 ## 2. Backend Responsibilities
 
+Sections 2–8 describe the Phase 3 implementation. Later Step sections record
+the contracts of their respective builds. Interpret “current”, “future” and
+preservation instructions there within those scopes.
+
 ### WebGPU Normal Backend
 
-WebGPU owns the new normal rendering path. In the current Phase 3 state this
+WebGPU owned the normal rendering path. The Phase 3 reference
 includes storage-buffer fixed-range records and the row-indexed float32 texture
 for Step125 fixed-full and Step126 full-manual evaluation, bounded tile
 composite outputs, true native
@@ -170,7 +183,7 @@ bounded color samples, constrained display adapter output, and guarded viewer
 canvas presentation. The full texture accessor does not replace the existing
 buffer profiles or extend their accepted operation scope.
 
-WebGPU success must be supported by explicit runtime signals:
+Phase 3 validation used explicit runtime signals for the applicable stages:
 
 - `status=ok` for the relevant stage.
 - `anyMismatch=false` or equivalent comparison success where applicable.
@@ -180,10 +193,10 @@ WebGPU success must be supported by explicit runtime signals:
 
 ### WebGL2 Fallback / Validation Oracle
 
-WebGL2 stays useful as the stable fallback and validation oracle. It should keep
-proving reference behavior, raw attribute interpretation, Transform Feedback
-contracts, and regression summaries. It must not become a hidden participant in
-WebGPU viewer canvas presentation.
+The separate WebGL2 path provided evidence about raw attributes, Transform
+Feedback and regression summaries. It did not participate in WebGPU canvas
+presentation. Reproduce these checks in the recorded builds. Current device
+failure is reported to the user without launching a legacy backend.
 
 ### Common Contracts / Shared Data Structures
 
@@ -425,6 +438,9 @@ if JSON files were saved. Python cache files are not artifacts; tracked
 `__pycache__` or `.pyc` files are forbidden.
 
 ## 8. Future Implementation Rules
+
+These rules concerned changes to the Phase 3 bounded sample and presentation
+pipeline. Current design and review follow the [Viewer rules](governance/viewer-rules-ja.md#viewer-design-review).
 
 - New sample shapes must update this design doc and
   `common_4dgs_sample_contracts.js` in the same step.
@@ -1583,8 +1599,8 @@ tile-list compositor path.
   footprint evaluation, tile-aware input, GPU-owned tile lists, and the partial
   tile compositor. The Step86 boundary keeps `webgpu-exclusive` presentation
   separate from WebGL2 fallback/oracle rendering.
-- WebGL2: remains fallback, validation, and regression oracle. It must not be
-  mixed with WebGPU presentation in the same displayed frame.
+- WebGL2 served as Step86's fallback and validation oracle. Its output was
+  excluded from the displayed WebGPU frame.
 - CUDA Reference: remains a fixed comparison reference and is not an
   interactive viewer backend.
 
@@ -3606,11 +3622,12 @@ handling from the finished viewer. Fixed-range parity proves semantics only for
 the identical resident population used by CUDA and WebGPU. It cannot establish
 full-scene visual parity because nonresident records can change coverage, depth
 ordering, and alpha accumulation. After fixed-range semantic parity is closed,
-a separate mandatory full-scene correctness gate must process all 3,231,588
+the Phase 3 plan required a separate gate covering all 3,231,588
 source records without silent omission, either by full residency when device
 limits permit or by correctness-preserving chunk/streaming behavior. That gate
-must compare against a full-scene CUDA Reference under matched conditions and
-must pass before final viewer visual-parity or production-acceptance claims.
+required comparison against a matched full-scene CUDA Reference and
+was required for visual parity or production acceptance of that Phase 3
+population. This historical gate does not govern ordinary F.
 LOD is not automatically equivalent to complete-population processing; if it is
 used, its approximation and acceptance contract must be stated separately.
 
@@ -4195,7 +4212,7 @@ extends existing binding 4 without adding a storage binding. The first two
 | `sh[7]` | 26-28 | `f_rest[18..20]` | `vec6.zw`, `vec7.x` |
 | `sh[8]` | 29-31 | `f_rest[21..23]` | `vec7.yzw` |
 
-The complete layout is eight `vec4`, 32 floats, or 128 bytes per record. The
+The Phase 3 SH0/SH2 staging layout is eight `vec4`, 32 floats, or 128 bytes per record. The
 `f_rest` portion is 96 bytes per record; it must not be reported as the complete
 layout size. That portion alone is 6 MiB, 48 MiB, and 310,232,448 bytes (about
 295.86 MiB) for 65,536, 524,288, and 3,231,588 records respectively. The
@@ -4816,9 +4833,9 @@ done/frame-clear checks and stale-mode rejection in focused validation.
 
 Known semantic violations, regressions or mode confusion are **failed**.
 Unexplained residuals under valid comparison conditions are **inconclusive**
-and return to review, not a reason to relax checks. Reuse existing intake/SH0,
-legacy SH2, shared 128-byte staging, coverage and capture regressions. Preserve
-SH2 evaluation semantics; intentional compositor changes do not imply every
+and return to review, not a reason to relax checks. Step122 used intake/SH0,
+legacy SH2, shared 128-byte staging, coverage and capture regressions. Its
+SH2 evaluation semantics were preserved. Intentional compositor changes do not imply every
 old PNG must remain bitwise identical. CURRENT_STATE §24 links the saved
 real-GPU and image-comparison evidence supporting the bounded functional
 acceptance, separately from CPU checks. Pair-level `inconclusive` describes
@@ -5252,7 +5269,7 @@ executes clear/output/terminal and can produce fresh black output.
   resources remain alive until same-device completion or loss.
 - Explicit saving observes the valid presented request/camera/generation and
   starts no new production. Fixed-reference capture and interactive reset capture
-  remain distinct. Preserve legacy SH2, fixed profiles, production/diagnostic
+  remain distinct. Within Step124, preserve legacy SH2, fixed profiles, production/diagnostic
   device separation and production readback-none; add no intermediate CPU control
   readback, retry, timer or fallback for the new bound.
 - `interactive-operation-latency-v2` binds work.recordCount to the independently
@@ -5292,23 +5309,23 @@ connection. Earlier reports and failures remain historical evidence.
 
 ### Complete row evaluation with bounded resident state
 
-[The full-scene contract](../demo/js/common_4dgs_full_scene.js) derives chunk
+[The full-scene contract](../../GaussianSplats3D/demo/js/common_4dgs_full_scene.js) derives chunk
 capacity and texture dimensions from the source population and effective device
 limits. It rejects unsupported sizes/limits and source-row precision loss; the
 current float32 row identity requires N below 2^24. Do not hard-code the observed
 chunk count or interpret a chunk as the accepted scene population.
-[The frame owner](../demo/js/webgpu_full_scene_frame.js) reuses the existing state
+[The frame owner](../../GaussianSplats3D/demo/js/webgpu_full_scene_frame.js) reuses the existing state
 evaluation and projection for sequential source-row ranges, with no cached
 workset substitution. Each chunk is bound to the actual raw input, workset,
 state and device, and its temporary state survives until its queue work completes.
 
 Each original row owns three vec4f records in one `rgba32float` 2D tile-input
 texture. Addressing is `3 * originalRow + component`; the shared
-[texture accessor](../demo/js/webgpu_tile_input_storage.js) uses integer
+[texture accessor](../../GaussianSplats3D/demo/js/webgpu_tile_input_storage.js) uses integer
 `textureLoad` at mip 0 with an unfilterable-float binding. There is no sampler,
 interpolation, quantization or color conversion. Evaluated rows rejected by
 projection/bounds still write their invalid record and count toward coverage.
-The [full-input owner](../demo/js/webgpu_full_tile_input.js) requires all expected
+The [full-input owner](../../GaussianSplats3D/demo/js/webgpu_full_tile_input.js) requires all expected
 chunk writes to finish before sealing the input; same-sized wrong chunks cannot
 substitute for the required range/state identity. This retains evaluated tile
 inputs for all rows, not all raw/state/covariance resources simultaneously.
@@ -5346,7 +5363,7 @@ After global completion and coverage checks, the normal path checks the current
 request, presents on the same device, awaits queue/error checks and rechecks
 before promoting the output. The full receipt binds the request/scope, source
 selection, frame/config/projection, production/presented generation and output
-texture identity. The [full capture binding](../demo/js/common_4dgs_full_capture.js)
+texture identity. The [full capture binding](../../GaussianSplats3D/demo/js/common_4dgs_full_capture.js)
 only accepts that successful current presentation. Explicit saving starts no
 new production and cannot substitute a diagnostic or old cached image; changes
 during asynchronous capture/encoding fail the current-frame checks.
@@ -5359,7 +5376,7 @@ bindings. The full-population CUDA reference and fixed-range CUDA reference are
 distinct and cannot be substituted for one another. Evidence-time
 `accepted=false` stays unchanged; user acceptance is a separate authority.
 
-The existing buffer-based fixed-range and interactive profiles, legacy SH2,
+In Step125 the existing buffer-based fixed-range and interactive profiles, legacy SH2,
 production/diagnostic device separation and explicit diagnostic observations
 remain separate. The fixed-full contract covers one camera and time. Step126
 uses the same full evaluation and ordering under its own manual profile.
@@ -5463,5 +5480,6 @@ Manual Validation1 provides the four device saves and the three eligible
 fixed CUDA comparisons under the [Design1 validation scope](../../reports/webgpu-4dgs-viewer/phase3/step126/step126-design1/step126-design1-report.md).
 [CURRENT_STATE §28](phase3_current_state.md#step126-full-manual-scope) holds the
 results, accepted bounds and remaining Phase 3 decisions. Rendering equations,
-ordering/composition, fixed profiles and legacy SH2 retain their existing
-contracts.
+ordering/composition, fixed profiles and legacy SH2 retain their contracts
+for Step126 reproduction. The [ordinary F scope](phase3_5_webgpu_redesign_plan.md#phase35-cleanup)
+does not require the old profiles, staging layout or renderer to remain deployed.

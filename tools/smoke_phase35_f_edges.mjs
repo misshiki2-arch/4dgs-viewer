@@ -3,7 +3,6 @@ import {readFile} from 'node:fs/promises';
 import {layout,decode,windowRows} from '../demo/js/phase35_f/input.js';
 import {backend} from '../demo/js/phase35_f/gpu.js';
 import {saveDisplayed} from '../demo/js/phase35_f/save.js';
-import {observation} from '../demo/js/phase35_f/evidence.js';
 import {radix} from '../demo/js/phase35_f/radix.js';
 import {slots} from '../demo/js/phase35_f/pipelines.js';
 import {transport,gate} from './phase35_f_model.mjs';
@@ -23,7 +22,7 @@ for(const key of ['prepare','project','admit','blend','convert']){
   const code=await load(({blend:'surface',convert:'output'})[key]??key);
   assert.deepEqual(indices(code),slots[key].map((_,i)=>i));
 }
-assert.deepEqual(indices(await load('project-detail')),[0,1,2,3,4]);
+assert.deepEqual(indices(await load('project')),[0,1,2,3]);
 assert.deepEqual(indices(await load('focus')),[0,1,2,3,4]);
 const surface=await load('surface');
 assert(surface.indexOf('slot>=a[0]')<surface.indexOf('order[rank]'));
@@ -81,9 +80,9 @@ for(const [column,bad] of [[3,1e30],[11,50],[11,1000],[3,0],[0,Infinity]]){
   assert.equal((await read(test,3)).invalidSelected,1);
 }
 logs.partial=part;
-function create(t,observer){
+function create(t){
   const errors=[];
-  const g=backend({device:t.device,canvases:t.canvases,format:'rgba8unorm',scene:1,observer,onError:e=>errors.push(String(e)),load});
+  const g=backend({device:t.device,canvases:t.canvases,format:'rgba8unorm',scene:1,onError:e=>errors.push(String(e)),load});
   return {g,errors};
 }
 const w=64,h=36;
@@ -127,20 +126,19 @@ assert.equal(t.events.filter(x=>x==='countDepth').length,4);
 assert.equal(t.events.filter(x=>x==='prepare').length,1);
 const raw=await g.draw(request(++id,1));
 g.publish(raw);
-const data1=await g.copy(raw,{width:63,height:35},1);
+const data1=await g.copy(raw,{width:63,height:35});
 assert.equal(data1.byteLength,63*35*4);
-const last=gate(),result=saveDisplayed({request:request(raw.id,1),out:raw},g,9,()=>{},null,
+const last=gate(),result=saveDisplayed({request:request(raw.id,1),out:raw},g,9,()=>{},
   {png:async pixels=>{last.resolve();await tick();return pixels;}});
 function tick(){return new Promise(resolve=>setImmediate(resolve));}
 await last.promise;t.loss.resolve({reason:'unknown',message:'after cpu copy'});
 await tick();assert((await result).every(x=>x.name));
 assert.throws(()=>g.draw(request(100,1)));await g.close();assert.equal(t.live,0);
-for(const failure of ['limit','pipeline','submit','empty','lag']){
-  const t=transport(),lag=gate(),got=[];
-  const obs=failure==='lag'?observation({scene:1,send:async e=>{got.push(e);return true;}}):null;
+for(const failure of ['limit','pipeline','submit','empty','scope','uncaptured']){
+  const t=transport();
   if(failure==='limit')t.device.limits.maxBufferSize=1024;
   if(failure==='pipeline')t.device.createRenderPipelineAsync=async()=>{throw Error('compile rejected');};
-  const {g}=create(t,obs);
+  const {g,errors}=create(t);
   if(failure==='limit'||failure==='pipeline')await assert.rejects(setup(g,1),failure==='limit'?/required.*available/:/compile rejected/);
   else{
     await setup(g,failure==='empty'?0:1);
@@ -150,14 +148,17 @@ for(const failure of ['limit','pipeline','submit','empty','lag']){
     }else if(failure==='empty'){
       const blank=gate();g.publish(await g.draw(request(1,0),blank.resolve));assert.equal(await blank.promise,null);
       assert.equal(new Uint32Array(t.byName.args.data)[1],0);
+    }else if(failure==='scope'){
+      t.hooks.scope=kind=>kind==='validation'?{message:'scope fault'}:null;
+      await assert.rejects(g.draw(request(1,1)),/scope fault/);
     }else{
-      t.hooks.map=()=>lag.promise;
-      for(let i=1;i<=3;i++)g.publish(await g.draw(request(i,1)));
-      assert(!t.byName.trace);
-      lag.resolve();await obs.drain();
-      const events=got.filter(e=>e.name.endsWith('.json')).flatMap(e=>JSON.parse(Buffer.from(e.part,'base64')).events);
-      assert(events.some(e=>e.kind==='missing'&&e.data.id===3));
-      assert(got.some(e=>e.name==='s1-r1-work.bin')&&got.some(e=>e.name==='s1-r2-work.bin'));
+      const hold=gate();t.hooks.terminal=()=>hold.promise;
+      const inFlight=g.draw(request(1,1));
+      t.hooks.uncaptured({error:{message:'uncaptured fault'}});
+      hold.resolve();
+      await assert.rejects(inFlight,/uncaptured fault/);
+      assert.throws(()=>g.draw(request(2,1)),/uncaptured fault/);
+      assert.deepEqual(errors,['Error: uncaptured fault']);
     }
   }
   await g.close();assert.equal(t.live,0);

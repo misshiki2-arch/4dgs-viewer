@@ -17,7 +17,7 @@ export async function shader(file){
   return response.text();
 }
 
-export function compile(device,format,detail,load=shader){
+export function compile(device,format,load=shader){
   const modules=new Map(),pipes={};
   async function install(key,file=key,entryPoint=key,bindings=null){
     if(!modules.has(file))modules.set(file,load(file).then(code=>device.createShaderModule({label:file,code})));
@@ -31,13 +31,12 @@ export function compile(device,format,detail,load=shader){
       await device.createComputePipelineAsync({label,layout,compute:{module,entryPoint}});
     if(!bindings){
       const list=slots[key].slice();
-      if(key==='project'&&detail)list.push('trace');
       bindings=list.map((name,i)=>[i,name]).filter(([,name])=>name);
     }
     pipes[key]={pipe,bindings};
   }
   const prepare=install('prepare');
-  const ready=Promise.all([prepare,install('project',detail?'project-detail':'project'),install('admit'),
+  const ready=Promise.all([prepare,install('project'),install('admit'),
     install('blend','surface'),install('convert','output'),install('present','output'),
     ...radix.map(r=>install(r.key,r.key,'main',r.slots))]);
   const focus=Promise.all(['init','countDepth','chooseDepth'].map(k=>install(k,'focus')));

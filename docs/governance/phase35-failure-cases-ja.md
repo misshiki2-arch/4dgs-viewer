@@ -1,4 +1,4 @@
-# Phase 3.5 Step1の失敗例
+# Phase 3.5の失敗例
 
 [共通の原因・質問](../../../4dgs-development-governance/ADVISOR_FAILURE_PREVENTION_CHECKLIST_JA.md) → [Viewerでの判断](viewer-failure-cases-ja.md) → 本書。
 [適用規則](phase35-rules-ja.md)の下で参照する。各事例の原本は当時の版と条件を保つ。以下の反省は文書に反映したが、対処案の採用や再発防止の実証は別に扱う。
@@ -74,3 +74,18 @@
 **見落とした反例。** [旧模擬と接続の分析](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design30/step1-design30-report.md#L131)では追加通知を出してもページ一覧が1件のままで、通知の解除成功を期待していた。早い通知なら操作途中でも止まり得たが、V25でその中断は起きていない。[I16の模擬](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-implement16/step1-implement16-advisor-result-review.md)では2件が残っても元対象で進めた。逆に1件でも同じURLのまま文書が替われば、操作を引き継げない。[V26](../phase3_current_state.md#phase35-v26)では追加通知後も通常保存対、最終画面1枚、所有終了を確認した。実機で2ページが残っていたかは不明。撮影前後のUI差は事後判定に残した。
 
 **採用しなかった設計案。** [Design30のレビュー](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design30/step1-design30-advisor-result-review.md)では、操作後の撮影にも停止状態の証明を求める案を退けた。停止が不明なら時刻選択や保存を控える理由になるが、安全に撮れる画像まで失う理由にはならない。再生中かどうかや前後の状態が分からない画像も保全し、取得後に解釈する。停止の証明を求めたのは設計段階であり、V25の撮影見送りの原因ではない。
+
+<a id="p35-step2-lifetime"></a>
+## F01・F02・F05／E9　Step2で旧成果の保全を現役維持の根拠にした
+
+**原報と判断の誤り。** [Step1 Design27 §§7・9](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design27/step1-design27-advisor-overall-design.md#L195)は、旧構成から出発して全件監査や証明処理を通常利用に持ち込んだ点を見直した。それでも相談役は[Step2 Design1 §5.3](../../../reports/webgpu-4dgs-viewer/phase35/step2/step2-design1/step2-design1-advisor-overall-policy.md#L93)で旧SH2、WebGL2、共有配置の利用・回帰手段を現役の要件として残した。[詳細設計](../../../reports/webgpu-4dgs-viewer/phase35/step2/step2-design1/step2-design1-report.md)と[設計レビュー](../../../reports/webgpu-4dgs-viewer/phase35/step2/step2-design1/step2-design1-advisor-result-review.md)を経て、SEは指定に沿って[Implement1](../../../reports/webgpu-4dgs-viewer/phase35/step2/step2-implement1/step2-implement1-report.md)で参照HTML、旧app、配信とreaderを接続した。[結果レビュー](../../../reports/webgpu-4dgs-viewer/phase35/step2/step2-implement1/step2-implement1-advisor-result-review.md)はその一致を確かめ、実機準備へ進めるとした。
+
+**原因と反例。** 旧文書の維持文言は残っていた。主因は相談役が既存のADV-DESIGN-03、ADV-REVIEW-02・03とF02／E9を自案の必要性に適用しなかったことにある。旧consumerを残せば共有layoutと旧試験が必要になる。その依存からは、今の研究者が通常Fで追従・停止・保存するために旧consumer自体を必要とするかは分からない。SEの独断による変更や共通規則の不足に帰さない。
+
+**改訂した判断。** [Design2 §§3〜7](../../../reports/webgpu-4dgs-viewer/phase35/step2/step2-design2/step2-design2-advisor-overall-policy.md)に従い、[引き継ぐ意味と保全先](../viewer_phase_lifecycle_design.md#viewer-lifetimes)を決め、[Step2の方針](../phase3_5_webgpu_redesign_plan.md#phase35-cleanup)と[既存レビューの進め方](viewer-rules-ja.md#viewer-design-review)を改めた。WebGL2だけを外して旧全点・手動・連続profileや旧診断を残す案でも同じ誤りが続く。旧版の証拠を壊さず、現役配置を外した場合に失う利用機能を問う。
+
+**訂正した範囲。** 旧案に対するImplement1の結果を保全した。[Design2詳細設計](../../../reports/webgpu-4dgs-viewer/phase35/step2/step2-design2/step2-design2-report.md)のレビュー後、[Implement2](../../../reports/webgpu-4dgs-viewer/phase35/step2/step2-implement2/step2-implement2-report.md)で旧参照画面・旧app・評価接続と専用試験を現役から外し、通常Fが使う共有部と旧版再現の依存を分けた。観測通知と同じ行の未捕捉GPUエラー処理まで削除したため、失効処理を復元し、模擬注入で遅着公開と新規保存を抑止することを確認した。[結果レビュー](../../../reports/webgpu-4dgs-viewer/phase35/step2/step2-implement2/step2-implement2-advisor-result-review.md)は実装とオフライン回帰について通過した。
+
+**訂正後の到達点。** 2026-12-19 JST、[標準入口の実機確認](../viewer_real_device_validation.md#viewer-step2-migration)では旧画面や詳細観測を配信に戻さず、Validation1で通常保存3対と旧V28保存の復元、Validation2で計時なしの本人操作と通常保存1対を確認した。両系列とも追加ページ通知だけで取得を止めず、元の対象で受領し、専用資源を解放した。照合は取得後に行い、支援・reader・旧入力と原本は再現用に保全した。通常起動はこれらの支援に依存しない。
+
+[2026-12-20 JSTのStep2機能受入れ](../phase3_current_state.md#phase35-step2-acceptance)は今回の設定・利用範囲に限る。模擬注入した障害の実機発生や、他の移行での再発防止まで実証したとは扱わない。旧版を再現する必要だけで現役配信・保守を復活させない。[Phase最終判断の残事項](../phase3_current_state.md#phase35-remaining)は現在地にまとめる。

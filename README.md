@@ -1,4 +1,5 @@
-> **[Phase 3.5 Step 1](docs/phase3_current_state.md#phase35-accepted)** received user acceptance on 2026-12-18 JST for ordinary use at the development entry with the specified data, hardware and quality settings.
+> **[Phase 3.5 Step 1](docs/phase3_current_state.md#phase35-accepted)** closed on 2026-12-18 JST after user acceptance at the development entry within the stated limits.
+> The user [accepted Step 2 functionality](docs/phase3_current_state.md#phase35-step2-acceptance) on 2026-12-20 JST within the tested scope. [Start the standard WebGPU viewer](#standard-viewer). [Step 2 closeout and final Phase 3.5 acceptance](docs/phase3_current_state.md#phase35-remaining) are pending.
 > Phase 2 is closed. Step127 and the revised Phase 3 are complete within the
 > [accepted reference scope](docs/phase3_current_state.md#step127-migration-reassessment).
 
@@ -37,7 +38,7 @@ This repository is under active development and remains **experimental**.
 
 The Phase 3.5 workspace is `/home/demo/work/GaussianSplats3D_phase35` on `phase35-webgpu-redesign`. The original `/home/demo/work/GaussianSplats3D` on `phase3-webgpu-compute-prototype` preserves the accepted Phase 3 reference and existing work. [Workspace and start conditions](docs/phase3_5_webgpu_redesign_plan.md#phase35-start)
 
-Development is organized in phases:
+See the [Viewer lifecycle](docs/viewer_phase_lifecycle_design.md#viewer-phases) for the purpose of each phase and which requirements carry forward.
 
 - **Phase 1**: initial WebGL2 viewer and visual validation.
 - **Phase 2**: WebGL2 fixed-record validation, packed-like dry-run validation,
@@ -52,35 +53,71 @@ Development is organized in phases:
   informed a [shared WebGPU design](docs/phase3_5_webgpu_redesign_plan.md#phase35-options)
   that evaluates the 4D distribution at the requested time and uses components
   from the pinned Radix version to compact and sort splats on the GPU.
-  Implement14 uses **fixed-function blending F**, selected after V22.
-- **Phase 4**: improve speed, quality, resource efficiency and scale once the
-  Phase 3.5 foundation is established. LoD, streaming, out-of-core processing and
-  compression remain subject to their existing necessity and acceptance criteria.
-- **Phase 5**: scientific visualization of directly converted data; see the
-  [approved planning scope](docs/phase4_and_later_scalability_design.md#viewer-phase5-scientific-visualization).
+  Implement14 introduced **fixed-function blending F** after V22. Implement2
+  made F the standard path and retired the legacy renderer, reference page
+  and diagnostic controls from the active viewer.
+- **Phase 4** addresses demonstrated gaps in scale, quality or efficiency.
+  Select only the measures needed for the target workload.
+- **Phase 5** covers scientific visualization and queries on directly converted
+  data. A usable viewer and an explicit input contract may suffice without a
+  separate scale expansion. See the [planning scope](docs/phase4_and_later_scalability_design.md#viewer-phase5-scientific-visualization).
 
-Normal WebGPU presentation, ordering/composition and explicit same-generation saving
+In the Phase 3 reference builds, WebGPU presentation, ordering/composition and same-generation saving
 have been accepted for adopted B's full 3,248,901 points within the fixed and finite
 manual camera/time scopes of Steps125–126. Step127 connected continuous input,
 playback and quality controls within a limited scope, with verified saving.
 Step127 did not meet the responsiveness goal. The [closure record](docs/phase3_current_state.md#step127-closure-conditions)
 covers the accepted reference results, remaining work and handoff to Phase 3.5.
 
-### Viewer entry points
+<a id="standard-viewer"></a>
+### Start the standard viewer
 
-The standard viewer still uses the Phase 3 renderer. In this research tree,
-choose the entry point at startup.
+Use the research workstation's WSL shell with the existing Node.js 20 and npm.
+The [viewer build](scripts/sync-demo.mjs) takes Three.js **0.160.0** from
+`VIEWER_THREE_ROOT` or, if unset, this checkout's `node_modules/three`.
+The commands below use the installed package in the adjacent checkout.
 
-| Purpose | Entry |
-| --- | --- |
-| Ordinary Phase 3.5 development | `demo/4dgs_gpu_viewer.html?adoptedProfile=adopted-b-continuous#phase35` opens Implement14's F renderer. Use only this query parameter. The UI supports playback, camera control, stopping, time selection and saving without a collector. |
-| Explicit evaluation | With the same profile, replace the fragment with `#phase35-eval` to collect observations or `#phase35-eval-on` to request GPU timing as well. |
+```bash
+cd /home/demo/work/GaussianSplats3D_phase35 &&
+  VIEWER_THREE_ROOT=/home/demo/work/GaussianSplats3D/node_modules/three npm run build:viewer &&
+  npm run viewer
+```
 
-The earlier band-based implementation of `#phase35` belongs to its recorded
-version. The [V22 comparison](docs/phase3_current_state.md#phase35-v22)
-used isolated F and C builds. These fragments do not select those builds.
+After a successful build, the [viewer server](util/viewer-server.mjs) serves
+`build/viewer` on loopback. Open [the standard page](http://127.0.0.1:8080/4dgs_gpu_viewer.html)
+in a WebGPU-capable browser with no query or fragment. Use the literal host
+`127.0.0.1`. Stop the server with Ctrl+C.
 
-### What the user accepted
+The viewer opens adopted B. Its default publication directory is
+`/home/demo/work/reports/corrected-4dgs/phase4/step20/step20-implement1/reference-run`.
+The server reads these two files directly from that directory.
+
+- `bundle/population.splat4d` supplies the 4D Gaussians.
+- `bundle/references/04/runtime.json` supplies the camera and initial time.
+
+For another local copy of the same publication, use
+`npm run viewer -- /absolute/path/to/reference-run` in place of the last command.
+Pass the directory containing `bundle`. The browser uses the same logical URLs
+under `/step21-validation3/publication/` in either case.
+
+Use **場面・保存状態** to select a local `.splat4d` file and its camera JSON together.
+To restore a supported F save, select the saved JSON alone for adopted B or
+include the original local pair for a local scene. **採用Bを開く** returns to
+the adopted scene. Adjust quality, change the view, play, stop or select a time.
+**表示中の原寸と状態を保存** exports the displayed generation as a native-size PNG and a JSON file.
+The viewer reports WebGPU startup failures and device loss without switching renderers.
+
+Only ordinary WebGPU with fixed-function blending (F) starts here. Old profile
+queries and hashes such as `#phase35` show a notice and a link to the plain page.
+`/4dgs_gpu_reference.html` and the old `/demo/` paths for the viewer and reference
+pages return HTTP 410 with guidance. For reproduction, use the matching
+[Phase 3 artifacts](docs/phase3_current_state.md#step127-closure-conditions),
+[Step 1 development build and conditions](docs/phase3_current_state.md#phase35-accepted),
+[isolated V22 comparison](docs/phase3_current_state.md#phase35-v22) or
+[Step 2 Implement1 reference build](../reports/webgpu-4dgs-viewer/phase35/step2/step2-implement1/step2-implement1-report.md).
+Keep the corresponding inputs, settings and readers with each version.
+
+### What the user accepted in Step 1
 
 [Design28 and Implement14](docs/phase3_current_state.md#phase35-f-results)
 support loading, restoring settings, changing the view during playback, stopping,
@@ -99,22 +136,28 @@ ordinary use without that instrumentation. See the [limits](docs/phase3_current_
 before applying these results to other settings or devices.
 
 Start with [ordinary operation and output](docs/phase3_5_webgpu_redesign_plan.md#phase35-observation).
-The [evaluation design](docs/viewer_real_device_validation.md#viewer-step1-selected)
-explains when to collect timing or diagnostic data.
-[Step 1 closeout](docs/phase3_current_state.md#phase35-step2) is pending.
-[Step 2](docs/phase3_5_webgpu_redesign_plan.md#phase35-cleanup) covers switching the
-default entry and retiring obsolete dependencies. It has not started.
+
+### What the user accepted in Step 2
+
+The [migration checks](docs/viewer_real_device_validation.md#viewer-step2-migration)
+ran on the research workstation on 2026-12-19 JST. Validation1 covered navigation,
+playback, stopping, time selection, local files and the return to adopted B.
+It produced three JSON/PNG pairs. Restoring the Step 1 V28 save reproduced its
+320×180 PNG byte for byte. In Validation2 the user ran the standard viewer
+without timing instrumentation and saved a free view at 26.27 s (stride 8,
+cap 30,000, scale 0.35, 448×252). Both sessions closed and released their resources.
+See the [accepted scope and evidence](docs/phase3_current_state.md#phase35-step2-acceptance)
+for the effective settings. The Step 1 performance results remain specific to their
+original builds, workload and device.
 
 ## Repository structure
 
 - `demo/`: browser demo files
-- `demo/js/`: viewer-side JavaScript modules, validation runtimes, and
-  prototype backend scaffolding
+- `demo/js/`: ordinary F modules, shared controls and development examples
 - `converter/`: checkpoint to `.splat4d` converter
 - `src/`: original library-side code from the upstream viewer base
-- `tools/`: local helper scripts for deterministic URLs, capture flows, and
-  saved-result summaries
-- `util/`: local demo server
+- `tools/`: offline checks, reference calculations and saved-result readers
+- `util/`: separate viewer and upstream demo servers
 - `docs/`: development notes and phase summaries
 
 ## Checkpoint conversion
@@ -137,25 +180,10 @@ python converter/export_splat4d_from_ckpt.py --ckpt chkpnt_best.pth --out demo/s
 
 ## Local demo
 
-Build the project and start the local demo server:
-
-```bash
-npm run build
-npm run demo
-```
-
-For Phase 3 viewer/WebGPU validation, `npm run build` is the lightweight path:
-it syncs `demo/` into `build/demo` without rebuilding the Rollup library bundle.
-Use `npm run build:full` after changing `src/` or the published library entry
-points, and use `npm run build:lib` when only the library bundle needs a Rollup
-rebuild. Use `npm run rebuild` when `build/` should be deleted and recreated
-from scratch.
-
-Then open the demo from:
-
-```text
-http://127.0.0.1:8080/demo/
-```
+The upstream examples use `build/demo` and `npm run demo`. The generic
+library has its own `npm run build:lib` task. Neither is required for the
+[standard viewer](#standard-viewer). See [package scripts](package.json)
+for the combined builds.
 
 ## Notes
 

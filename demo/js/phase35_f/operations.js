@@ -14,7 +14,7 @@ export function timeline(time=16.6,duration=33,rate=2){
   };
 }
 
-export function scheduler({draw,publish,error,record,now=()=>performance.now()}){
+export function scheduler({draw,publish,error}){
   let sequence=0,epoch=0,pending=null,active=null,closed=false,work=null;
   function pump(){
     if(closed||active||!pending)return;
@@ -25,10 +25,8 @@ export function scheduler({draw,publish,error,record,now=()=>performance.now()})
         if(!closed&&request.epoch===epoch){
           const confirmed=!request.preview&&!pending;
           publish(out,request,confirmed);
-          record?.('publish',{id:request.id,slot:out.slot,confirmed,completed:out.completed});
-        }else record?.('expired',{id:request.id});
+        }
       }catch(e){
-        record?.('failed',{id:request.id,error:String(e)});
         if(!closed)error(e);
       }finally{
         active=null;pump();
@@ -36,17 +34,16 @@ export function scheduler({draw,publish,error,record,now=()=>performance.now()})
     })();
   }
   return {
-    offer(state,reason,preview=false,barrier=!preview,sampled=now()){
+    offer(state,reason,preview=false,barrier=!preview){
       if(closed)return;
       if(barrier)epoch++;
-      const request=Object.freeze({state,id:++sequence,epoch,sampled,reason,preview});
-      record?.('request',{...request,replaces:pending?.id??null});
+      const request=Object.freeze({state,id:++sequence,epoch,reason,preview});
       pending=request;pump();return request.id;
     },
     get busy(){return Boolean(active||pending);},
     async idle(){while(active)await work;},
     close(){
-      if(!closed){closed=true;epoch++;record?.('close',{pending:pending?.id,active:active?.id});pending=null;}
+      if(!closed){closed=true;epoch++;pending=null;}
       return work;
     }
   };

@@ -16,7 +16,7 @@ export function gate(){
 }
 
 export function transport(){
-  Object.assign(globalThis,{GPUBufferUsage:{STORAGE:1,UNIFORM:2,MAP_READ:4,INDEX:8,INDIRECT:16,COPY_SRC:32,COPY_DST:64,QUERY_RESOLVE:128},
+  Object.assign(globalThis,{GPUBufferUsage:{STORAGE:1,UNIFORM:2,MAP_READ:4,INDEX:8,INDIRECT:16,COPY_SRC:32,COPY_DST:64},
     GPUTextureUsage:{RENDER_ATTACHMENT:1,STORAGE_BINDING:2,TEXTURE_BINDING:4,COPY_SRC:8},GPUMapMode:{READ:1}});
   const events=[],resources=[],hooks={},loss=gate(),byName={},bindings={};
   let packed,projection=[],live=0,peak=0;
@@ -32,7 +32,7 @@ export function transport(){
   }
   function context(){
     const canvas=tex({size:[1280,720],format:'rgba8unorm',label:'canvas'});
-    return {configure(){},unconfigure(){},getCurrentTexture:()=>canvas};
+    return {configure({usage,alphaMode}){assert.equal(usage,GPUTextureUsage.RENDER_ATTACHMENT);assert.equal(alphaMode,"opaque");},unconfigure(){},getCurrentTexture:()=>canvas};
   }
   const canvases=[0,1].map(()=>({style:{},getContext:context}));
   function simulate(key,bindings,groups,view){
@@ -60,7 +60,6 @@ export function transport(){
         const p=words(packed)[slot*24+22]?project(packed,slot,P,P[52],1,1):null;
         projection[i]=p;
         words(b[3])[i]=0xffffffff;
-        if(b[4])words(b[4]).set([1,slot*8,p?0:2],i*3);
         if(!p)continue;
         floats(b[3])[i]=p.depth;
         const [x,y,r,s]=p.rect;
@@ -141,12 +140,18 @@ export function transport(){
   }
   function encoder(){
     const ops=[];
-    function pass({label,colorAttachments}){
+    function pass({label,colorAttachments,timestampWrites}){
+      assert.equal(timestampWrites,undefined);
+      assert.deepEqual(scopes,['internal','out-of-memory','validation']);
       let entries=[],groups;
       return {setPipeline(p){assert.equal(p.label,label);},
         setBindGroup(idx,g){
           assert.equal(g.layout,label);for(const e of g.entries)entries[e.binding]=e.resource;
           bindings[label]=g.entries.map(e=>e.binding);
+          if(label==='project'){
+            assert.deepEqual(bindings[label],[0,1,2,3]);
+            assert.deepEqual(entries.map(e=>e.buffer.label),['frame','coeff','projected','rawKeys']);
+          }
         },
         dispatchWorkgroups(...args){groups=()=>args;},
         dispatchWorkgroupsIndirect(buf,offset){assert.equal(buf.label,'radix_sortIndirectArgs');assert.equal(offset,0);groups=()=>words(buf);},
@@ -155,9 +160,11 @@ export function transport(){
         draw(n){assert.equal(n,3);groups=()=>[3];},
         end(){ops.push(()=>{events.push(label);simulate(label,entries,groups(),colorAttachments?.[0].view.texture);});}};
     }
-    return {beginComputePass:pass,beginRenderPass:pass,finish:()=>ops,resolveQuerySet(){},
+    return {beginComputePass:pass,beginRenderPass:pass,finish:()=>ops,
       clearBuffer(b){ops.push(()=>words(b).fill(0));},
-      copyBufferToBuffer(a,x,b,y,n){ops.push(()=>new Uint8Array(b.data,y,n).set(new Uint8Array(a.data,x,n)));},
+      copyBufferToBuffer(a,x,b,y,n){
+        assert.deepEqual([a.label,x,b.label,y,n],['cursor',0,'focus',0,16]);
+        ops.push(()=>new Uint8Array(b.data,y,n).set(new Uint8Array(a.data,x,n)));},
       copyTextureToBuffer({texture:t},{buffer,bytesPerRow},[w,h]){
         ops.push(()=>{
           assert(!t.dead);events.push(['copy',t.label,buffer.label]);
@@ -165,24 +172,45 @@ export function transport(){
         });
       }};
   }
+  const scopes=[];
   const device={lost:loss.promise,features:new Set(['timestamp-query']),limits:{maxBufferSize:2**28,maxStorageBufferBindingSize:2**27},
-    addEventListener(){},pushErrorScope(){},popErrorScope:async()=>null,
+    addEventListener(name,fn){assert.equal(name,'uncapturederror');hooks.uncaptured=fn;},
+    pushErrorScope(kind){scopes.push(kind);},
+    async popErrorScope(){
+      assert(scopes.length);
+      const kind=scopes.pop();return hooks.scope?.(kind)??null;
+    },
     createShaderModule:spec=>spec,createRenderPipelineAsync:async spec=>pipeline(spec),
     createComputePipelineAsync:async spec=>pipeline(spec),createBindGroup:g=>g,
-    createQuerySet:()=>({destroy(){}}),createCommandEncoder:encoder,createTexture:spec=>own(tex(spec)),
-    createBuffer({size,label}){
+    createCommandEncoder:encoder,
+    createTexture(spec){
+      const U=GPUTextureUsage;
+      assert.equal(spec.usage,U.TEXTURE_BINDING|(spec.label==='mid'?U.RENDER_ATTACHMENT:U.STORAGE_BINDING|U.COPY_SRC));
+      return own(tex(spec));
+    },
+    createBuffer({size,label,usage}){
+      const U=GPUBufferUsage;
+      const flags=label==='cursor'?U.STORAGE|U.COPY_SRC:U.COPY_DST|(
+        ['save','focus'].includes(label)?U.MAP_READ:
+        ['window','frame'].includes(label)?U.UNIFORM:label==='index'?U.INDEX:
+        ['radix_sortIndirectArgs','args'].includes(label)?U.STORAGE|U.INDIRECT:U.STORAGE);
+      assert.equal(usage,flags,label);
       return own({label,size,data:new ArrayBuffer(size),mapState:'unmapped',
-        async mapAsync(){events.push(['map',label]);await hooks.map?.(label);this.mapState='mapped';},
+        async mapAsync(){
+          assert(['focus','save'].includes(label));events.push(['map',label]);await hooks.map?.(label);this.mapState='mapped';},
         unmap(){this.mapState='unmapped';},getMappedRange(){assert.equal(this.mapState,'mapped');return this.data;}});
     },queue:{
       writeBuffer(b,off,src,x=0,len=src.byteLength){
+        if(b.label==='frame')assert.equal(len,256);
         events.push(['write',b.label,len]);new Uint8Array(b.data,off,len).set(new Uint8Array(src.buffer??src,src.byteOffset??x,len));
       },
       submit(commands){for(const list of commands)for(const op of list)op();},
       async onSubmittedWorkDone(){await hooks.terminal?.();}
-    },destroy(){loss.resolve({reason:'destroyed',message:'closed'});}
+    },destroy(){assert.equal(scopes.length,0);hooks.destroyed=true;loss.resolve({reason:'destroyed',message:'closed'});}
   };
-  const gpu={requestAdapter:async()=>({features:device.features,requestDevice:async()=>device}),getPreferredCanvasFormat:()=>'rgba8unorm'};
+  const gpu={requestAdapter:async()=>({features:device.features,requestDevice:async desc=>{
+    assert.deepEqual(desc.requiredFeatures,[]);return device;
+  }}),getPreferredCanvasFormat:()=>'rgba8unorm'};
   return {gpu,device,events,canvases,resources,byName,hooks,loss,bindings,get live(){return live;},get peak(){return peak;}};
 }
 
