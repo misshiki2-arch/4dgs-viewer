@@ -13,11 +13,8 @@ var<workgroup> WorkgroupArray_6028: array< u32, 256 >;
 
 // uniforms
 
-struct nodeUniform0Struct {
-	value : array< u32 >
-};
 @binding( 0 ) @group( 0 )
-var<storage, read_write> nodeUniform0 : nodeUniform0Struct;
+var<uniform> sortShape : vec4u;
 
 struct nodeUniform3Struct {
 	value : array< u32 >
@@ -81,11 +78,11 @@ fn main( @builtin( global_invocation_id ) globalId : vec3<u32>,
 	// flow -> radix_sortScanBlocks
 	nodeVar0 = localId.x;
 	nodeVar1 = 0u;
-	let nodeConst0 = max( ( ( min( nodeUniform0.value[ 0u ], 30000u ) + 2047u ) / 2048u ), 1u );
+	let nodeConst0 = sortShape.x;
 	nodeVar2 = ( workgroupId.x * nodeConst0 );
 	nodeVar3 = nodeConst0;
 
-	for ( var i : u32 = 0u; i < 15u; i += 256u ) {
+	for ( var i : u32 = 0u; i < nodeConst0; i += 256u ) {
 
 		nodeVar4 = ( i + nodeVar0 );
 		nodeVar5 = ( nodeVar4 < nodeVar3 );

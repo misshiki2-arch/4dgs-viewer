@@ -14,20 +14,27 @@ export function timeline(time=16.6,duration=33,rate=2){
   };
 }
 
-export function scheduler({draw,publish,error}){
+export function scheduler({ensure,draw,publish,error}){
   let sequence=0,epoch=0,pending=null,active=null,closed=false,work=null;
   function pump(){
     if(closed||active||!pending)return;
-    const request=active=pending;pending=null;
+    let request=active=pending;pending=null;
     work=(async()=>{
       try{
+        while(true){
+          await ensure(request.state.render);
+          if(closed)return;
+          if(!pending)break;
+          request=active=pending;pending=null;
+        }
+        if(request.epoch!==epoch)return;
         const out=await draw(request);
         if(!closed&&request.epoch===epoch){
-          const confirmed=!request.preview&&!pending;
+          const confirmed=!request.preview&&!request.state.restore&&!pending;
           publish(out,request,confirmed);
         }
       }catch(e){
-        if(!closed)error(e);
+        if(!closed&&request.epoch===epoch)error(e,request);
       }finally{
         active=null;pump();
       }
@@ -38,10 +45,11 @@ export function scheduler({draw,publish,error}){
       if(closed)return;
       if(barrier)epoch++;
       const request=Object.freeze({state,id:++sequence,epoch,reason,preview});
-      pending=request;pump();return request.id;
+      pending=request;queueMicrotask(pump);return request.id;
     },
+    invalidate(){epoch++;pending=null;},
     get busy(){return Boolean(active||pending);},
-    async idle(){while(active)await work;},
+    async idle(){while(active||pending)await (work??Promise.resolve());},
     close(){
       if(!closed){closed=true;epoch++;pending=null;}
       return work;

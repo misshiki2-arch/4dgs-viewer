@@ -1,21 +1,33 @@
-function encode(pixels,{width,height}){
+function encode(pixels,{width,height},signal){
+  signal?.throwIfAborted();
+  let cancel;
   const worker=new Worker(new URL('./png_worker.js',import.meta.url),{type:'module'});
   return new Promise((resolve,reject)=>{
+    cancel=()=>reject(Error('画面終了。PNG生成中止'));
+    signal?.addEventListener('abort',cancel,{once:true});
     worker.onerror=e=>reject(Error(e.message));
     worker.onmessageerror=()=>reject(Error('PNG transfer'));
     worker.onmessage=e=>resolve(e.data);
     worker.postMessage({pixels,width,height},[pixels.buffer]);
-  }).finally(()=>worker.terminate());
+  }).finally(()=>{
+    signal?.removeEventListener('abort',cancel);
+    worker.terminate();
+  });
 }
 
+let session;
 export async function saveDisplayed(display,backend,save,deliver,
-  {png=encode,json=JSON.stringify}={}){
+  {png=encode,json=JSON.stringify,signal}={}){
   if(!display)throw Error('表示中の面がありません');
   const {out,request,confirmed}=display;
   const {state,id,epoch,preview}=request,{width,height}=state.render;
-  const stem='scene'+out.scene+'-frame'+out.write+'-save'+save;
+  session??=crypto.randomUUID();
+  const stem=session+'-scene'+out.scene+'-frame'+out.write+'-save'+save;
   const names={png:stem+'.png',json:stem+'.json'};
-  const data={schema:'phase35-f-save-v1',save,names,state,id,epoch,preview,confirmed,
+  const data={schema:'phase35-f-save-v3',session,allocation:out.allocation,derived:out.derived,
+    readId:out.readId,save,names,state,id,epoch,preview,confirmed,
+    pendingAtPress:!!display.pending,reason:request.reason,
+    presented:{id,selected:state.selected,effective:state.effective,status:display.status,sequence:display.sequence},
     scene:out.scene,device:out.scene,slot:out.slot,write:out.write,texture:out.texture.label,
     copy:{width,height,pitch:256*Math.ceil(width/64),origin:[0,0,0],topDown:true,alpha:'opaque-only'}};
   let copy;
@@ -31,7 +43,7 @@ export async function saveDisplayed(display,backend,save,deliver,
     }
   }
   const parts=await Promise.all([
-    output('png',async()=>png(await copy,state.render),'image/png'),
+    output('png',async()=>png(await copy,state.render,signal),'image/png'),
     output('json',()=>new TextEncoder().encode(json(data)),'application/json')
   ]);
   return parts;

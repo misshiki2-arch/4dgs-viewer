@@ -15,8 +15,8 @@ self.onmessage=async({data})=>{
   }
   try{
     let origin;
-    const result=await decode(chunksOf(data.source,value=>{origin=value;}),{
-      header:header=>postMessage({header}),
+    const result=await decode(chunksOf(data.source,value=>{origin=value;},data.prefix),{
+      header:meta=>postMessage({header:{...meta,...origin}}),
       acquire,send:win=>postMessage({win},[win.buffer])
     });
     postMessage({done:{...result,...origin}});

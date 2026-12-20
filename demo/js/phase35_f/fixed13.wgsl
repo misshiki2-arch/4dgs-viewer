@@ -60,7 +60,7 @@ fn main( @builtin( global_invocation_id ) globalId : vec3<u32>,
 	workgroupBarrier();
 	nodeVar1 = ( ( workgroupId.x * 2048u ) + ( nodeVar0 * 8u ) );
 	let nodeConst0 = ( nodeVar1 + 0u );
-	let nodeConst1 = min( nodeUniform0.value[ 0u ], 30000u );
+	let nodeConst1 = min( nodeUniform0.value[ 0u ], nodeUniform0.value[ 1u ] );
 
 	if ( ( nodeConst0 < nodeConst1 ) ) {
 

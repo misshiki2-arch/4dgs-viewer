@@ -594,7 +594,7 @@ fn main( @builtin( global_invocation_id ) globalId : vec3<u32>,
 
 	// flow -> radix_sortScatter_8
 	nodeVar0 = localId.x;
-	let nodeConst0 = min( nodeUniform0.value[ 0u ], 30000u );
+	let nodeConst0 = min( nodeUniform0.value[ 0u ], nodeUniform0.value[ 1u ] );
 	nodeVar1 = nodeConst0;
 	nodeVar2 = nodeUniform2.value[ nodeVar0 ];
 	WorkgroupArray_6209[ nodeVar0 ] = nodeVar2;

@@ -19,7 +19,7 @@ export function layout(header) {
   return {format:'SPL4 v2',N,stride,flags,dims,expectedBytes:128+stride*N};
 }
 
-// Only the selected 20 source words enter the upload bank. Padding never changes source identity.
+// Only the selected 20 source words enter the resident row. Padding never changes source identity.
 function pack(bytes,off,meta,row,dst,k) {
   const src=new DataView(bytes.buffer,bytes.byteOffset+off,meta.stride);
   const f=i=>src.getFloat32(i*4,true), tail=meta.stride/4-3;
@@ -51,8 +51,22 @@ function pack(bytes,off,meta,row,dst,k) {
   return valid;
 }
 
+// Layout describes on-disk words. Retained coefficients and active degrees
+// are independent of the space reserved in the source.
+export function sceneSpec(meta){
+  const rest=meta.dims[5];
+  return {...meta,layout:{endian:'little',header:128,words:meta.stride/4,
+    offsets:{xyz:0,left:3,right:7,scale:11,dc:14,rest:17,logit:17+rest,time:18+rest,timeScale:19+rest},
+    right:true,temporal:true,scale:meta.flags[1]?'log':'linear',opacity:'logit'},
+    geometry:{formula:'cuda-conditional-4d-v1',g:1,h:1},
+    color:{formula:'raw-dc-v1',declared:[0,0],physical:1+rest/3,retained:1,active:[0,0],period:null},
+    time:{coordinate:'dataset',unit:'s',origin:0,divisor:1,range:[0,33],from:'runtime / B'},
+    calibration:{worldUp:[0,0,1],dimensions:[1280,720],from:'runtime'},
+    interpretation:'SPL4 header / B profile',identity:'source row'};
+}
+
 export async function decode(chunks,{header,acquire,send}) {
-  let meta,carry=new Uint8Array(128),tail=0,total=0,row=0,first=0,count=0,dst,bad=0;
+  let meta,carry=new Uint8Array(128),tail=0,total=0,row=0,first=0,count=0,dst,bad=0,badLight=0;
   async function flush(){
     if(!count)return;
     const win={first,count,buffer:dst.words.buffer};
@@ -80,33 +94,33 @@ export async function decode(chunks,{header,acquire,send}) {
         meta=layout(data.subarray(start,start+128));carry=new Uint8Array(meta.stride);
         await header(meta);continue;
       }
-      if(row%8===0){
-        if(!dst){
-          const buffer=await acquire();
-          dst={floats:new Float32Array(buffer),words:new Uint32Array(buffer)};
-        }
-        if(!pack(data,start,meta,row,dst,count*24))bad++;
-        if(++count===windowRows)await flush();
+      if(!dst){
+        const buffer=await acquire();
+        dst={floats:new Float32Array(buffer),words:new Uint32Array(buffer)};
       }
+      if(!pack(data,start,meta,row,dst,count*24)){bad++;if(row%8===0)badLight++;}
+      if(++count===windowRows)await flush();
       row++;
     }
   }
   if(!meta || (meta.N && !row))throw Error(failure||'読取可能なレコードがありません');
   await flush();
-  return {...meta,rows:row,bytes:total,invalidSelected:bad,tail,
+  return {...meta,rows:row,bytes:total,excess:Math.max(0,total-meta.expectedBytes),invalidSelected:bad,invalidLight:badLight,tail,
     partial:Boolean(failure||total!==meta.expectedBytes),failure};
 }
 
-export async function* chunksOf(source,opened){
+export async function* chunksOf(source,opened,prefix){
   if(typeof source==='string'){
     const res=await fetch(source,{mode:'same-origin'});
     if(!res.ok||!res.body)throw Error('入力取得 '+res.status);
-    opened({name:source,version:res.headers.get('etag')||res.headers.get('last-modified'),origin:'response'});
+    const tag=res.headers.get('etag'),version=tag||res.headers.get('last-modified')||null;
+    opened({name:source,version,versionKind:tag?'etag':version?'last-modified':null,origin:'response'});
     const reader=res.body.getReader();
     try{for(;;){const {value,done}=await reader.read();if(done)break;yield value;}}
     finally{reader.releaseLock();}
   }else{
     opened({name:source.name,version:null,modified:source.lastModified,origin:'file'});
-    for(let i=0;i<source.size;i+=1048576)yield new Uint8Array(await source.slice(i,i+1048576).arrayBuffer());
+    if(prefix)yield prefix;
+    for(let i=prefix?.length??0;i<source.size;i+=1048576)yield new Uint8Array(await source.slice(i,i+1048576).arrayBuffer());
   }
 }

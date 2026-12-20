@@ -9,7 +9,7 @@
 **Phase 3 Step127。** 全点を正しく描けて、手動操作後の画像を同じ世代で保存できても、連続して動かせるとは限らない。主要な待ちと仕事量を切り分ける前に操作接続と方式選択を進め、「移行はほぼ完了」とした。[改訂方針](../../../reports/webgpu-4dgs-viewer/phase3/step127/step127-docsync1/step127-docsync1-advisor-policy-v2.md)と[終了整理](../../../reports/webgpu-4dgs-viewer/phase3/step127/step127-closure-design1/step127-closure-design1-report.md)を参照。限定した停止要求の待ちを一般FPSやドラッグ性能へ換算できない。
 
 **次に問うこと**　実際に短くしたい操作はどれか。入力点数を変えた原因調査と、実効入力・品質・観測をそろえた改善比較を分けたか。目標FPSを固定しない場合も、残る待ちを説明できるか。
-[§29の受入範囲](../phase3_current_state.md#step127-migration-reassessment)に反映済み。[移管先のStep1](../phase3_current_state.md#phase35-accepted)では指定条件の開発入口で本人が機能を受け入れた。[残る待ちと規模の制約](../phase3_current_state.md#phase35-limits)を踏まえ、全点再生や標準移行まで達成したと扱わない。[後段比較の例](phase35-failure-cases-ja.md#p35-comparison)
+[§29の受入範囲](../phase3_current_state.md#step127-migration-reassessment)に反映済み。[移管先のStep1](../phase3_current_state.md#phase35-accepted)では指定条件の開発入口で本人が機能を受け入れた。[標準移行はStep2で完了](../phase3_current_state.md#phase35-step2-completion)した。[残る待ちと規模の制約](../phase3_current_state.md#phase35-limits)を踏まえ、軽量条件での成立を全点再生の実績に広げない。[後段比較の例](phase35-failure-cases-ja.md#p35-comparison)
 
 <a id="viewer-orbit"></a>
 ## F02／E8　初期画面の上と周回軸
@@ -23,9 +23,16 @@
 
 **Phase 3 Step126とStep完了レビュー。** 本人の目的は全点の手動操作・提示・同世代保存だった。入力欄だけの確認を準備したことで、その実施まで機能受入れに必須とした。[撤回とその後の限定確認](../../../reports/webgpu-4dgs-viewer/phase3/step126/step126-prepare-validation3/step126-prepare-validation3-advisor-result-review.md)は別の判断である。一方、完了時には保存や文書・Git反映に注目し、取得支援をいつまで通常手順に残すかの検討を欠いた。
 
-**次に問うこと**　追加確認でどの機能の判断が変わるか。支援を外すと通常動作、独立した読戻し、旧版再現のどれに影響するか。[現在地§12](../phase3_current_state.md#viewer-verification-cleanup)の事前整理は完了。当時の標準入口が旧rendererに依存した理由を、移行後にも当てはめていないか。[標準移行時](../phase3_current_state.md#phase35-step2)に、通常起動から分ける計時・収集、再現に必要な参照・reader、撤去できる重複を用途別に判断する。旧番号や検査専用という理由だけで削除しない。
+**次に問うこと**　追加確認でどの機能の判断が変わるか。支援を外すと通常動作、独立した読戻し、旧版再現のどれに影響するか。[現在地§12](../phase3_current_state.md#viewer-verification-cleanup)の事前整理は完了。当時の標準入口が旧rendererに依存した理由を、移行後にも当てはめていないか。[標準移行時](../phase3_current_state.md#phase35-step2)に、通常起動から分ける計時・収集、再現に必要な参照・reader、撤去できる重複を用途別に判断した。旧番号や検査専用という理由だけで削除しない。
 
 [Phase 3.5 Step2の継承判断](phase35-failure-cases-ja.md#p35-step2-lifetime)を参照。案のとおり動くことと、その機能を現行製品に残す必要性を[設計・レビュー](viewer-rules-ja.md#viewer-design-review)で別々に問う。
+
+<a id="viewer-inheritance"></a>
+## F01・F02・F05・F09／E9　旧手段の廃止と機能の継承
+
+旧手段を廃止しても、研究者が引き続き使う機能を新経路のどこで実現するか。再現先の保全だけで機能を継承したと判断していないか。限定した受入れからPhase全体を評価するときは、実現済みの機能・性能と残る利用上の課題を区別する。[Phase 3.5の具体例](phase35-failure-cases-ja.md#p35-full-inheritance)を[既存レビュー](viewer-rules-ja.md#viewer-design-review)で参照する。
+
+F01・F02・F03・F05・F09／E8・E9では、利用者が同じ操作を続けられるか、設定変更の影響を値の作成元から表示・保存・解放まで追えたかを問う。[全点モードと機能表の反例](phase35-failure-cases-ja.md#p35-integration)を参照する。設計への反映と実際の再発防止の確認を分ける。
 
 <a id="viewer-evidence"></a>
 ## F05／E3・E9　表示・保存・取得の依存

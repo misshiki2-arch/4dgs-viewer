@@ -1,6 +1,6 @@
 import {PerspectiveCamera,Vector3} from 'three';
 import {buildWebGpuProjectionContract,matrixToRows4} from '../common_4dgs_projection_contracts.js';
-import {buildEffectiveGpuQualityConfig} from '../gpu_quality_override_utils.js';
+import {effectiveQuality} from '../gpu_quality_override_utils.js';
 
 const vec=a=>new Vector3().fromArray(a);
 export function cameraInput({camera:c}){
@@ -51,22 +51,21 @@ export function move(pose,kind,dx,dy,cssHeight){
     screenUp:rows[1].slice(0,3),source:'free-three',view};
 }
 
-export function snapshot(source,pose,selected,configured,ui,dragActive,isPlaying){
-  // Do not consume a half-edited number while playback is sampling controls.
-  if(configured.base){
-    const fields={};
-    for(const [key,q] of Object.entries(configured)){
-      if(key==='base'){
-        for(const k of ['stride','maxVisible','renderScale'])fields[k+'Slider']={value:q[k]};
-      }else if(key==='interaction'||key==='playback'){
-        for(const k of ['Stride','MaxVisible','RenderScale'])fields[key+k+'Input']={value:q[k[0].toLowerCase()+k.slice(1)]};
-        fields['use'+key[0].toUpperCase()+key.slice(1)+'OverrideCheck']={checked:configured[key+'Enabled']};
-      }
-    }
-    ui=fields;
+function immutable(value){
+  if(value&&typeof value==='object'){
+    for(const child of Object.values(value))immutable(child);
+    Object.freeze(value);
   }
-  const quality=buildEffectiveGpuQualityConfig({ui,interactionState:{dragActive},isPlaying});
-  const {stride,maxVisible,renderScale}=quality.effectiveConfig;
+  return value;
+}
+
+export function snapshot(source,pose,selected,configured,interaction,playing,restore=null){
+  const quality=effectiveQuality(configured,interaction,playing);
+  // A restored view is paused. Its original constraints describe the image,
+  // while configured governs the next normal gesture.
+  if(restore)quality.effectiveConfig=restore.image.effectiveConfig;
+  const {stride,maxVisible:budget,renderScale}=quality.effectiveConfig;
+  const K=Math.ceil(source.rows/stride),maxVisible=Math.min(K,budget??K);
   const width=Math.round(1280*renderScale),height=Math.round(720*renderScale);
   const l=pose.lens;
   const intrinsics={fx:l.fx*width/1280,fy:l.fy*height/720,cx:l.cx*width/1280,cy:l.cy*height/720};
@@ -75,11 +74,12 @@ export function snapshot(source,pose,selected,configured,ui,dragActive,isPlaying
     renderW:width,renderH:height,sx:1,sy:1});
   if(!data.every(Number.isFinite)||!(selected>=0&&selected<=33))throw Error('invalid view/time');
   // Pose and source are replaced as units. No mutable controls or UI elements cross this boundary.
-  return Object.freeze({source,pose,selected,effective:Math.fround(selected),coordinate:'dataset',unit:'s',
-    divisor:1,duration:33,quality:{configured,...quality},projection:Array.from(data),
+  return immutable(structuredClone({source,pose,selected,restore,effective:Math.fround(selected),coordinate:'dataset',unit:'s',
+    divisor:1,duration:33,quality,projection:Array.from(data),
     projectionWords:Array.from(new Uint32Array(data.buffer,data.byteOffset,data.length)),
-    render:{width,height,stride,maxVisible,renderScale,K:Math.ceil(source.rows/stride),
+    render:{width,height,stride,maxVisible,renderScale,K,M:maxVisible,budget,n:source.rows,
+      truncation:budget===null?'none':'visible-prefix',rect:'lo-hi-xy16',
       rowStart:0,rowRule:'j * stride',method:'F-v1',background:'black',sh:[0,0],sigmaScale:1,scalingModifier:1,prefilter:0,
       pixel:'top-left integer +z depth',order:'source prefix / stable positive f32 / reverse all',
-      native:'rgba8unorm',intermediate:'rgba16float',presentation:[1280,720],filter:'nearest'}});
+      native:'rgba8unorm',intermediate:'rgba16float',presentation:[1280,720],filter:'nearest'}}));
 }

@@ -73,6 +73,25 @@ for opacity in [.9899,.99,.9901]:
     assert pixel([0,0,100],[opacity,opacity,1])==round(255*100*.99*(1-min(.99,opacity))**2)
 assert pixel([1]*1025,[.02]*1025)==255
 
+# Endpoint words must survive the old 8-bit rollover. These are synthetic,
+# not a change to the supported canvas size.
+for width, end in [(16,1),(17,2),(4080,255),(4081,256)]:
+    last=(width-1)//16
+    packed=[last+(3<<16),end+(4<<16)]
+    a,bound=[(v%65536,v//65536) for v in packed]
+    assert a==(last,3) and bound==(end,4) and min(bound[0]*16,width)==width
+tiny=b.copy()
+tiny[:,12:16]=1e-9
+_,before_floor,_=cov(tiny,raw_variance=True)
+_,after_floor,_=cov(tiny)
+assert (before_floor<1e-8).all() and (after_floor==1e-8).all()
+tiny[:,21]=1.e-6
+tiny[:,12:14]=[1.e-10,1.e-9]
+with np.errstate(divide='ignore',invalid='ignore'):
+    _, projected, _=evaluate(tiny,(np.zeros((2,3)),np.ones(2),np.array([-np.eye(3)]*2)),
+        dict(camera=dict(projectionValues=proj),time=dict(effective=16.6)),np.ones(2,bool),64,36,2,separate=True)
+assert (projected[:,2:5]==[1,0,1]).all()
+
 # Reconstruct the initial rows, projection and sort from the file, independent of bank.bin.
 row=json.loads(actual.read_text().splitlines()[-1])
 data=read_rows(raw,row['source']['rows'])

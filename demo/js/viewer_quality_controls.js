@@ -67,75 +67,31 @@ function appendWithSpaces(...nodes) {
 }
 
 export function ensureQualityOverrideControls(ui) {
-  const row1 = ensureRow(ui, 'qualityOverrideRow1');
-  setRowContents(row1, appendWithSpaces(
-    createCheckbox('usePlaybackOverride', false),
-    createLabel('use playback override')
-  ));
-
-  const row2 = ensureRow(ui, 'qualityOverrideRow2');
-  setRowContents(row2, appendWithSpaces(
-    createLabel('playback stride', '140px'),
-    createNumberInput('playbackStride', 1, 1, 9999, 1),
-    createNote('playbackStrideNote', 'coarser draw sampling while playing')
-  ));
-
-  const row3 = ensureRow(ui, 'qualityOverrideRow3');
-  setRowContents(row3, appendWithSpaces(
-    createLabel('playback max visible', '140px'),
-    createNumberInput('playbackMaxVisible', 0, 0, null, 1),
-    createNote('playbackMaxVisibleNote', 'limit visible splats while playing')
-  ));
-
-  const row4 = ensureRow(ui, 'qualityOverrideRow4');
-  setRowContents(row4, appendWithSpaces(
-    createLabel('playback render scale', '140px'),
-    createNumberInput('playbackRenderScale', 1.0, 0.05, 1.0, 0.05),
-    createNote('playbackRenderScaleNote', 'lower internal resolution while playing')
-  ));
-
-  const row5 = ensureRow(ui, 'qualityOverrideRow5');
-  setRowContents(row5, appendWithSpaces(
-    createCheckbox('useInteractionOverride', false),
-    createLabel('use interaction override')
-  ));
-
-  const row6 = ensureRow(ui, 'qualityOverrideRow6');
-  setRowContents(row6, appendWithSpaces(
-    createLabel('interaction stride', '140px'),
-    createNumberInput('interactionStride', 1, 1, 9999, 1),
-    createNote('interactionStrideNote', 'coarser draw sampling while dragging')
-  ));
-
-  const row7 = ensureRow(ui, 'qualityOverrideRow7');
-  setRowContents(row7, appendWithSpaces(
-    createLabel('interaction max visible', '140px'),
-    createNumberInput('interactionMaxVisible', 0, 0, null, 1),
-    createNote('interactionMaxVisibleNote', 'limit visible splats while dragging')
-  ));
-
-  const row8 = ensureRow(ui, 'qualityOverrideRow8');
-  setRowContents(row8, appendWithSpaces(
-    createLabel('interaction render scale', '140px'),
-    createNumberInput('interactionRenderScale', 1.0, 0.05, 1.0, 0.05),
-    createNote('interactionRenderScaleNote', 'lower internal resolution while dragging')
-  ));
-
-  ui.usePlaybackOverrideCheck = document.getElementById('usePlaybackOverride');
-  ui.playbackStrideInput = document.getElementById('playbackStride');
-  ui.playbackStrideNote = document.getElementById('playbackStrideNote');
-  ui.playbackMaxVisibleInput = document.getElementById('playbackMaxVisible');
-  ui.playbackMaxVisibleNote = document.getElementById('playbackMaxVisibleNote');
-  ui.playbackRenderScaleInput = document.getElementById('playbackRenderScale');
-  ui.playbackRenderScaleNote = document.getElementById('playbackRenderScaleNote');
-  ui.useInteractionOverrideCheck = document.getElementById('useInteractionOverride');
-  ui.interactionStrideInput = document.getElementById('interactionStride');
-  ui.interactionStrideNote = document.getElementById('interactionStrideNote');
-  ui.interactionMaxVisibleInput = document.getElementById('interactionMaxVisible');
-  ui.interactionMaxVisibleNote = document.getElementById('interactionMaxVisibleNote');
-  ui.interactionRenderScaleInput = document.getElementById('interactionRenderScale');
-  ui.interactionRenderScaleNote = document.getElementById('interactionRenderScaleNote');
+  ui.noBudget = document.getElementById('noBudget');
+  for (const [name, title] of [['interaction','操作中'], ['playback','再生中']]) {
+    const panel = document.createElement('fieldset');
+    const legend = document.createElement('legend');
+    const id = 'use' + name[0].toUpperCase() + name.slice(1) + 'Override';
+    const toggle = ui[id+'Check'] = createCheckbox(id, true);
+    toggle.setAttribute('aria-label', title+'の上書き');
+    legend.append(toggle, title+'の上書き');
+    panel.append(legend);
+    for (const [suffix, text, value] of [['Stride','候補間隔',8], ['MaxVisible','可視点の予算',30000], ['RenderScale','内部倍率',0.5]]) {
+      const key = name+suffix, scale = suffix==='RenderScale';
+      const row = document.createElement('div');
+      row.className = 'row';
+      const label = document.createElement('label');
+      label.htmlFor = key;
+      label.textContent = text;
+      const number = ui[key+'Input'] = createNumberInput(key,value,scale?0.05:1,scale?1:4294967295,scale?'any':1,'8em');
+      const inherit = ui[key+'InputInherit'] = createCheckbox(key+'Inherit');
+      const caption = document.createElement('label');
+      caption.append(inherit,'基本を継承');
+      row.append(label,number,caption);
+      panel.append(row);
+    }
+    document.getElementById('overrides').append(panel);
+  }
 }
-
 
 export { ensureRow, setRowContents, createLabel, createCheckbox, createNumberInput, createNote, appendWithSpaces };

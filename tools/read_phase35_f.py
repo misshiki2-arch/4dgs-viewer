@@ -22,15 +22,23 @@ def difference(actual, reference):
                 histogram=np.bincount(diff.ravel()).tolist(), locationYXC=list(map(int, peak)))
 
 
-def blend(projected, order, w, h):
+def blend(projected, order, w, h, wide=False, *, bounds=None):
     # Float64 full-layer reference from captured projection, not an end-to-end oracle.
     out = np.zeros((h, w, 4))
     for idx in order[::-1]:
         row = projected[idx]
-        x, y, _, _, a, b, c, opacity, red, green, blue = map(float, row[:11])
-        word = int(row.view('<u4')[11])
-        x0, y0 = 16*(word & 63), 16*((word >> 6) & 31)
-        x1, y1 = min(w, 16*((word >> 11) & 63)), min(h, 16*((word >> 17) & 31))
+        if bounds is not None:
+            x,y,a,b,c,opacity,red,green,blue,_ = map(float,row)
+            x0,y0,x1,y1 = bounds[idx]*16
+        else:
+            x, y, _, _, a, b, c, opacity, red, green, blue = map(float, row[:11])
+            word = int(row.view('<u4')[11])
+            if wide:
+                x0,y0,x1,y1=[16*((word>>shift)&255) for shift in (0,8,16,24)]
+            else:
+                x0, y0 = 16*(word & 63), 16*((word >> 6) & 31)
+                x1, y1 = 16*((word >> 11) & 63), 16*((word >> 17) & 31)
+        x1,y1=min(w,x1),min(h,y1)
         dy, dx = np.ogrid[y0:y1, x0:x1]
         dx, dy = dx-x, dy-y
         q = a*dx*dx+2*b*dx*dy+c*dy*dy
@@ -314,14 +322,192 @@ def inspect(root, planned=None, population=None):
     return result
 
 
+def saved_v3(d, filename):
+    """Independent interpretation of a single displayed frame, with no GPU observations."""
+    s, scene = d['state'], d['scene']
+    src, r, q = s['source'], s['render'], s['quality']
+    pose, p = s['pose'], d['presented']
+    conf, active = q['configured'], q['activity']
+    restore = s['restore']
+    image_origin = restore['image'] if restore else None
+    original = image_origin['activity'] if restore else active
+    version = image_origin['schema'] if restore else d['schema']
+    fields = ('stride','maxVisible','renderScale')
+    effective = {k:conf['base'][k] for k in fields}
+    reasons = []
+    valid = version in ('phase35-f-save-v1','phase35-f-save-v2','phase35-f-save-v3')
+    for kind in ('base','interaction','playback'):
+        for field in fields:
+            value = conf[kind][field]
+            if kind!='base' and value=='inherit':
+                continue
+            if field=='renderScale':
+                valid &= type(value) in (int,float) and (.1 if kind=='base' else .05)<=value<=1
+            elif kind!='base' or field!='maxVisible' or value is not None:
+                valid &= type(value) is int and 1<=value<=4294967295
+    if version=='phase35-f-save-v2':
+        effective=dict(stride=1,maxVisible=None,renderScale=1)
+    else:
+        for kind in ('playback','interaction'):
+            if original[kind] and conf[kind+'Enabled']:
+                reasons.append(kind)
+                for field in fields:
+                    v = conf[kind][field]
+                    if v=='inherit':
+                        continue
+                    x = effective[field]
+                    effective[field] = v if x is None else (max if field=='stride' else min)(v,x)
+    effective.update(qualityOverrideActive=bool(reasons),qualityOverrideReasons=reasons,
+                     qualityOverrideReason='+'.join(reasons) or 'none',
+                     playbackActive='playback' in reasons,interactionActive='interaction' in reasons)
+    n, total, stride, budget = src['rows'], src['N'], effective['stride'], effective['maxVisible']
+    k = (n+stride-1)//stride
+    limit = min(k,k if budget is None else budget)
+    scale = effective['renderScale']
+    w, h = (int(scale*x+.5) for x in (1280,720))
+    lens = pose['lens']
+    projection = np.array([1,w,h,0,1,1,1,0,lens['fx']*w/1280,lens['fy']*h/720,
+        lens['cx']*w/1280-.5,lens['cy']*h/720-.5,*np.ravel(pose['view']),*np.eye(4).ravel()],'<f4')
+    bits = np.array(s['projectionWords'],'<u4')
+    full = stride==1 and budget is None
+    stem = f"{d['session']}-scene{scene}-frame{d['write']}-save{d['save']}"
+    geom = dict(formula='cuda-conditional-4d-v1',g=1,h=1)
+    status = 'restored' if restore else 'confirmed' if d['confirmed'] else 'intermediate'
+    owned = (src['scene']==scene==d['device'] and d['readId']==src['readId'] and
+             d['derived']==dict(scene=scene,readId=d['readId'],**geom) and d['slot'] in (0,1) and
+             d['texture']=='native'+str(d['slot']) and p['id']==d['id'] and p['status']==status and
+             p['sequence']>0 and type(d['epoch']) is int and d['epoch']>=0 and
+             all(type(d[key]) is int and d[key]>0 for key in ('id','scene','allocation','write','save','readId')) and
+             type(d['pendingAtPress']) is bool and d['preview']==(active['interaction'] or active['playback']) and
+             not (d['preview'] and d['confirmed']) and not (restore and (d['preview'] or d['confirmed'])))
+    origin = (src['format']=='SPL4 v2' and src['stride']==4*(20+src['dims'][5]) and 0<=n<=total and
+              src['expectedBytes']==128+total*src['stride'] and src['geometry']==geom and
+              src['color']==dict(formula='raw-dc-v1',physical=1+src['dims'][5]//3,retained=1,
+                                 active=[0,0],declared=[0,0],period=None))
+    matches = (valid and origin and effective==q['effectiveConfig'] and
+               (not restore or image_origin['effectiveConfig']==effective) and
+               [r[key] for key in ('n','K','M','maxVisible','stride','budget','renderScale','width','height')]==
+               [n,k,limit,limit,stride,budget,scale,w,h] and r['rowStart']==0 and r['rowRule']=='j * stride' and
+               r['rect']=='lo-hi-xy16' and r['presentation']==[1280,720] and r['filter']=='nearest' and
+               r['method']=='F-v1' and r['background']=='black' and r['sh']==[0,0] and r['prefilter']==0 and
+               r['sigmaScale']==r['scalingModifier']==1 and r['order']=='source prefix / stable positive f32 / reverse all')
+    return dict(schema=d['schema'],rows=n,fullSpecified=full,fullConditions=bool(matches and full),
+                inputComplete=origin and n==total and not src['partial'] and src['bytes']==src['expectedBytes'],
+                settingsMatch=bool(matches),ownerMatch=bool(owned),namesMatch=filename.stem==stem and
+                d['names']=={k:stem+'.'+k for k in ('png','json')},
+                copyMatch=d['copy']==dict(width=w,height=h,pitch=256*((w+63)//64),origin=[0,0,0],topDown=True,alpha='opaque-only'),
+                projectionMatch=bool(projection.shape==(44,) and np.isfinite(projection).all() and
+                    np.array_equal(s['projection'],projection.astype(float)) and np.array_equal(projection,bits.view('<f4'))),
+                timeMatch=0<=s['selected']==p['selected']<=33 and s['effective']==p['effective']==float(np.float32(s['selected']))
+                    and (s['unit'],s['coordinate'],s['divisor'],s['duration'])==('s','dataset',1,33),
+                selected=s['selected'],write=d['write'],readId=d['readId'],version=src['version'],inputName=src['name'],
+                camera=src['camera'],width=w,height=h,confirmed=d['confirmed'],preview=d['preview'],status=status,
+                pendingAtPress=d['pendingAtPress'],K=k,M=limit)
+
+
+def saved_state(record, filename):
+    """Check declared lineage and effective settings without requiring any event files."""
+    if record['schema']=='phase35-f-save-v3':
+        return saved_v3(record,filename)
+    s = record['state']
+    src, r, q = s['source'], s['render'], s['quality']
+    e = q['effectiveConfig']
+    rows, n, stride = src['rows'], src['N'], r['stride']
+    w, h = r['width'], r['height']
+    v2 = record['schema'] == 'phase35-f-save-v2'
+    stem = f"scene{record['scene']}-frame{record['write']}-save{record['save']}"
+    fields = ['stride','maxVisible','renderScale']
+    configured = q['configured']
+    effective = {k:configured['base'][k] for k in fields}
+    if v2:
+        effective = dict(stride=1, maxVisible=rows, renderScale=1)
+    else:
+        for kind in ['interaction','playback']:
+            if e[kind+'Active'] and configured[kind+'Enabled']:
+                override = configured[kind]
+                effective['stride'] = max(effective['stride'],override['stride'])
+                effective['maxVisible'] = min(effective['maxVisible'],max(1,override['maxVisible']))
+                effective['renderScale'] = min(effective['renderScale'],override['renderScale'])
+    full = v2 and s.get('mode') == record.get('mode') == 'full'
+    mode_ok = (full and src.get('base') == 1 and r.get('rect') == 'u8x4' and
+               'budget' in r and r['budget'] is None and r.get('truncation') == 'none' and
+               not e['qualityOverrideActive'] and [w,h] == [1280,720] and
+               not q['interactionOverride']['active'] and not q['playbackOverride']['active']) if v2 else (
+               record['schema']=='phase35-f-save-v1' and s.get('mode','light')=='light' and
+               record.get('mode','light')=='light' and src.get('base',8)==8 and stride>=8 and stride%8==0
+               and 0<w<=640 and 0<h<=360 and 0<r['maxVisible']<=30000)
+    scale = effective['renderScale']
+    params = np.array(s['projection'],dtype='<f4')
+    pose = s['pose']
+    lens = pose['lens']
+    projection = np.array([1,w,h,0,1,1,1,0,lens['fx']*w/1280,lens['fy']*h/720,
+        lens['cx']*w/1280-.5,lens['cy']*h/720-.5,*np.ravel(pose['view']),*np.eye(4).ravel()],'<f4')
+    bits = np.array(s.get('projectionWords', []),dtype='<u4')
+    layout = src['stride']==4*(20+src['dims'][5]) and 0<=rows<=n and src['expectedBytes']==128+n*src['stride']
+    named = filename.stem == stem and record['names']=={k:stem+'.'+k for k in ('png','json')}
+    owners = (src['scene']==record['scene']==record['device'] and record['slot'] in [0,1] and
+              record['texture']=='native'+str(record['slot']) and
+              all(type(record[k]) is int and record[k]>0 for k in ('scene','id','write','save')) and
+              not (record['preview'] and record['confirmed']))
+    if v2 or 'readId' in src:
+        owners = owners and record.get('readId')==src.get('readId') and record['readId']>0 and record['setId']>0
+    return dict(schema=record['schema'], inputComplete=layout and rows==n and not src['partial']
+                and src['bytes']==src['expectedBytes'], rows=rows,fullSpecified=full,
+                fullConditions=bool(full and mode_ok and r['K']==rows and r['stride']==1 and r['maxVisible']==rows),
+                settingsMatch=bool(mode_ok and all(e[k]==r[k]==effective[k] for k in fields) and
+                    [w,h]==[int(scale*1280+.5),int(scale*720+.5)] and r['K']==(rows+stride-1)//stride and
+                    r.get('rowStart',0)==0 and r.get('rowRule','j * stride')=='j * stride' and
+                    r['method']=='F-v1' and r.get('sh',[0,0])==[0,0] and r.get('background','black')=='black'),
+                projectionMatch=bool(params.shape==(44,) and np.isfinite(params).all() and
+                    np.array_equal(params,projection) and (np.array_equal(params,bits.view('<f4')) or
+                    (not v2 and 'projectionWords' not in s))),
+                timeMatch=0<=s['selected']<=33 and s['effective']==float(np.float32(s['selected'])) and
+                    (s['unit'],s['coordinate'],s['divisor'],s['duration'])==('s','dataset',1,33),
+                copyMatch=record['copy']==dict(width=w,height=h,pitch=256*((w+63)//64),
+                    origin=[0,0,0],topDown=True,alpha='opaque-only'),
+                ownerMatch=owners, namesMatch=named, selected=s['selected'],write=record['write'],
+                readId=src.get('readId'),version=src.get('version'),inputName=src['name'],
+                camera=src['camera'], width=w,height=h, confirmed=record['confirmed'], preview=record['preview'])
+
+
+def inspect_pair(json_path, png_path):
+    """Read either half independently. A matched pair does not prove the GPU's internal work."""
+    result = dict(errors={},metadata=None,image=None,paired=None,gpuCoverageProven=False)
+    try:
+        record = json.loads(json_path.read_bytes())
+        result['metadata'] = saved_state(record,json_path)
+    except Exception as error:
+        result['errors']['json'] = str(error)
+    try:
+        with Image.open(png_path) as im:
+            if im.format!='PNG':
+                raise ValueError('expected PNG')
+            im.verify()
+        pixels = image(png_path)
+        h,w = pixels.shape[:2]
+        result['image'] = dict(width=w,height=h,opaque=bool((pixels[:,:,3]==255).all()),
+            nonblack=int(pixels[:,:,:3].any(axis=2).sum()),rgba=hashlib.sha256(pixels.tobytes()).hexdigest())
+    except Exception as error:
+        result['errors']['png'] = str(error)
+    m = result['metadata']
+    if m and result['image']:
+        result['paired'] = bool(m['namesMatch'] and m['ownerMatch'] and m['copyMatch'] and
+            png_path.name == record['names']['png'] and (w,h)==(m['width'],m['height']))
+    return result
+
+
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('originals',type=Path)
     parser.add_argument('result',type=Path)
     parser.add_argument('--planned',type=Path)
     parser.add_argument('--population',type=Path)
+    parser.add_argument('--pair',action='store_true',help='ordinary save stem or either named file')
     args=parser.parse_args()
-    report=inspect(args.originals,json.loads(args.planned.read_bytes()) if args.planned else None,args.population)
+    if args.pair:
+        report=inspect_pair(args.originals.with_suffix('.json'),args.originals.with_suffix('.png'))
+    else:
+        report=inspect(args.originals,json.loads(args.planned.read_bytes()) if args.planned else None,args.population)
     with args.result.open('x') as f:
         json.dump(report,f,ensure_ascii=False,indent=2)
         f.write('\n')

@@ -117,7 +117,7 @@ export function mergeGpuQualityOverrides(baseConfig, overrides = []) {
     }
 
     if (Number.isFinite(ov.maxVisible)) {
-      result.maxVisible = Math.min(result.maxVisible, ov.maxVisible);
+      result.maxVisible = Math.min(result.maxVisible ?? Infinity, ov.maxVisible);
     }
 
     if (Number.isFinite(ov.renderScale)) {
@@ -154,4 +154,14 @@ export function buildEffectiveGpuQualityConfig({
     playbackOverride,
     effectiveConfig: effective
   };
+}
+
+// A disabled override says nothing about whether a gesture is in progress.
+export function effectiveQuality(configured, interaction, playback) {
+  const activity = {interaction, playback};
+  const constraints = ['playback','interaction'].map(reason => ({
+    ...configured[reason], reason, active: configured[reason+'Enabled'] && activity[reason]
+  }));
+  const effectiveConfig = mergeGpuQualityOverrides(configured.base, constraints);
+  return {configured, activity, effectiveConfig};
 }

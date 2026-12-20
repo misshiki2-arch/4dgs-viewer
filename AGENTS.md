@@ -20,9 +20,9 @@ criteria for reconsidering LOD, streaming and compression.
 ## Viewer phase responsibilities
 
 - Step127 and revised Phase 3 completed on 2026-12-11 JST within the accepted reference scope, including documentation review, user research Git, remote verification and progress reporting. See the [current state and closure record](docs/phase3_current_state.md#step127-migration-reassessment).
-- Phase 3.5 owns the redesign needed for usable ordinary rendering, operation, playback and same-generation saving within the declared device, data and quality scope. The [Phase 3.5 plan](docs/phase3_5_webgpu_redesign_plan.md) owns the approved policy. See the [Phase 3.5 status](docs/phase3_current_state.md#phase35-validation-status) for the accepted scope of each Step and the [remaining decisions](docs/phase3_current_state.md#phase35-remaining).
+- Phase 3.5 owns the redesign needed for usable ordinary rendering, operation, playback and same-generation saving within the declared device, data and quality scope. The [Phase 3.5 plan](docs/phase3_5_webgpu_redesign_plan.md) owns the approved policy. See the [Phase 3.5 status](docs/phase3_current_state.md#phase35-validation-status) for the accepted scope of Steps 1 and 2 and the [Step 3 acceptance and remaining work](docs/phase3_current_state.md#phase35-step3-acceptance).
 - For device work, use the [Viewer validation design](docs/viewer_real_device_validation.md) and the applicable Phase settings and execution authorization. See [GOV-ROLE-05](../4dgs-development-governance/00_GOVERNANCE_AND_ROLE_BOUNDARIES_JA.md#gov-role-05).
-- Phase 4 addresses demonstrated needs for additional performance, efficiency or scale. Phase 5 needs only the scale required by its input. Classify GPU work by its purpose and apply the existing quality, approximation-error, resource and necessity criteria to additional optimizations.
+- Phase 3.5 includes any capacity changes or partitioning needed for the supported inputs and settings, including adopted B's full population. Phase 4 addresses further needs for speed, efficiency or scale demonstrated by measurement. Phase 5 needs only the scale required by its input. Classify GPU work by its purpose and apply the existing quality, approximation-error, resource and necessity criteria to additional optimizations.
 - Viewer Phase 5 **Scientific Visualization（科学可視化）** is a user-approved future planning scope for displaying and querying directly converted SPH data in free-viewpoint and time-series use. Its policy and evaluation boundary are owned by [the Phase 5 design section](docs/phase4_and_later_scalability_design.md#viewer-phase5-scientific-visualization).
 - This planning approval starts no implementation or Step and changes none of the adopted Step acceptance scopes. Converter research and acceptance follow their own plan; Viewer phase order is not a prerequisite for them. Viewer Phase 5 is distinct from direct conversion itself and from Corrected's Phase 5.
 
@@ -79,8 +79,28 @@ loads ordinary F from `build/viewer` only with an empty query and fragment.
 Implement1's reference page, legacy routes and evaluation hooks have been retired.
 Use the recorded versions for reproduction. After the standard-entry checks
 on 2026-12-19 JST, the user [accepted Step 2 functionality](docs/phase3_current_state.md#phase35-step2-acceptance)
-on 2026-12-20 JST within the documented limits. Step 2 closeout and the user's
-final Phase 3.5 decision remain pending.
+on 2026-12-20 JST within the documented limits. [Step 2 closed](docs/phase3_current_state.md#phase35-step2-completion)
+after documentation review, user Git, remote verification and progress reporting.
+
+[Step 3 Implement2](docs/phase3_current_state.md#phase35-step3-implement2)
+passed [implementation and offline review](../reports/webgpu-4dgs-viewer/phase35/step3/step3-implement2/step3-implement2-advisor-result-review.md)
+under [Design2](../reports/webgpu-4dgs-viewer/phase35/step3/step3-design2/step3-design2-advisor-result-review.md).
+Ordinary F reads B once and shares source and derived rows. Integer stride,
+visible budget and scale are independent. Motion and playback overrides
+also apply to a full-population base. When both end, the viewer draws the
+latest view and time at base quality. It saves the displayed generation
+in v3 and restores compatible F v1/v2 saves.
+
+[Validation1](docs/phase3_current_state.md#phase35-step3-validation1) covered
+Implement1 plus Fix1 only. Its four full and one lightweight save pairs
+belong to the earlier two-mode build. Following [Validation2 and Validation3](docs/viewer_real_device_validation.md#viewer-step3-full),
+the user [accepted revised Step 3 functionality](docs/phase3_current_state.md#phase35-step3-acceptance)
+on 2026-12-20 JST for adopted B on the research workstation. No runs remain.
+Documentation review, Git closeout and Phase 3.5 acceptance are pending.
+[Step 4](docs/phase3_5_webgpu_redesign_plan.md#phase35-steps) inherits the shared path
+for known inputs and additional controls. Its scope is approved. Detailed
+design and implementation have yet to start. No new device run is authorized.
+The general freeze remains outside authorized work.
 
 Apply the [Viewer lifecycle](docs/viewer_phase_lifecycle_design.md#viewer-lifetimes)
 and [revised Step 2 policy](docs/phase3_5_webgpu_redesign_plan.md#phase35-cleanup).
@@ -89,8 +109,10 @@ the displayed generation and its save, attribution and licenses. Keep a
 one-time read of interaction information separate from steady-state production
 readback-none. Preserve the corresponding builds, evidence and readers for
 legacy reproduction. The old renderer, full/manual/continuous profiles,
-WebGL2, SH2, staging layout and diagnostic UI have no standing deployment
-or regression requirement. Trace the current need for each shared dependency.
+WebGL2, staging layout and diagnostic UI have no standing deployment
+or regression requirement. Step 4 inherits the [known color conventions](docs/phase3_5_webgpu_redesign_plan.md#phase35-profiles),
+including legacy GPU SH2, independently of the retired renderer.
+Trace the current need for each shared dependency.
 For the [migration checks](docs/viewer_real_device_validation.md#viewer-step2-migration),
 the advisor issued separate authorizations after preparation review. Both were used and closed.
 Implementation and real-device execution require their own authorization.

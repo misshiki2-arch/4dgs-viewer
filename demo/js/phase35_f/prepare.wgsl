@@ -1,6 +1,6 @@
 struct Particle { pos:vec4f, left:vec4f, right:vec4f, scales:vec4f, dcTime:vec4f, source:vec4u }
-@group(0) @binding(0) var<storage,read> bank:array<Particle>;
-@group(0) @binding(1) var<storage,read_write> coeff:array<vec4u>;
+@group(0) @binding(0) var<storage,read> mother:array<Particle>;
+@group(0) @binding(1) var<storage,read_write> derived:array<vec4f>;
 @group(0) @binding(2) var<uniform> window:vec4u;
 fn rotation4dRowsCudaGlm(qLRaw: vec4f, qRRaw: vec4f) -> mat4x4f {
   let qL = qLRaw / max(length(qLRaw), 1e-6);
@@ -64,7 +64,8 @@ fn cudaConditional4dCovariance(
     scaleXYZ.z * scaleXYZ.z,
     scaleT * scaleT
   );
-  let covT = max(sigma4Component(scaleSq, col3, col3), 1e-8);
+  let variance = sigma4Component(scaleSq, col3, col3);
+  let covT = max(variance, 1e-8);
   let spatialTemporal = vec3f(
     sigma4Component(scaleSq, col0, col3),
     sigma4Component(scaleSq, col1, col3),
@@ -72,7 +73,7 @@ fn cudaConditional4dCovariance(
   );
   // The next three products square the space/time cross terms.
   if(any(abs(spatialTemporal)>vec3f(0x1.fffffep+63))){
-    return CudaConditional4dCovariance(vec3f(),vec3f(),vec4f());
+    return CudaConditional4dCovariance(vec3f(),vec3f(),vec4f(0,0,0,-1));
   }
   let invCovT = 1.0 / covT;
   let sigma00 = sigma4Component(scaleSq, col0, col0);
@@ -92,7 +93,7 @@ fn cudaConditional4dCovariance(
       sigma12 - spatialTemporal.y * spatialTemporal.z * invCovT,
       sigma22 - spatialTemporal.z * spatialTemporal.z * invCovT
     ),
-    vec4f(spatialTemporal, covT)
+    vec4f(spatialTemporal, variance)
   );
 }
 
@@ -100,18 +101,17 @@ fn cudaConditional4dCovariance(
 @compute @workgroup_size(256)
 fn prepare(@builtin(global_invocation_id) id:vec3u){
  if(id.x>=window.y){return;}
- let p=bank[id.x]; let i=window.x+id.x; let k=i*6u;
- if(p.source.z==0u){coeff[k+5u]=vec4u(0u,0u,p.source.x,0u);return;}
- let sc=max(p.scales,vec4f(1e-6));
+ let i=window.x+id.x; let p=mother[i]; let k=i*3u;
+ derived[k+2u]=vec4f(0,0,0,-1);
+ if(p.source.z==0u){return;}
+ let g=bitcast<f32>(window.z);let h=bitcast<f32>(window.w);
+ let sc=max(p.scales*vec4f(g,g,g,g*h),vec4f(1e-6));
  let c=cudaConditional4dCovariance(sc.xyz,sc.w,p.left,p.right);
- if(c.temporalCouplingAndVariance.w==0){coeff[k+5u]=vec4u(0u,0u,p.source.x,0u);return;}
+ if(!(c.temporalCouplingAndVariance.w>=0.0)){return;}
  var alpha=0.0;
  if(p.pos.w < -88.0){let x=exp(p.pos.w);alpha=x/(1.0+x);}
  else {alpha=1.0/(1.0+exp(-p.pos.w));}
- coeff[k]=bitcast<vec4u>(vec4f(p.pos.xyz,alpha));
- coeff[k+1u]=bitcast<vec4u>(c.temporalCouplingAndVariance);
- coeff[k+2u]=bitcast<vec4u>(vec4f(c.spatial0.x,c.spatial1.x,c.spatial1.z,bitcast<f32>(p.source.y)));
- coeff[k+3u]=bitcast<vec4u>(vec4f(c.spatial0.yz,c.spatial1.y,p.dcTime.w));
- coeff[k+4u]=bitcast<vec4u>(vec4f(p.dcTime.xyz,sc.w));
- coeff[k+5u]=vec4u(bitcast<vec2u>(sc.xy),p.source.x,1u);
+ derived[k]=c.temporalCouplingAndVariance;
+ derived[k+1u]=vec4f(c.spatial0.x,c.spatial1.x,c.spatial1.z,bitcast<f32>(p.source.y));
+ derived[k+2u]=vec4f(c.spatial0.yz,c.spatial1.y,alpha);
 }

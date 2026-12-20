@@ -88,4 +88,28 @@
 
 **訂正後の到達点。** 2026-12-19 JST、[標準入口の実機確認](../viewer_real_device_validation.md#viewer-step2-migration)では旧画面や詳細観測を配信に戻さず、Validation1で通常保存3対と旧V28保存の復元、Validation2で計時なしの本人操作と通常保存1対を確認した。両系列とも追加ページ通知だけで取得を止めず、元の対象で受領し、専用資源を解放した。照合は取得後に行い、支援・reader・旧入力と原本は再現用に保全した。通常起動はこれらの支援に依存しない。
 
-[2026-12-20 JSTのStep2機能受入れ](../phase3_current_state.md#phase35-step2-acceptance)は今回の設定・利用範囲に限る。模擬注入した障害の実機発生や、他の移行での再発防止まで実証したとは扱わない。旧版を再現する必要だけで現役配信・保守を復活させない。[Phase最終判断の残事項](../phase3_current_state.md#phase35-remaining)は現在地にまとめる。
+[2026-12-20 JSTのStep2機能受入れ](../phase3_current_state.md#phase35-step2-acceptance)は今回の設定・利用範囲に限る。模擬注入した障害の実機発生や、他の移行での再発防止まで実証したとは扱わない。旧版を再現する必要だけで現役配信・保守を復活させない。[Step2完了](../phase3_current_state.md#phase35-step2-completion)後に見直した機能の範囲は次項に示す。
+
+<a id="p35-full-inheritance"></a>
+## F01・F02・F05・F09／E9　旧版を保全して全点機能の継承先を欠いた
+
+**何を見落としたか。** [Step126](../../../reports/webgpu-4dgs-viewer/phase3/step126/step126-docsync2/step126-docsync2-user-functional-acceptance.md)では、採用Bの全点を手動で表示し、視点・時刻を変えて同じ世代を保存できた。[Step2 Design2](../../../reports/webgpu-4dgs-viewer/phase35/step2/step2-design2/step2-design2-advisor-overall-policy.md#L20)で旧rendererの現役維持を終えた際、相談役はStep1の軽量条件をPhase全体に広げ、旧版の再現先を確保した一方で、標準Fでこの機能を使う道筋を将来拡張へ送った。旧手段の維持を見直した後も、利用機能の引継ぎ先が抜けた。
+
+**判断を変えた根拠。** [Investigation7](../../../reports/webgpu-4dgs-viewer/phase35/step1/step1-investigation7/step1-investigation7-advisor-result-review.md#L43)は、抽出済みの母列と固定容量のままでは全行を扱えず、配置や発行を変える必要があることを示した。物理GPUのメモリ不足を実測した事実はない。原因は相談役が要件の分類とレビューで利用機能の継承先を見落としたことにあり、SEの実装失敗とは扱わない。容量の制約だけから全点機能をPhase 4へ送る判断は導けない。全点保存の成立と高速連続再生の達成は別に判断できる。[Step2の完了時の概算](../../../reports/webgpu-4dgs-viewer/phase35/step2/step2-completion1/step2-completion-report.md#L44)から残作業を最終承認だけと判断しない。
+
+**既存レビューでの訂正。** [見直し案](../../../reports/webgpu-4dgs-viewer/phase35/phase35-full-population-design1/phase35-full-population-design1-advisor-policy.md#L82)と[本人承認](../../../reports/webgpu-4dgs-viewer/phase35/step3/step3-docsync1/step3-docsync1-user-approval.md)に従い、[Step3](../phase3_5_webgpu_redesign_plan.md#phase35-step3)で新しい通常経路へ継承する。F01では研究者が引き続き使う操作と保存を起点にする。F02／E9では退役する処理・旧版再現先と、その操作を新経路のどこで行うかを対応付ける。F05では正式設計と各入口の案内を揃え、F09では完了したStep1・2と当時未実装だった全点機能を区別する。[Viewerの設計・結果レビュー](viewer-rules-ja.md#viewer-design-review)で扱い、通常処理に監査や停止条件を足さない。[統合後の結果](#p35-integration)で採用Bの機能受入れと残る入力別の対応を区別する。
+
+<a id="p35-integration"></a>
+## F01・F02・F03・F05・F09／E8・E9　別モードと機能表では確認できなかったこと
+
+**全点の表示と通常操作。** 相談役は[全点手動の方針](../../../reports/webgpu-4dgs-viewer/phase35/phase35-full-population-design1/phase35-full-population-design1-advisor-policy.md)で、別モードで表示・保存できればGUIと一時軽量化も引き継げると見込んだ。Implement1＋Fix1の[Validation1原報](../../../reports/webgpu-4dgs-viewer/phase35/step3/step3-prepare-validation1/step3-validation1-report.md)・[結果レビュー](../../../reports/webgpu-4dgs-viewer/phase35/step3/step3-prepare-validation1/step3-validation1-advisor-result-review.md)で全点4対＋軽量1対を確認したが、[当時の全点専用モード](../../../reports/webgpu-4dgs-viewer/phase35/step3/step3-implement1/step3-implement1-report.md#L14-L20)では品質欄と一時上書きが無効だった。F01・F02／E8では初期像、操作中心・軸、操作後の像を区別し、E9では再生中のドラッグ、終了順、保存中の次提示を追う。全点を基本にしたまま、最後の姿勢と時刻へ誰が戻すか。これを[主計画§8](../phase3_5_webgpu_redesign_plan.md#phase35-step3)と[確認方針](../viewer_real_device_validation.md#viewer-step3-full)に反映した。
+
+**割当と構成の成立性。** 相談役は[前案の63項目](../../../reports/webgpu-4dgs-viewer/phase35/phase35-function-inheritance-design1/phase35-function-inheritance-design1-feature-matrix.md)をStepに割り当てた時点で、設定変更時の再読込み、増える領域、使用中の面や保存元の交換まで設計できたと扱った。[SE1](../../../reports/webgpu-4dgs-viewer/phase35/phase35-architecture-design1/phase35-architecture-design1-se1-report.md)・[SE2](../../../reports/webgpu-4dgs-viewer/phase35/phase35-architecture-design1/phase35-architecture-design1-se2-report.md)を受け、[本人承認](../../../reports/webgpu-4dgs-viewer/phase35/step3/step3-docsync2/step3-docsync2-user-approval.md)の下で[容量・寿命](../phase3_5_webgpu_redesign_plan.md#phase35-capacity)と[入力・色の規約](../phase3_5_webgpu_redesign_plan.md#phase35-profiles)から担当を決め直した。Stride・尺度・入力が変わると、何を再利用し、どの仕事の後にどの領域を解放するか。旧上書き上限0を発動時1と解釈し、基本継承と分けたか。
+
+両例の原因は相談役自身の全体判断・レビュー不足にある。共通正本やSEの担当判断に帰さない。F03では不足を新たな承認・監査・停止条件で埋めず、F05では入口と設計、F09では[当時の実機実績](../phase3_current_state.md#phase35-step3-validation1)と[完了条件](../phase3_5_webgpu_redesign_plan.md#phase35-completion)を対照する。
+
+**現在の到達点。** [改訂Step3 Implement2](../phase3_current_state.md#phase35-step3-implement2)では入力を一度読み、共有資源で全点を含む基本設定、操作／再生の上書きと最新状態への復帰、提示世代のv3保存と旧v1/v2復元をつないだ。[実装・オフライン回帰の相談役レビュー](../../../reports/webgpu-4dgs-viewer/phase35/step3/step3-implement2/step3-implement2-advisor-result-review.md)は通過した。
+
+[Validation2](../phase3_current_state.md#phase35-step3-validation2)では、通常操作を画像判定や受領完了で止めず、上書きの両終了順、保存中の次操作、場面交換、旧v1/v2とv3の復元を原本から照合した。[Validation3](../phase3_current_state.md#phase35-step3-validation3)では本人の良好な操作感と全点の確定像1対を確認した。全点高FPSや軽量化の要否はこの保存から判断しない。
+
+[改訂Step3の機能受入れ](../phase3_current_state.md#phase35-step3-acceptance)は採用B・指定研究席の範囲。[Step4](../phase3_5_webgpu_redesign_plan.md#phase35-steps)には既知入力の意味、表示条件、容量・交換と通常利用が残る。[取得と判定の分離](#p35-evidence)と[操作・回収の依存](#p35-dependencies)を引き継ぎ、旧版の実績や機能表の割当だけで成立としない。

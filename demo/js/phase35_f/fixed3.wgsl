@@ -45,8 +45,9 @@ fn main( @builtin( global_invocation_id ) globalId : vec3<u32>,
 	// code
 
 	// flow -> radix_sortIndirectArgs
-	nodeUniform0.value[ 0u ] = max( ( ( min( nodeUniform1.value[ 0u ], 30000u ) + 2047u ) / 2048u ), 1u );
+	nodeUniform0.value[ 0u ] = max( ( ( min( nodeUniform1.value[ 0u ], nodeUniform1.value[ 1u ] ) + 2047u ) / 2048u ), 1u );
 	nodeUniform0.value[ 1u ] = 1u;
 	nodeUniform0.value[ 2u ] = 1u;
+	nodeUniform0.value[ 3u ] = 0u;
 
 }

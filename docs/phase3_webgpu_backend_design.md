@@ -2,7 +2,7 @@
 
 # Phase 3 WebGPU Backend Design
 
-> Step127 and revised Phase 3 completed on 2026-12-11 JST within the accepted reference scope, including documentation review, user research Git, remote verification and progress reporting. Ordinary operation and playback remained unresolved in that reference version. [Completion record and scope](phase3_current_state.md#step127-closure-conditions)
+> Phase 3 originally targeted practical WebGPU use. Step127 and revised Phase 3 completed on 2026-12-11 JST within the accepted reference scope, including documentation review, user research Git, remote verification and progress reporting. Ordinary operation and playback remained unresolved in that reference version. [Completion record and scope](phase3_current_state.md#step127-closure-conditions)
 
 Date: 2026-06-09
 
@@ -86,20 +86,27 @@ the verified constraints and cause analysis. The finite manual scope and Step127
 evidence apply to their recorded versions and conditions. Acceptance and
 completion are recorded in [CURRENT_STATE §29](phase3_current_state.md#step127-closure-conditions).
 
-[Phase 3.5](phase3_5_webgpu_redesign_plan.md) owns the new ordinary path. The user
-[accepted Step 1](phase3_current_state.md#phase35-accepted) at the development entry within its device, data and quality limits.
-Step 1 closeout is complete. [Step 2 Implement2](phase3_current_state.md#phase35-step2)
-passed implementation and offline review. The plain standard page starts only WebGPU F with the pinned Radix sorting code.
-Under the [Step 2 policy](phase3_5_webgpu_redesign_plan.md#phase35-cleanup),
-Implement2 retired the legacy renderer, reference page and dedicated regression tests.
-The Step125 source links below point to the preserved Phase 3 checkout.
-After the 2026-12-19 JST device checks the user [accepted Step 2 functionality within scope](phase3_current_state.md#phase35-step2-acceptance) on 2026-12-20 JST. [Step 2 closeout and the Phase 3.5 decision](phase3_current_state.md#phase35-remaining) remain pending.
+[Phase 3.5](phase3_5_webgpu_redesign_plan.md) owns the new ordinary path.
+[Step 1](phase3_current_state.md#phase35-accepted) and [Step 2](phase3_current_state.md#phase35-step2-completion) closed within their tested limits.
+The standard viewer uses WebGPU F and pinned Radix components.
+[Step 3 Validation1](phase3_current_state.md#phase35-step3-validation1)
+covered the earlier two-mode build on B, including manual full-population
+use and same-generation saving at 1280×720.
+[Revised Step 3 Implement2](phase3_current_state.md#phase35-step3-implement2)
+passed implementation and offline review. It shares source and derived rows
+across settings, applies motion and playback overrides, saves the displayed
+generation in v3 and restores compatible F v1/v2 saves. After device validation
+and user testing, the user [accepted revised Step 3 functionality](phase3_current_state.md#phase35-step3-acceptance)
+for adopted B on the research workstation on 2026-12-20 JST. Phase 3.5 remains open.
+[Step 4](phase3_5_webgpu_redesign_plan.md#phase35-steps) input adapters and additional display settings
+are in the approved scope. Detailed design and implementation have yet to start.
+The retired renderer and profiles remain historical. Step125 links below point to the preserved checkout.
 
 A full-population claim needs evidence of coverage, global ordering and
 composition under the stated semantics. CUDA equivalence belongs to the
 specific comparison. F blends all layers and assesses compatibility with
-the old cutoff separately. Phase 4 addresses demonstrated scale or quality
-needs. See the [Phase roles](viewer_phase_lifecycle_design.md#viewer-phases).
+the old cutoff separately. Capacity or partitioning needed for this workflow belongs to Phase 3.5.
+[Phase 4](viewer_phase_lifecycle_design.md#viewer-phases) addresses further needs demonstrated by measurement.
 
 #### 1.1 Migration purpose and Phase 3/4 boundary — approved revision, 2026-12-04 JST
 

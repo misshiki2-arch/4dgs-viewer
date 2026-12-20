@@ -72,20 +72,22 @@ image-to-3D生成は、Viewerのscalability責務とは別である。
 <a id="viewer-phase-boundary"></a>
 ## 3. 最重要のPhase境界
 
-Step127と範囲変更後のPhase 3は、採用条件のWebGPU描画・有限な手動操作・同世代保存、通常経路の制約・原因分析を参照成果として2026-12-11 JSTに完了した。Phase 3では通常操作・連続再生の実用性が未達だった。 [現在地§29](phase3_current_state.md#step127-migration-reassessment)
+Phase 3の原目的は実用的なWebGPU Viewerだった。Step127と範囲変更後のPhase 3は、採用条件のWebGPU描画・有限な手動操作・同世代保存、通常経路の制約・原因分析を参照成果として2026-12-11 JSTに完了した。Phase 3では通常操作・連続再生の実用性が未達だった。 [現在地§29](phase3_current_state.md#step127-migration-reassessment)
 
-[Phase 3.5](phase3_5_webgpu_redesign_plan.md)は、入力・scene資源から提示・保存まで通常経路を再設計し、事前に定める機器・データ規模・品質の対応範囲で利用可能な基盤を成立させる。品質を調整しても通常利用を妨げる主要な構造問題はPhase 3.5で検証・是正する。
+[Phase 3.5](phase3_5_webgpu_redesign_plan.md)は、入力・scene資源から提示・保存まで通常経路を再設計し、事前に定める機器・データ規模・品質の対応範囲で利用可能な基盤を成立させる。既知入力の表示、全点を含む設定、操作・再生・停止、同世代保存・復元を担う。品質を調整しても通常利用を妨げる主要な構造問題はPhase 3.5で検証・是正する。
 
 [Phase 3.5 Step1](phase3_current_state.md#phase35-accepted)は2026-12-18 JSTに採用B・研究席・指定品質の範囲で本人受入れと完了処理を終えた。開発入口の通常Fは真の4D評価・固定版Radix下位処理・固定混合を使う。§9の外部候補、未採用表記や旧bitonic・tile構成との比較は各調査時点のもの。
 
-[Step2の改訂方針](phase3_5_webgpu_redesign_plan.md#phase35-cleanup)に従い、Implement2で標準入口を通常Fに一本化し、旧参照画面・旧描画器とその専用UI・専用試験を現役から外した。旧版の再現手段を保全し、2026-12-19 JSTの移行後実機確認・本人確認と通常保存の照合を経て、[2026-12-20 JSTに本人がStep2の機能を受け入れた](phase3_current_state.md#phase35-step2-acceptance)。[Step2の完了処理とPhase 3.5の最終判断](phase3_current_state.md#phase35-remaining)は残る。規模拡張やPhase 5の開始は別途判断する。
+[Step2の改訂方針](phase3_5_webgpu_redesign_plan.md#phase35-cleanup)に従い、Implement2で標準入口を通常Fに一本化し、旧参照画面・旧描画器とその専用UI・専用試験を現役から外した。旧版の再現手段を保全し、2026-12-19 JSTの移行後実機確認・本人確認と通常保存の照合を経て、[2026-12-20 JSTに本人がStep2の機能を受け入れた](phase3_current_state.md#phase35-step2-acceptance)。同日、[研究Git・実remote確認・進捗反映まで完了した](phase3_current_state.md#phase35-step2-completion)。
 
-Phase 4は必要な規模・品質での不足がある場合に対象を絞る。追加高速化、LoD、streaming、out-of-core、圧縮等から目的に必要な手段を選び、近似内容と誤差・資源・速度を評価する。目的を満たせば不要な候補は実施しない。[Phase 3.5の通常品質と評価](phase3_5_webgpu_redesign_plan.md#phase35-evaluation)は出発点であり、現容量や寸法を将来上限として固定しない。
+[Step3 Validation1](phase3_current_state.md#phase35-step3-validation1)の全点手動描画・原寸1280×720保存と軽量への往復は旧二モード版に限る。[改訂Step3 Implement2](phase3_current_state.md#phase35-step3-implement2)は採用Bを一度読み、共有母列・派生列で任意設定、全点基本設定での一時軽量化と復帰、提示世代のv3保存と旧v1/v2復元を実装した。実機での客観評価と本人確認を経て、[本人が2026-12-20 JSTに採用B・指定研究席の範囲で機能を受け入れた](phase3_current_state.md#phase35-step3-acceptance)。Phase 3.5全体は未完了。[Step4](phase3_5_webgpu_redesign_plan.md#phase35-profiles)の既知入力・camera・追加の色と形状条件・GUIは方針承認済みで、詳細設計・実装は未着手。静的3D、時間付き非回転3D、旧GPU SH2、旧CPU空間色・条件付き時間色の継承と、そのために必要な容量・配置・分割はPhase 3.5で扱う。
+
+Phase 4はこの基盤でさらに性能や入力規模・品質を高める必要が実測で示された場合に対象を絞る。追加高速化、LoD、streaming、out-of-core、圧縮等から目的に必要な手段を選び、近似内容と誤差・資源・速度を評価する。目的を満たせば不要な候補は実施しない。[Phase 3.5の完了条件](phase3_5_webgpu_redesign_plan.md#phase35-completion)は出発点であり、現容量や寸法を将来上限として固定しない。
 
 **規模を広げるときの基準。** [起動・待ち・規模の調査](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-investigation7/step1-investigation7-report.md#L127)では、正式再生の最大可視6,674件と、実GPUで30,001件から30,000件を採用した境界試料を区別した。常時3万件・高被覆での性能は未実証。時間評価・投影の候補数、採用数と重なり、解像度、単一bindingがどの程度制約するかを必要な入力・品質に沿って判断する。
 
-- 現行は常駐母列（基本設定はstride 8で406,113件）、上限30,000の配列・shader、固定面寸法を使う。stride 1、より大きな入力・上限・解像度への拡張はUIだけでは実現できない。母列、容量と発行、面・保存寸法、device limitを一体で見直し、分割時も元行順の選別・大域深度順・合成を保つ。
-- [論理量の算式](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-investigation7/step1-investigation7-report.md#L155)で現行の定常GPU資源は64,300,888 B。採用Bを同配置で全行化する仮定では係数だけで311,894,496 Bとなり、V24で確認した単一storage binding 128 MiB・単一buffer 256 MiBを超える。実VRAM消費、未測定の速度、out-of-coreの必然性までは導けない。
+- Step2完了版はstride 8以上、常駐母列406,113件（採用B）、上限30,000、原寸最大640×360だった。[当時計算](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-investigation7/step1-investigation7-report.md#L155)の64,300,888 Bはこの軽量条件の定常論理量。全行分の係数311,894,496 BはV24のdevice条件を超える。改訂Step3では初期の軽量設定でも全行を共有し、ヘッダーから最大設定に必要なlimitを要求する。
+- [改訂Step3の容量](phase3_5_webgpu_redesign_plan.md#phase35-capacity)は採用Bの初期軽量493,155,808 B、全点原寸705,157,680 BのGPU論理量。母列初期転送は311,894,496 B。設定変更時の再読取りをなくす一方、旧軽量より初期転送・保持量が増え、拡大した領域は縮小後も再利用する。[V2](phase3_current_state.md#phase35-step3-validation2)で実際に容量を拡大して利用できたが、低メモリ化や起動高速化は結論できない。単一binding、総割当、実VRAM、実時間を分ける。分割しても全体の採用・深度順とF合成を保つ。単一列の制限から直ちにout-of-coreの必要性は導けない。
 
 [三つの境界](phase3_5_webgpu_redesign_plan.md#phase35-three-boundaries)は時刻評価と3D断面、描画番号と入力版・時点・元レコード、表示面と実表示状態を結ぶ。採用Bの元行から物理粒子IDを推定しない。SPH物理量の妥当性は未検証で、Phase 5の属性表示・照会は未実装である。LoD・streaming等は必要性に応じて判断する。
 
@@ -95,7 +97,7 @@ Phase 4は必要な規模・品質での不足がある場合に対象を絞る�
 本節制定時のproduction resident worksetは一つの連続rangeを選択し、device capacityを
 超えるrecordを明示的なnon-resident recordとして扱っていた。そのbounded ownershipだけでは
 scene全体を処理したことにならないため、以下のexact gateを設けた。
-現在は[Step125](phase3_current_state.md#step125-fixed-full-scope)の採用B固定全点と
+Phase 3の記録では[Step125](phase3_current_state.md#step125-fixed-full-scope)の採用B固定全点と
 [Step126](phase3_current_state.md#step126-full-manual-scope)の有限な手動操作・同世代保存で、
 各採用条件の全点処理・CUDA比較が成立している。これは任意入力・全時刻・全deviceへの保証ではない。
 
@@ -106,7 +108,7 @@ scene全体を処理したことにならないため、以下のexact gateを�
 
 exact chunkingは全点の正しさを成立させるための方式であり、近似LODとは受入条件が異なる。
 device limitを越えるsceneで全点の正しさを主張する場合は、対象経路で上記gateを満たす。
-採用条件のPhase 3参照成果と今回の終了条件は[現在地§29](phase3_current_state.md#step127-closure-conditions)に従う。
+採用条件のPhase 3参照成果と同Phaseの終了条件は[現在地§29](phase3_current_state.md#step127-closure-conditions)に従う。
 
 **合成の正しさ。** 各chunkを独立に最終画像へ合成するとchunkをまたぐ深度順が失われ得る。採用した数値方式の大域順序と合成を成立させる。次はPhase 3のCUDA互換を主張する場合の具体例である。
 
@@ -118,7 +120,7 @@ device limitを越えるsceneで全点の正しさを主張する場合は、対
 silent omission、chunk単位の不正な合成、fixed resident rangeだけによる
 full-scene完了宣言は禁止する。
 
-全点の根拠が必要なのは正確な全点表示・保存を主張する場合である。操作・再生中はPhase 2由来の点数制限・間引き・解像度調整を利用でき、表示・保存には実効条件を付ける。
+Step3の全点条件では全母集団の処理を示し、時間・投影・画素寄与に基づく正当な除外と予算による欠落を区別する。軽量条件では点数制限・間引き・解像度調整を使える。改訂Step3では全点の基本設定も保持し、有効な操作・再生上書きの間だけ一時調整する。表示・保存に実効条件を結び付け、終了後は最新状態を基本設定で描く。
 旧全点経路の数値・保存契約は当時版で再現する。現行Fの全層混合と旧CUDAの寄与前打切りへの互換性を分け、旧全点rendererの常設や全方式のCUDA同値を要求しない。
 
 ### 3.2 Phase 4のapproximate scalability

@@ -14,6 +14,6 @@ fn convert(@builtin(global_invocation_id) id:vec3u){
 
 @fragment fn present(@builtin(position) pos:vec4f)->@location(0) vec4f{
   let size=frame[11].xy;
-  let xy=min(vec2u(pos.xy*vec2f(size)/vec2f(1280,720)),size-1u);
+  let xy=min(vec2u(pos.xy*vec2f(size)/vec2f(frame[14].xy)),size-1u);
   return vec4f(textureLoad(image,xy,0).rgb,1);
 }

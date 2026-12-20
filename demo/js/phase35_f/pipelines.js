@@ -1,8 +1,8 @@
 import {radix} from './radix.js';
 
 export const slots={
-  prepare:['bank','coeff','window'],
-  project:['frame','coeff','projected','rawKeys'],
+  prepare:['mother','derived','window'],
+  project:['frame','mother','derived','projected','rawKeys'],
   admit:['frame','radix_compactCount','admitted','args'],
   blend:['frame','admitted','values','projected'],
   convert:['frame','mid','native'],present:['frame','native'],
@@ -11,8 +11,8 @@ export const slots={
   chooseDepth:[null,null,null,'bins','cursor']
 };
 
-export async function shader(file){
-  const response=await fetch(new URL('./'+file+'.wgsl',import.meta.url),{mode:'same-origin'});
+export async function shader(file,signal){
+  const response=await fetch(new URL('./'+file+'.wgsl',import.meta.url),{mode:'same-origin',signal});
   if(!response.ok)throw Error(file+' shader '+response.status);
   return response.text();
 }

@@ -43,7 +43,7 @@ for(const spec of refused){
   assert.equal(new URL(link.href,page).href,page.href);
 }
 const [save,camera]=process.argv.slice(2);
-const state=JSON.parse(await readFile(save)).state;
+const record=JSON.parse(await readFile(save)),{state}=record;
 const {cameraInput}=await import(new URL('./js/phase35_f/camera.js',page));
 const {restoredSettings,selection}=await import(new URL('./js/phase35_f/selection.js',page));
 const referenceCamera=cameraInput(JSON.parse(await readFile(camera)));
@@ -52,26 +52,26 @@ const {population}=await selection([{name:'saved.json',text:()=>readFile(save,'u
 assert.equal(population,adopted.population);
 assert.equal(state.source.version,null);
 assert.equal(state.source.camera,adopted.camera);
-const settings=restoredSettings(state,state.source,referenceCamera);
-assert.deepEqual(settings.base,{stride:32,maxVisible:30000,renderScale:0.25});
+const settings=restoredSettings(record,state.source,referenceCamera);
+assert.deepEqual(settings.quality.configured.base,{stride:32,maxVisible:30000,renderScale:0.25});
 for(const field of ['name','camera','version','N','rows','modified','stride','partial']){
-  assert.throws(()=>restoredSettings(state,{...state.source,[field]:'other'},referenceCamera));
+  assert.throws(()=>restoredSettings(record,{...state.source,[field]:'other'},referenceCamera));
 }
-assert.throws(()=>restoredSettings(state,state.source,{lens:{fx:0}}));
+assert.throws(()=>restoredSettings(record,state.source,{lens:{fx:0}}));
 const bad=structuredClone(state);
 bad.projection[0]++;
-assert.throws(()=>restoredSettings(bad,state.source,referenceCamera));
+assert.throws(()=>restoredSettings({...record,state:bad},state.source,referenceCamera));
 const optional=['rowStart','rowRule','background','sh','presentation','filter'];
 const earlier=structuredClone(state);
 for(const k of optional){
   assert(Object.hasOwn(state.render,k));
   const changed=structuredClone(state);
   changed.render[k]=k==='sh'?'SH2':null;
-  assert.throws(()=>restoredSettings(changed,state.source,referenceCamera),new RegExp(k));
+  assert.throws(()=>restoredSettings({...record,state:changed},state.source,referenceCamera),new RegExp(k));
   delete earlier.render[k];
 }
-assert.deepEqual(restoredSettings(earlier,state.source,referenceCamera),settings);
+assert.deepEqual(restoredSettings({...record,state:earlier},state.source,referenceCamera),settings);
 for(const bad of [{name:'old.json',text:async()=>'{"state":{},"schema":"old-save"}'},{name:'image.png'}])
   await assert.rejects(selection([bad],()=>true),/F保存/);
 console.log(JSON.stringify({refused:refused.length,optional,
-  savedTime:state.selected,savedSettings:settings,restoredMetadataOnly:true}));
+  savedTime:state.selected,savedSettings:settings.quality.configured,restoredMetadataOnly:true}));

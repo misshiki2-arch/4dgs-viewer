@@ -1,5 +1,6 @@
 > **[Phase 3.5 Step 1](docs/phase3_current_state.md#phase35-accepted)** closed on 2026-12-18 JST after user acceptance at the development entry within the stated limits.
-> The user [accepted Step 2 functionality](docs/phase3_current_state.md#phase35-step2-acceptance) on 2026-12-20 JST within the tested scope. [Start the standard WebGPU viewer](#standard-viewer). [Step 2 closeout and final Phase 3.5 acceptance](docs/phase3_current_state.md#phase35-remaining) are pending.
+> [Step 2](docs/phase3_current_state.md#phase35-step2-completion) closed on 2026-12-20 JST within the tested scope. [Start the standard WebGPU viewer](#standard-viewer).
+> On 2026-12-20 JST the user [accepted revised Step 3 functionality](docs/phase3_current_state.md#phase35-step3-acceptance) for adopted B on the research workstation. Documentation review and Git closeout are pending. [Step 4](docs/phase3_5_webgpu_redesign_plan.md#phase35-profiles) has an approved scope. Detailed design and implementation have yet to start. Phase 3.5 remains open.
 > Phase 2 is closed. Step127 and the revised Phase 3 are complete within the
 > [accepted reference scope](docs/phase3_current_state.md#step127-migration-reassessment).
 
@@ -44,7 +45,7 @@ See the [Viewer lifecycle](docs/viewer_phase_lifecycle_design.md#viewer-phases) 
 - **Phase 2**: WebGL2 fixed-record validation, packed-like dry-run validation,
   and a clear boundary check for what WebGL2 can do naturally versus what
   should not be forced into it. This phase is complete.
-- **Phase 3**: the accepted closure reference covers correct WebGPU rendering,
+- **Phase 3** aimed for a practical WebGPU viewer. The reduced scope covers correct rendering,
   bounded manual operation and same-generation saving under adopted conditions,
   with verified constraints and cause analysis. This revised scope is complete.
 - **Phase 3.5** aims to make it practical to follow a moving feature from
@@ -53,10 +54,14 @@ See the [Viewer lifecycle](docs/viewer_phase_lifecycle_design.md#viewer-phases) 
   informed a [shared WebGPU design](docs/phase3_5_webgpu_redesign_plan.md#phase35-options)
   that evaluates the 4D distribution at the requested time and uses components
   from the pinned Radix version to compact and sort splats on the GPU.
-  Implement14 introduced **fixed-function blending F** after V22. Implement2
-  made F the standard path and retired the legacy renderer, reference page
-  and diagnostic controls from the active viewer.
-- **Phase 4** addresses demonstrated gaps in scale, quality or efficiency.
+  Step 1 Implement14 introduced **fixed-function blending F** after V22.
+  Step 2 Implement2 made F the standard path and retired the legacy renderer,
+  reference page and diagnostic controls. [Step 3 Validation1](docs/phase3_current_state.md#phase35-step3-validation1)
+  covered manual use and five JSON/PNG pairs in the earlier two-mode build.
+  Step 3 Implement2 now shares one set of source and derived rows across
+  [all quality settings](docs/phase3_5_webgpu_redesign_plan.md#phase35-step3).
+- **Phase 4** addresses further performance or scale needs demonstrated after
+  the Phase 3.5 capabilities are in place.
   Select only the measures needed for the target workload.
 - **Phase 5** covers scientific visualization and queries on directly converted
   data. A usable viewer and an explicit input contract may suffice without a
@@ -100,12 +105,75 @@ For another local copy of the same publication, use
 Pass the directory containing `bundle`. The browser uses the same logical URLs
 under `/step21-validation3/publication/` in either case.
 
-Use **場面・保存状態** to select a local `.splat4d` file and its camera JSON together.
-To restore a supported F save, select the saved JSON alone for adopted B or
-include the original local pair for a local scene. **採用Bを開く** returns to
-the adopted scene. Adjust quality, change the view, play, stop or select a time.
-**表示中の原寸と状態を保存** exports the displayed generation as a native-size PNG and a JSON file.
-The viewer reports WebGPU startup failures and device loss without switching renderers.
+**Open a scene.** The viewer opens adopted B at view04 with a black background
+and SH0/0. Use **場面・保存状態** to select a compatible local SPL4 v2 file
+and its matching runtime camera JSON together. The current B profile requires
+1280×720, equal focal lengths, a centered principal point, a duration of
+33 seconds and a time divisor of 1. **読込み中止** cancels a pending load.
+**採用Bを開く** opens the default scene again.
+
+**Choose a view and time.** Drag with the left button to orbit, Ctrl+drag
+or use the middle or right button to pan, and scroll to zoom. Use **再生**
+and **停止** for playback. Selecting a time from 0 to 33 seconds pauses
+playback. **再描画** redraws the scene. **視点リセット** restores the initial
+view. **操作取消** or Esc returns to the last committed view and time.
+
+**Choose the base settings.** The viewer reuses quality settings saved in
+this browser when available. The defaults are stride 8, a budget of 30,000
+and scale 0.5. The [quality controls](demo/js/phase35_f/quality.js) accept the following values.
+
+| Control | 基本設定 (base) | 操作中の上書き / 再生中の上書き (temporary) |
+|---|---|---|
+| 候補間隔 (stride through original rows) | Integer 1–4,294,967,295 | Same range or **基本を継承** |
+| 可視点の予算 (visible splat budget) | Integer 1–4,294,967,295 or **予算なし** | Same integer range or **基本を継承** |
+| 内部倍率 (native image scale) | 0.1–1 | 0.05–1 or **基本を継承** |
+
+- **全点（間隔1・予算なし）** sets stride 1 and removes the budget. With
+  these effective settings, all 3,248,901 rows of complete B are candidates.
+  Time, visibility and pixel contribution still determine what appears.
+- **倍率1** sets the base scale to 1 independently. For all rows at 1280×720,
+  use both buttons and check the effective settings once motion and playback
+  have stopped. Native width and height are rounded from 1280 and 720 times
+  the effective scale. The viewer presents that image on a 1280×720 canvas.
+- **軽量** resets only the three base values. **全設定を初期化** also resets
+  both override groups to their enabled defaults of 8, 30,000 and 0.5.
+
+Enable each override group independently. **基本を継承** leaves that field
+unconstrained by its group. During a drag, zoom or time edit, the interaction
+group applies. During playback, the playback group applies. Across the base
+and active groups, the largest stride, smallest finite budget and smallest
+scale win. Stopping playback during a drag leaves the interaction override
+active. When both end, the viewer draws the latest view and time at base quality.
+
+The viewer reads the scene once. Changing quality reuses that input and may
+grow GPU buffers and images. Reducing quality keeps the larger allocations
+for reuse. [Validation2](docs/phase3_current_state.md#phase35-step3-validation2)
+confirmed resizing, both orders of ending a drag and playback, and restoration
+from v1, v2 and v3 saves. [Validation3](docs/phase3_current_state.md#phase35-step3-validation3)
+confirmed a full-population save at 1280×720 during user testing.
+Actual VRAM use and full-population playback FPS were not measured.
+
+**Save what is displayed.** Compare **指定** (requested) with **提示** (shown).
+Check the time, generation, native size, quality and status. **反映待ち**
+means an earlier image may still be visible. Check also for partial input,
+invalid rows and GPU errors. For the final image, wait for **確定** at the
+intended settings. **表示中の原寸と状態を保存** captures the image on display
+at the click, including an intermediate or restored image. Keep the matching
+native PNG and `phase35-f-save-v3` JSON. Download either file from its link
+if needed before the next save or page exit.
+
+**Restore a view.** Select the v3 or compatible older F v1/v2 JSON under
+**場面・保存状態**. For adopted B, the JSON alone is sufficient.
+For a local scene, include the original file pair unless
+the matching scene is still open. The viewer first shows **復元像**, paused
+at the saved effective settings. The next explicit redraw or interaction
+uses the saved base settings and any then-active overrides. For example,
+a v2 full image can have a lightweight base. Restoring alone leaves the
+browser's stored defaults unchanged.
+
+[Step 4](docs/phase3_5_webgpu_redesign_plan.md#phase35-profiles) will add
+standalone file selection, drag and drop, other supported inputs and
+additional geometry, color and display controls.
 
 Only ordinary WebGPU with fixed-function blending (F) starts here. Old profile
 queries and hashes such as `#phase35` show a notice and a link to the plain page.
@@ -123,9 +191,9 @@ Keep the corresponding inputs, settings and readers with each version.
 support loading, restoring settings, changing the view during playback, stopping,
 selecting a time and saving the displayed generation as JSON and PNG.
 The formal evaluations used adopted B (3,248,901 Gaussians) on the research
-workstation with Edge and an RTX 3080 Ti Laptop GPU. At stride 8, the viewer
-keeps 406,113 candidates resident and selects up to 30,000 visible splats.
-The base settings use a 640×360 image and nearest-neighbor presentation at 1280×720.
+workstation with Edge and an RTX 3080 Ti Laptop GPU. At stride 8, that build
+kept 406,113 candidates resident and selected up to 30,000 visible splats.
+It used a 640×360 base image and nearest-neighbor presentation at 1280×720.
 
 [V24](docs/phase3_current_state.md#phase35-f-results) established correctness within
 the stated limits and measured the improvement on matched warm requests.
