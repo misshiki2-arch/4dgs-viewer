@@ -97,7 +97,7 @@ passed implementation and offline review. That build shared source and derived r
 across settings, applied motion and playback overrides, saved the displayed
 generation in v3 and restored compatible F v1/v2 saves. After device validation
 and user testing, the user [accepted revised Step 3 functionality](phase3_current_state.md#phase35-step3-acceptance)
-for adopted B on the research workstation on 2026-12-20 JST. [Step 3 closed](phase3_current_state.md#phase35-step3-completion). Phase 3.5 remains open.
+for adopted B on the research workstation on 2026-12-20 JST. [Step 3 closed](phase3_current_state.md#phase35-step3-completion).
 After the [Step 4 Design1 report](phase3_current_state.md#phase35-step4-handoff), the advisor withdrew the recommendation to implement it as written.
 The user approved the [Design2 policy](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design2/step4-design2-advisor-policy.md). The [Step 4 Design2 report](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design2/step4-design2-report.md) passed [advisor review](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design2/step4-design2-advisor-result-review.md).
 
@@ -118,7 +118,11 @@ the latest time independently of the continuous draw cap. The displayed
 generation remains the source of save-v6. Export-v3 records its own draw
 and the parent held when opening the panel. See [restore and resume](phase3_5_webgpu_redesign_plan.md#phase35-resume-playback).
 [Step 4 functionality](phase3_current_state.md#phase35-step4-acceptance) was accepted within
-the documented scope. Phase 3.5 awaits final acceptance.
+the documented scope. [Step 4 closed](phase3_current_state.md#phase35-step4-completion) on 2026-12-22 JST.
+The user [accepted Phase 3.5](phase3_current_state.md#phase35-final-acceptance) on 2026-12-23 JST.
+The [handoff](viewer_phase_lifecycle_design.md#viewer-phase35-handoff) preserves
+numerical conventions, full-population coverage and the link between the
+displayed state and the saved image. Earlier results retain their original scope.
 The retired renderer and profiles remain historical. Step125 links below point to the preserved checkout.
 
 A full-population claim needs evidence of coverage, global ordering and

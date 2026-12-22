@@ -1,8 +1,11 @@
 # Viewer Phase 3.5の運用差分
 
 [共通正本](../../../4dgs-development-governance/README.md) → [Viewer規則](viewer-rules-ja.md) → 本書の順に適用する。
-対象はWebGPU 4DGS ViewerのPhase 3.5のみ。下表は既承認の運用の具体化で、親規則の上書きはない。
+対象はWebGPU 4DGS ViewerのPhase 3.5のみ。下表は承認範囲で実施した運用の記録であり、親規則の上書きはない。
 省略事項は継承し、他Phase・他projectには適用しない。配置の変更による失効・再承認・枠の増減はない。
+
+<a id="phase35-closeout"></a>
+**適用の終了。** 2026-12-23 JSTに[本人がPhase 3.5を最終受入れ](../phase3_current_state.md#phase35-final-acceptance)した。直接転送の限定試行、問題解決のPDCA、実機委任先の採用設定は今回の終了処理をもって閉じる。Phase 4・5には共通正本とViewer共通規則を引き継ぎ、本Phaseの担当・設定・枠は自動継承しない。使用済みの認可原本を保全し、枠は再利用しない。
 
 <a id="phase35-delegation"></a>
 ## 採用した運用

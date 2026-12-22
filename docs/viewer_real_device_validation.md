@@ -1,6 +1,6 @@
 # Viewer実機検証設計
 
-2026-12-22 JST。§1〜6.1と§7・8はViewer共通の検証方法で、個別Phaseの参照はそのPhaseに限る。Phase 3.5 Step1では、[選定前の実機比較](#viewer-step1-comparison)と[選定後の初回・正式三評価](#viewer-step1-selected)を分ける。§6.2・6.3はFix10固定版に限る。[§6.5](#viewer-step2-migration)はStep2の移行確認、[§6.6](#viewer-step3-full)はStep3の版別実績と[Step4の確認範囲と結果](#viewer-step4-scope)を扱う。実施順序は主計画§7の[Step1](phase3_5_webgpu_redesign_plan.md#phase35-step1-pdca)・[Step2](phase3_5_webgpu_redesign_plan.md#phase35-step2-sequence)、試行結果・残枠は[現在地§29](phase3_current_state.md#phase35-validation-status)を参照する。
+2026-12-23 JST。§1〜6.1と§7・8はViewer共通の検証方法で、個別Phaseの参照はそのPhaseに限る。Phase 3.5 Step1では、[選定前の実機比較](#viewer-step1-comparison)と[選定後の初回・正式三評価](#viewer-step1-selected)を分ける。§6.2・6.3はFix10固定版に限る。[§6.5](#viewer-step2-migration)はStep2の移行確認、[§6.6](#viewer-step3-full)はStep3の版別実績と[Step4の確認範囲と結果](#viewer-step4-scope)を扱う。実施順序は主計画§7の[Step1](phase3_5_webgpu_redesign_plan.md#phase35-step1-pdca)・[Step2](phase3_5_webgpu_redesign_plan.md#phase35-step2-sequence)、試行結果と使用済みの枠は[現在地§29](phase3_current_state.md#phase35-validation-status)を参照する。
 
 ## 1. 目的
 
@@ -10,7 +10,7 @@
 
 [Viewer規則](governance/viewer-rules-ja.md)と[GOV-ROLE-05](../../4dgs-development-governance/00_GOVERNANCE_AND_ROLE_BOUNDARIES_JA.md#gov-role-05)に沿って、対象の採用設定と実機認可を確認する。実行時には実際の版・入力・条件・担当・系列を認可に対応付け、認可原本と使用済み印を保全する。
 
-Phase 3.5での担当・一括認可と追加取得の扱いは[Phase規則](governance/phase35-rules-ja.md#phase35-delegation)、実施状況は[現在地§29](phase3_current_state.md#phase35-validation-status)を参照する。以下の方法の記載によって試行を開始することはできない。
+Phase 3.5での担当・一括認可と追加取得の扱いは[Phase規則](governance/phase35-rules-ja.md#phase35-delegation)、実績と範囲は[最終受入れの記録](phase3_current_state.md#phase35-final-acceptance)を参照する。[Phase 3.5の終了処理](governance/phase35-rules-ja.md#phase35-closeout)を越えて担当・取得枠を自動継承しない。使用済み認可は再利用できず、以下の方法の記載は試行の開始を認可しない。
 
 ## 3. 実行環境
 
@@ -277,7 +277,7 @@ V27では全期間のイベントを監査したうえで、再生開始の採�
 
 本人には「自由に視点を変え、再生や設定、保存を使ってみてください。分かりにくいところ、見た目や操作感、応答で気づいたことをお知らせください」と案内する。必要な時だけ設定の説明を添える。本人の所見は発言の範囲で残し、[改訂Step3の例](phase3_current_state.md#phase35-step3-validation3)と同様に、個別機能の正しさや未確認事項の合格を推定しない。本人が最終受入れを判断する。
 
-Step4の[本人向け案内](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation5/user-guide.md)は自由操作に絞る。担当側のレビューを経て、本人の準備ができてから通常画面を開く。[V9での本人所見](phase3_current_state.md#phase35-step4-design4)は当時のGUIに限る。修正版では[V14の本人所見](phase3_current_state.md#phase35-step4-validation14)と、その後の[Step4機能受入れ](phase3_current_state.md#phase35-step4-acceptance)を区別する。設定・旧保存・時計と上限の照合は担当側が担い、本人には速度の選びやすさ・見た目・操作感だけを尋ねる。指定順の全消化、寸法・画素の合否、ファイル移動、Console、原本照合を依頼しない。以前のready後60分は当時の接続の期限で、製品の制限ではない。本人用は確認終了・中止・専用画面の閉鎖を基本とし、所有終了の手段を起動前に明示する。
+Step4の[本人向け案内](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation5/user-guide.md)は自由操作に絞った。担当側のレビューを経て、本人の準備ができてから通常画面を開いた。[V9での本人所見](phase3_current_state.md#phase35-step4-design4)は当時のGUIに限る。修正版では[V14の本人所見](phase3_current_state.md#phase35-step4-validation14)と、その後の[Step4機能受入れ](phase3_current_state.md#phase35-step4-acceptance)、さらに[Phase全体の最終受入れ](phase3_current_state.md#phase35-final-acceptance)を区別する。設定・旧保存・時計と上限の照合は担当側が担い、本人には速度の選びやすさ・見た目・操作感だけを尋ねる。指定順の全消化、寸法・画素の合否、ファイル移動、Console、原本照合を依頼しない。以前のready後60分は当時の接続の期限で、製品の制限ではない。本人用は確認終了・中止・専用画面の閉鎖を基本とし、所有終了の手段を起動前に明示する。
 
 ## 8. 支援処理と整理
 

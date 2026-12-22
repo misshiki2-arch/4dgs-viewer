@@ -4,7 +4,7 @@ Phase 3も実用的なWebGPU Viewerを目指した。Step127と範囲変更後�
 
 2026-12-17 JST、利用者の正本・全体設計・方針設計更新指示に基づき、[Design27](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-design27/step1-design27-advisor-overall-design.md)を本計画へ反映した。真の4D評価＋固定版Radixの下位処理＋固定混合Fを通常経路に選んだ。通常利用・研究時の記録・取得後の精査を分離し、読込みから保存まで再設計した。[方針の文書同期](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-docsync7/step1-docsync7-report.md)を経て、Design28に基づく通常Fを開発入口へ実装した。
 
-**[Step1](phase3_current_state.md#phase35-accepted)は2026-12-18 JST、[Step2](phase3_current_state.md#phase35-step2-completion)は2026-12-20 JSTにそれぞれの適用範囲で完了。** 2026-12-20 JST、本人は採用B・指定研究席で[改訂Step3 Implement2の機能を受け入れた](phase3_current_state.md#phase35-step3-acceptance)。[改訂Step3の完了](phase3_current_state.md#phase35-step3-completion)まで確認した。Phase 3.5の最終受入れは[§11](#phase35-completion)に従い別に判断する。
+**[Step1](phase3_current_state.md#phase35-accepted)は2026-12-18 JST、[Step2](phase3_current_state.md#phase35-step2-completion)は2026-12-20 JSTにそれぞれの適用範囲で完了。** 2026-12-20 JST、本人は採用B・指定研究席で[改訂Step3 Implement2の機能を受け入れた](phase3_current_state.md#phase35-step3-acceptance)。[改訂Step3の完了](phase3_current_state.md#phase35-step3-completion)まで確認した。2026-12-22 JSTに[Step4が完了](phase3_current_state.md#phase35-step4-completion)し、**2026-12-23 JSTに本人が[§11](#phase35-completion)の適用範囲・制約のもとで[Phase 3.5全体を最終受入れ](phase3_current_state.md#phase35-final-acceptance)した。**
 
 [本人承認](../../reports/webgpu-4dgs-viewer/phase35/step3/step3-docsync2/step3-docsync2-user-approval.md)を受け、[全体設計](../../reports/webgpu-4dgs-viewer/phase35/phase35-architecture-design1/phase35-architecture-design1-advisor-overall-design.md)と[機能表](../../reports/webgpu-4dgs-viewer/phase35/phase35-architecture-design1/phase35-architecture-design1-feature-matrix.md)を本書へ統合した。両原報の「提案」は承認前の位置付けである。[改訂Step3の共通構成](#phase35-step3)は採用Bで確認した。[機能Step](#phase35-steps)・[完了条件](#phase35-completion)・[63項目の判断と担当](#phase35-matrix)を参照する。
 
@@ -14,7 +14,7 @@ Phase 3も実用的なWebGPU Viewerを目指した。Step127と範囲変更後�
 
 **2026-12-22 JST、本人が[Step4 Design3のGUI再設計方針](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design3/step4-design3-advisor-gui-policy.md)を[承認](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design3/step4-design3-user-approval.md)。[設計原報](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design3/step4-design3-report.md)と[優先する追補](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design3/step4-design3-review1-response.md)が[相談役の結果レビュー](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design3/step4-design3-advisor-result-review.md)を通過した。** [V6の起動と本人指摘](phase3_current_state.md#phase35-step4-design3)を受け、[観察と入力準備の分担](#phase35-controls)、固定寸法の意味、[設定の再利用と保存像の復元](#phase35-settings)を改めた。**[Implement2＋Fix1](phase3_current_state.md#phase35-step4-implement2)で実装した**。使い方は[README](../README.md#standard-viewer)、版別の復元は[§9.3](#phase35-image-output)を参照。
 
-**本人がStep4の機能を適用範囲・制約付きで受け入れた。** [本人承認済み](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-docsync7/user-approval.md)の[再生方針](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design4/step4-design4-advisor-playback-policy.md)に基づく[詳細設計](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design4/step4-design4-report.md)が[相談役の結果レビュー](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design4/step4-design4-advisor-result-review.md)を通過した。 [現行のImplement3＋Fix2](phase3_current_state.md#phase35-step4-playback-results)で、[再生速度と表示上限](#phase35-playback)を独立に選び、[保存した実効像と次の再生条件](#phase35-resume-playback)を区別する。[受入れ範囲と残件](phase3_current_state.md#phase35-step4-acceptance)を参照。Step1〜3の完了は維持し、Step4のGit反映とPhase 3.5全体の最終受入れは未了。
+**本人がStep4の機能を適用範囲・制約付きで受け入れた。** [本人承認済み](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-docsync7/user-approval.md)の[再生方針](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design4/step4-design4-advisor-playback-policy.md)に基づく[詳細設計](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design4/step4-design4-report.md)が[相談役の結果レビュー](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design4/step4-design4-advisor-result-review.md)を通過した。[現行のImplement3＋Fix2](phase3_current_state.md#phase35-step4-playback-results)で、[再生速度と表示上限](#phase35-playback)を独立に選び、[保存した実効像と次の再生条件](#phase35-resume-playback)を区別する。[版別の受入れ範囲](phase3_current_state.md#phase35-step4-acceptance)を参照。後続への引継ぎは[Phase間設計](viewer_phase_lifecycle_design.md#viewer-phase35-handoff)にまとめた。
 
 共通正本 → [Viewer規則](governance/viewer-rules-ja.md) → [Phase 3.5規則](governance/phase35-rules-ja.md)を適用する。本書がPhase 3.5の技術方針を所有し、旧設計・条件は当時の実装と証拠の再現に用いる。
 
@@ -332,7 +332,7 @@ Step1の本人確認は[取得当時の通常F](phase3_current_state.md#phase35-
 
 Phase 3.5開始時の基準は[Step127完了時の機械照合記録](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-completion1/remote-verification.json)に従う。Step2は[Step1完了版とその後のWIP](phase3_current_state.md#phase35-step2)を区別する。旧フォルダのPhase 4文書WIPは旧側で保全する。
 
-Phase 3 Step127は完了済みで再開しない。Phase 3.5のStep1は方式比較から開発入口への統合、§5の評価と本人確認までを扱い、完了した。Step2は§6の移行・最終整理を完了した。[§10](#phase35-steps)に従い、改訂Step3で受け入れた共通構成をStep4の入力別の利用へ引き継ぐ。検証支援、計測、必要な修正・再検証は当該Stepに含める。各Stepは機能の区切りで、工数・進捗率・完了保証には使わない。旧成果の名称・パス・番号は維持する。[現在地](phase3_current_state.md#phase35-validation-status)
+Phase 3 Step127は完了済みで再開しない。Phase 3.5のStep1は方式比較から開発入口への統合、§5の評価と本人確認までを扱い、完了した。Step2は§6の移行・最終整理を完了した。[§10](#phase35-steps)に従い、改訂Step3で受け入れた共通構成をStep4の入力別の利用へ引き継いだ。検証支援、計測、必要な修正・再検証は当該Stepに含める。各Stepは機能の区切りで、工数・進捗率・完了保証には使わない。旧成果の名称・パス・番号は維持する。[現在地](phase3_current_state.md#phase35-validation-status)
 
 <a id="phase35-step1-pdca"></a>
 ### Step1の実施順序と見直し
@@ -346,7 +346,7 @@ V20・V21とDesign25／Implement13・V22の比較、Design27の選定、Design28
 3. **本人が通常利用を確認する。** [V28](phase3_current_state.md#phase35-v28)の計時なしの操作と保存、三評価、起動・同期・規模の制約を踏まえて本人がStep1を受け入れた。V26〜V28は終了済みで残枠はない。
 4. **未達の原因に戻る。** 根拠・確度・影響・修正と回帰案を相談役とSEでレビューする。性能は実仕事量・転送・同期・待ち、画像や世代は最初に離れた段階と意味、記録不足は取得依存へ戻す。統合した全体効果と特定原因の証明を分け、原因比較では観測を含め一要因だけ変える。既存証拠で決まらず、判断を変える追加取得だけを計画する。
 
-[PhaseのPDCA](governance/phase35-rules-ja.md#phase35-pdca)と直接転送・委任設定を適用する。指摘された箇所だけを直して全体設計済みとせず、[失敗例](governance/phase35-failure-cases-ja.md)を設計判断に使う。新しい検査基盤や停止条件を増やす根拠にしない。承認方針の変更が必要なら理由・代替・影響を示す。通常の実装方法の選択はSE裁量であり、細目ごとに本人へ戻さない。
+[PhaseのPDCA](governance/phase35-rules-ja.md#phase35-pdca)と直接転送・委任設定は[本Phaseの終了処理まで](governance/phase35-rules-ja.md#phase35-closeout)に限る。指摘された箇所だけを直して全体設計済みとせず、[失敗例](governance/phase35-failure-cases-ja.md)を設計判断に使う。新しい検査基盤や停止条件を増やす根拠にしない。承認方針の変更が必要なら理由・代替・影響を示す。通常の実装方法の選択はSE裁量であり、細目ごとに本人へ戻さない。
 
 <a id="phase35-step2-sequence"></a>
 ### Step2の移行後確認
@@ -355,9 +355,9 @@ V20・V21とDesign25／Implement13・V22の比較、Design27の選定、Design28
 
 ### 各Stepの節目とPhaseの最終判断
 
-各Stepの完了レビューで[支援処理の用途・依存・通常経路への干渉](../../4dgs-development-governance/10_DESKTOP_ADVISOR_COMMAND_DESIGN_RULES_JA.md#adv-review-03)を確認し、Step1で点検した比較用配信・収集・診断の証拠と必要な再現手段を保全する。標準切替に依存した整理は§6で実施した。機能受入れ後の完了処理は[GOV-FLOW-01](../../4dgs-development-governance/00_GOVERNANCE_AND_ROLE_BOUNDARIES_JA.md)による。Step1・2の受入れ範囲を保ち、改訂Step3とStep4の統合結果を含めて§11の条件を照合し、本人がPhase 3.5の最終受入れを別に判断する。
+各Stepの完了レビューで[支援処理の用途・依存・通常経路への干渉](../../4dgs-development-governance/10_DESKTOP_ADVISOR_COMMAND_DESIGN_RULES_JA.md#adv-review-03)を確認し、Step1で点検した比較用配信・収集・診断の証拠と必要な再現手段を保全する。標準切替に依存した整理は§6で実施した。機能受入れ後の完了処理は[GOV-FLOW-01](../../4dgs-development-governance/00_GOVERNANCE_AND_ROLE_BOUNDARIES_JA.md)による。Step1・2の受入れ範囲を保ち、改訂Step3とStep4の統合結果を含めて§11の条件を照合し、本人が[Phase 3.5全体の最終受入れ](phase3_current_state.md#phase35-final-acceptance)を決めた。
 
-[USR-GIT-09／10](../../4dgs-development-governance/40_USER_GIT_AND_ACCEPTANCE_RUNBOOK_JA.md)に従い、実装結果の文書同期だけで中間commit・pushやclean化を求めない。[Step2完了](phase3_current_state.md#phase35-step2-completion)と[改訂Step3受入れ後の残課題](phase3_current_state.md#phase35-step4-handoff)は現在地にまとめる。
+[USR-GIT-09／10](../../4dgs-development-governance/40_USER_GIT_AND_ACCEPTANCE_RUNBOOK_JA.md)に従い、実装結果の文書同期だけで中間commit・pushやclean化を求めない。[Step2完了](phase3_current_state.md#phase35-step2-completion)と[改訂Step3からStep4への引継ぎ](phase3_current_state.md#phase35-step4-handoff)、[Step4完了と最終受入れ](phase3_current_state.md#phase35-final-acceptance)は現在地にまとめた。
 
 詳細設計では、既存処理の再利用、API、buffer／bank／一時領域、sort／key、pass／submit、要求・資源の状態遷移、保存の接続、回帰検証の根拠を示す。全体整合・構成の成立見込み・保持契約・対応範囲と受入条件をレビューする。担当と判断の範囲は[Phase 3.5規則](governance/phase35-rules-ja.md)を参照する。
 
@@ -481,7 +481,7 @@ Step4 Implement1は[自動／固定表示と一枚出力](#phase35-display-size)
 
 | 作業 | 入口と変更する値 | 観察を続けるために残す情報 |
 |---|---|---|
-| 場面を開いて追う | 通常画面でファイル選択・ドロップ・サンプルをまとめる。中央で回転・パン・ズーム、初期視点へ復帰。時間のある入力は下部で時刻指定、区間設定、再生・停止。現在像の保存と別サイズの画像出力を別操作にする | 入力名・種類、読める時刻と単位、読込み・反映待ち・保存の状態を簡潔に示す。サンプル名は出所に基づく。採用Bの初期条件はview04、16.60秒。現行の再生時計と[Design4の精度方針](#phase35-playback)を区別する |
+| 場面を開いて追う | 通常画面でファイル選択・ドロップ・サンプルをまとめる。中央で回転・パン・ズーム、初期視点へ復帰。時間のある入力は下部で時刻指定、区間設定、再生・停止。現在像の保存と別サイズの画像出力を別操作にする | 入力名・種類、読める時刻と単位、読込み・反映待ち・保存の状態を簡潔に示す。サンプル名は出所に基づく。採用Bの初期条件はview04、16.60秒。[Design4](#phase35-playback)に従い、時刻の表示桁数と再生時計の精度を区別する |
 | 負荷や色を比較する | 観察領域の横に表示パネルを開く。元行の間引き、点数上限／制限なし、解像度、背景、空間SH使用次数を独立に選ぶ。操作中と再生中の軽量化は個別に切り替える | 全点は間隔1・上限なし。解像度とSHは変えない。実寸、指定と実効の次数、一時状態を示す。SH0だけの入力にはその旨を示し、使えない選択肢を並べない。係数自体は入力に属する |
 | 像を見ながら細かく調整する | 表示パネルから一段で固定寸法・構図比率、操作中／再生中それぞれの間隔・点数上限・通常実寸に対する割合、対応入力の時間色・周期、表現の調整へ進む | 基本値と一時値、変更の効果と基準、入力値へ戻す操作を示す。尺度・時間幅・時間重みを調整中かどうかを示し、調整内容を保存に残す。ズーム、再生速度、物理量と混同しない |
 | 入力を確かめる | メニューから入力情報、設定の読込み・書出し、操作案内、同条件再描画へ進む。入力情報は原則閲覧用 | 提供された時刻範囲・単位、色、提供／推定カメラ、物理属性の有無を示す。校正や旧実装の規約選択を観察開始の前提にしない。静的入力では時刻操作は非適用 |
@@ -592,14 +592,14 @@ Step4 Implement1は[自動／固定表示と一枚出力](#phase35-display-size)
 <a id="phase35-steps"></a>
 ## 10. 機能Stepの依存と完了範囲
 
-全4 Stepのうち、Step1・2・改訂Step3は各適用範囲で完了した。Step4では、入力の意味と表示条件が異なる場合にも通常操作・同世代保存・復元を保ち、指定サイズでの静止画出力を加えた。これがImplement1の到達点である。Design3のGUI再設計と設定再利用を現行版で実装した。[Design4の再生方針](#phase35-playback)と時刻入力の限定修正を経た[Step4の機能受入れ](phase3_current_state.md#phase35-step4-acceptance)までを全4 Stepの範囲とする。
+Step1・2・改訂Step3・Step4の全4 Stepが各適用範囲で完了した。Step4では、入力の意味と表示条件が異なる場合にも通常操作・同世代保存・復元を保ち、指定サイズでの静止画出力を加えた。これがImplement1の到達点である。Design3のGUI再設計と設定再利用を現行版で実装した。[Design4の再生方針](#phase35-playback)と時刻入力の限定修正を経た[Step4の機能受入れ](phase3_current_state.md#phase35-step4-acceptance)までを全4 Stepの範囲とする。
 
 | Step | 目的・利用者に届く成果 | 完了条件 | 状態・引継ぎ |
 |---|---|---|---|
 | **1 通常WebGPU経路の成立** | 対象範囲で正しい描画・通常操作・再生・保存と構成改善を成立させる | 当時の三評価・本人確認・適用条件に基づく受入れ | **受入れ・Git反映済み**。B、Stride 8、候補406,113、上限30,000等の範囲。全入力・全設定の証明へ拡張しない |
 | **2 標準入口への移行と旧実装の最終整理** | 新経路を標準とし、旧現役renderer・配信・診断依存を終了する | 移行後の客観確認・本人確認、文書と通常配信の一致 | **受入れ・Git反映済み**。旧参照版・証拠は保全。改訂後も旧fallbackを復活させない |
 | **3 全点・任意設定・自動軽量化・保存の統合** | Bを一度開き、任意整数Stride・予算・解像度を選び、全点基本設定でも操作／再生中は一時調整し、終了後の像を保存・復元する | 共通母列・一作業組・共通投影・二面と保存所有が成立。任意Stride、全点、操作と再生の重なり、停止、再設定、保存中操作、旧通常保存復元が一連でつながる。無関係な入力再取得なし。本人の適用範囲付き受入れ | **[Implement2の機能受入れ済み](phase3_current_state.md#phase35-step3-acceptance)**。V2で8対と3件の復元、V3で本人所見と全点1対。[完了処理済み](phase3_current_state.md#phase35-step3-completion) |
-| **4 既知入力・表示条件を統合した通常利用の完成** | §9の入力を選択／dropで開き、視点・時刻・点数・自動／固定表示・色と形状を調整し、設定を再利用する。表示像の保存・復元と別寸法の一枚出力を使い分け、倍率と表示上限を独立に選ぶ | 入力・実効条件、操作と復帰、二つの出力の由来、容量・回収、Bへの回帰に加え、時計の追従と設定の互換をC1〜C7で確認する | [Design1の推薦撤回と改訂](phase3_current_state.md#phase35-step4-handoff)・[Implement1](phase3_current_state.md#phase35-step4-implement1)・[V6の指摘とDesign3](phase3_current_state.md#phase35-step4-design3)を経て[Implement2＋Fix1、V7・V8](phase3_current_state.md#phase35-step4-implement2)までレビュー済み。[V9の所見とDesign4](phase3_current_state.md#phase35-step4-design4)を参照。**[Implement3＋Fix2で機能受入れ済み](phase3_current_state.md#phase35-step4-acceptance)**。Step4のGit反映とPhase全体の最終判断は未了 |
+| **4 既知入力・表示条件を統合した通常利用の完成** | §9の入力を選択／dropで開き、視点・時刻・点数・自動／固定表示・色と形状を調整し、設定を再利用する。表示像の保存・復元と別寸法の一枚出力を使い分け、倍率と表示上限を独立に選ぶ | 入力・実効条件、操作と復帰、二つの出力の由来、容量・回収、Bへの回帰に加え、時計の追従と設定の互換をC1〜C7で確認する | [Design1の推薦撤回と改訂](phase3_current_state.md#phase35-step4-handoff)・[Implement1](phase3_current_state.md#phase35-step4-implement1)・[V6の指摘とDesign3](phase3_current_state.md#phase35-step4-design3)を経て[Implement2＋Fix1、V7・V8](phase3_current_state.md#phase35-step4-implement2)までレビュー済み。[V9の所見とDesign4](phase3_current_state.md#phase35-step4-design4)を参照。**[Implement3＋Fix2で機能受入れ済み](phase3_current_state.md#phase35-step4-acceptance)**。[本人Git・実remote照合・進捗反映まで完了](phase3_current_state.md#phase35-step4-completion) |
 
 | Step3で実装した共通部分 | Step4 Implement1で追加した部分 | そのまま維持する部分 |
 |---|---|---|
@@ -624,19 +624,19 @@ Step4 Implement1は[自動／固定表示と一枚出力](#phase35-display-size)
 <a id="phase35-completion"></a>
 ## 11. Phase完了の判断
 
-対象機器・入力・設定と残る制約を明記し、以下がそろった範囲で本人が最終受入れを判断する。Stepの消化や検査件数から完了を推定しない。
+[本人の最終受入れ](phase3_current_state.md#phase35-final-acceptance)は対象機器・入力・設定と制約を伴う。下表は判断に用いた条件と確認の観点を示す。各版の実績は[現在地](phase3_current_state.md#phase35-step4-acceptance)に従う。Stepの消化や検査件数から完了を推定しない。
 
-| 完了条件 | 何を確認するか | 採用Bでの実績とPhase最終判断で照合する範囲（[Step4までの版別根拠](phase3_current_state.md#phase35-step4-acceptance)） |
+| 完了条件 | 何を確認するか | 採用Bでの実績と各版の照合範囲 |
 |---|---|---|
 | C1 入力と意味 | §9の対応入力を開き、宣言・物理配置・有効次数・選択したSH、座標・時間・camera・表示条件を区別できる | Bは真の4D、view04、時間区間0〜33秒、実効SH0/0で受入れ。§9の各入力で単体選択・drop・交換、形状と色の規約、実係数による高次色、高彩度RGBとα合成・背景・表示／PNGへの変換、カメラと時間の有無・単位を確認する。[Design4](#phase35-playback)では入力座標と表示1単位の秒換算、換算不明時の観察基準を区別する |
 | C2 通常利用の一連の流れ | 開く→設定→視点／時刻変更→再生→停止→基本設定への復帰→保存が同じ標準入口で成立 | Bの代表設定で任意Stride、全点と描画倍率の独立変更、重複する上書きの両終了順と最新状態への復帰を確認。追加の入力で観察中の調整、入力の意味・視点・時刻を保つ表示設定の再利用、自動の割合と実寸・固定実寸・端末密度、軽量化終了後の最新条件を確認し、Bへの回帰も確かめる。再生倍率だけ・表示上限だけを変えたときの時刻、区間変更、停止・再開、重い場合の最新要求への追従を[別々に確認](viewer_real_device_validation.md#viewer-step4-playback)する |
 | C3 全点と保存 | 全入力を候補にでき、正当な除外と予算を区別し、実提示のJSON／PNGと元行対応を保持 | 改訂Step3のBでv3の途中像・確定像と旧v1/v2・v3復元を確認。各入力の候補と正当な除外、通常v5・v6の押下世代・実寸、旧v4を含む版別の丸め、復元直後の像を確認する。指定サイズの出力は対象世代・実効条件・元行規則と新しい画像の由来を照合し、通常設定が保たれることを確認する。[復元像と再開条件](#phase35-resume-playback)を分け、旧保存で新条件を欠く場合も照合する |
 | C4 構成改善 | 全件CPU評価・毎要求の件数読戻し・研究用検算待ちを通常経路へ戻さず、転送と必要な待ちの理由を説明できる | Bは一回読取り・共有列と実件数発行。V2で設定変更・同場面復元時の再取得なし。追加係数や派生更新、容量に応じた配置・分割、自動寸法変更・一枚出力でもCPU往復や待ちの理由を確認する。再生とドラッグが重なっても発行を集約し、上限のための提示待ちや不足分の連続発行を加えない |
 | C5 資源と継続利用 | 予算・Stride・面寸法の変更、入力交換、保存中の次提示で、現行・準備中・保存用資源の量と解放条件が閉じる | Bで容量拡大、保存中の次操作・場面交換と所有終了を確認。表示・保存・画像出力の各上限、一時ピーク、取消・交換・遅着回収、出力不能時の通常利用を確認する。論理量と実VRAMを区別する |
-| C6 現役整理と文書 | 旧描画器・専用mode・診断依存が通常経路へ復活せず、README・設計・現在地・実機案内が同じ到達点を示す | Step2の現役整理を維持し、改訂後も支援は配信外。Step4までの[63項目](#phase35-matrix)の継承・置換・終了、残る現役依存と最終文書を照合する |
-| C7 研究者の実用性 | 見た目、操作感、停止後の像、保存の使いやすさを本人が対象範囲で確認する | 改訂Step3のBの所見は当時版に限る。Step4の操作・保存・復元と案内の客観確認は[担当側](viewer_real_device_validation.md#viewer-step4-roles)が行う。[V9の肯定的所見](phase3_current_state.md#phase35-step4-design4)は当時のGUIに限る。[V14の本人所見](phase3_current_state.md#phase35-step4-validation14)とStep4機能受入れを使った範囲に限定し、本人がPhase全体の最終受入れを別に判断する |
+| C6 現役整理と文書 | 旧描画器・専用mode・診断依存が通常経路へ復活せず、README・設計・現在地・実機案内が同じ到達点を示す | Step2の現役整理を維持し、改訂後も支援は配信外。Step4までの[63項目](#phase35-matrix)の継承・置換・終了、現役依存と文書・通常配信の整合を[レビュー済み](phase3_current_state.md#phase35-step4-completion) |
+| C7 研究者の実用性 | 見た目、操作感、停止後の像、保存の使いやすさを本人が対象範囲で確認する | 改訂Step3のBの所見は当時版に限る。Step4の操作・保存・復元と案内の客観確認は[担当側](viewer_real_device_validation.md#viewer-step4-roles)が行う。[V9の肯定的所見](phase3_current_state.md#phase35-step4-design4)は当時のGUIに限る。[V14の本人所見](phase3_current_state.md#phase35-step4-validation14)は修正版を使った範囲に限る。Step4機能受入れとPhase全体の最終受入れを区別する |
 
-[現在地の版別根拠と残件](phase3_current_state.md#phase35-step4-acceptance)は[§12の63項目](#phase35-matrix)を利用要求R1〜R7にまとめ、C1〜C7へ対応付ける。[確認方針](viewer_real_device_validation.md#viewer-step4-scope)に沿い、通常操作と最小出力、原本の保全、事後の独立照合の順に進める。正しさ・構成改善・実用性を分ける。数式・入力版・世代の差と、差の分布や使用感を併記し、画像差だけで他の取得を止めない。原因比較では入力・時刻・視点・表示設定・観測負担をそろえ一要因を変える。Step1の三評価を一律再適用せず、最大1階調や一律FPSを新条件にしない。
+[現在地の版別根拠](phase3_current_state.md#phase35-step4-acceptance)は[§12の63項目](#phase35-matrix)を利用要求R1〜R7にまとめ、C1〜C7へ対応付ける。[確認方針](viewer_real_device_validation.md#viewer-step4-scope)に沿い、通常操作と最小出力、原本の保全、事後の独立照合の順に進める。正しさ・構成改善・実用性を分ける。数式・入力版・世代の差と、差の分布や使用感を併記し、画像差だけで他の取得を止めない。原因比較では入力・時刻・視点・表示設定・観測負担をそろえ一要因を変える。Step1の三評価を一律再適用せず、最大1階調や一律FPSを新条件にしない。
 
 [旧版の時間・適用範囲](phase3_current_state.md#phase35-step3-validation1)は初回準備と準備後の費用を分けて読む。[改訂版のUI観測](phase3_current_state.md#phase35-step3-validation2)から、転送・整列・合成や停止後のGPU待ちを単独では求められない。Stride付きアクセス・高次SHの帯域、実メモリ、旧CPU色のf32差は未測定。対象範囲で必要な機能が使えない場合は原因を本Phaseで調べる。未知形式、対象外機器や追加の規模・速度要求とは区別する。
 

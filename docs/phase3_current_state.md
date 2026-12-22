@@ -1,6 +1,6 @@
 # Phase 3 Current State
 
-更新基準 2026-12-22 JST。Step127と範囲変更後のPhase 3は参照成果の範囲で完了。Phase 3.5は[Step1の開発入口](#phase35-accepted)と[Step2の標準移行](#phase35-step2-completion)が各受入れ範囲で完了した。**本人は採用B・指定研究席で[改訂Step3 Implement2の機能を受け入れた](#phase35-step3-acceptance)。** [改訂Step3は完了](#phase35-step3-completion)。**本人は2026-12-22 JST、[Step4の機能を適用範囲と制約付きで受け入れた](#phase35-step4-acceptance)。** 現行はImplement3＋Fix2。[通常起動](../README.md#standard-viewer)と[版別の根拠](#phase35-step4-playback-results)を参照。Step4のGit反映とPhase 3.5全体の最終受入れは未了。
+更新基準 2026-12-23 JST。Step127と範囲変更後のPhase 3は[参照成果の範囲で完了](#step127-migration-reassessment)。**本人が[Phase 3.5全体を最終受入れ](#phase35-final-acceptance)し、対象範囲の成果は完了した。** [Step1](#phase35-accepted)・[Step2](#phase35-step2-completion)・[改訂Step3](#phase35-step3-completion)・[Step4](#phase35-step4-completion)は全て完了。[通常版](../README.md#standard-viewer)はImplement3＋Fix2。[Phase 4・5への引継ぎ](viewer_phase_lifecycle_design.md#viewer-phase35-handoff)を参照。
 現行の作業先: `/home/demo/work/GaussianSplats3D_phase35`、`phase35-webgpu-redesign`
 Phase 3の参照・既存WIP保全先: `/home/demo/work/GaussianSplats3D`、`phase3-webgpu-compute-prototype`
 履歴上の基準コミット: `c137ae4 Step121: complete 524288-record semantic parity`
@@ -8,7 +8,7 @@ Phase 3の参照・既存WIP保全先: `/home/demo/work/GaussianSplats3D`、`pha
 採用B・Gates A–CとStep20完了を維持し、2026-10-25 JSTにStep21機能と今回bundleのGate D入力受入れが承認された。
 [§24](#corrected-b-handoff)を受取側の実装・CPU/browser実績と使用範囲の正本とする。
 文書レビュー・ユーザー研究Git/push・独立remote確認とStep21完了処理は済んでいる。
-Correctedは採用範囲で完了。Viewerの画像全体・全点・対話／性能の残課題はViewer固有の未達であり、Correctedの残作業・進捗分母に含めない。
+Correctedは採用範囲で完了。当時残っていた画像全体・全点・対話／性能の課題はViewerの担当であり、Correctedの残作業・進捗分母に含めない。
 Viewer全般のfreezeは維持する。Step122の採用B固定65,536点は実装・CPU/実GPU検証・保存画像比較を経て、
 2026-10-30 JSTにvalidation-onlyの数値・画像整合、2026-11-01 JSTに同じ固定profileの通常ON機能をユーザー受入れ済みとした。
 [§24の限定受入れ・完了証拠・残課題](#step122-adopted-range)により、2026-11-02 JSTにStep122は採用範囲で完了した。
@@ -17,7 +17,7 @@ Viewer全般のfreezeは維持する。Step122の採用B固定65,536点は実装
 Step124は同日に文書review・ユーザー研究Git/push・remote確認・完了処理を終えた（[§26の完了記録](#step124-host-composite-scope)）。その後続だった固定全点描画は、2026-11-17 JSTに[Step125](#step125-fixed-full-scope)として採用B全3,248,901点・view04・時刻16.6での描画・同世代保存・同条件全点CUDAとの画像整合をユーザー機能受入れ済みとした。
 Step125は同日の[完了報告](../../reports/webgpu-4dgs-viewer/phase3/step125/step125-completion1/step125-completion-report.md)で、文書レビュー・ユーザーの研究Git反映・remote確認・進捗反映を終えた。
 2026-12-01 JST、[Step126](#step126-full-manual-scope)は採用B全点の手動視点・時刻選択による通常描画と、同じ要求・世代の提示結果の明示保存をユーザー機能受入れ済みとし、文書review・ユーザー研究Git・remote確認・進捗／完了処理も終えた。実機4組の独立読戻し、固定カメラ3用途の全点CUDA比較、提示待ち約6.83〜6.91秒の根拠と残課題は§28に集約する。
-2026-12-11 JST、[Step127と範囲変更後のPhase 3](#step127-migration-reassessment)は、参照成果の範囲でユーザー受入れ・文書レビュー・研究Gitと実remoteの確認・進捗反映まで完了した。通常操作・連続再生の実用性はPhase 3.5へ引き継いだ。Step1・2の到達点、使用済みの実機枠、Step3の実績とStep3・4の残課題は[Phase 3.5の現在地](#phase35-validation-status)を参照する。
+2026-12-11 JST、[Step127と範囲変更後のPhase 3](#step127-migration-reassessment)は、参照成果の範囲でユーザー受入れ・文書レビュー・研究Gitと実remoteの確認・進捗反映まで完了した。通常操作・連続再生の実用性はPhase 3.5へ引き継いだ。[全4 Stepの実績と使用済みの実機枠](#phase35-validation-status)、[Phase 3.5の最終受入れ](#phase35-final-acceptance)を参照する。
 
 ### Corrected main統合後の参照先（2026-11-02）
 
@@ -80,7 +80,7 @@ LOD/streaming/compression再評価条件は不変である。
 単に WebGPU canvas が nonblank になること、capture が成功すること、または一つの fixed frame が表示されることだけを最終目的としない。
 
 Phase 2で把握したWebGL2のCPU依存とGPU処理・データ受渡しの制約を解消し、正しさを保って操作・再生・保存できるWebGPU Viewerを完成させる。移行の根拠と当初目的は[Phase 2のCPU計測と移行理由](phase2_webgl2_closure_summary.md#webgpu-migration-rationale)と[バックエンド設計§1–1.1](phase3_webgpu_backend_design.md#phase3-phase4-functional-boundary)にある。
-採用条件での描画・手動操作・同世代保存と、通常経路の制約・原因分析は、範囲変更後のPhase 3の[完了済み参照成果](#step127-closure-conditions)である。[Phase 3.5](phase3_5_webgpu_redesign_plan.md)は、対応範囲を明示して通常描画経路全体を再設計し、軽量条件での操作・再生の実用性を保ちながら、[採用B全点での手動操作・描画・保存](#phase35-remaining)を標準経路に継承した。[Step4 Implement1](#phase35-step4-implement1)で既知入力・表示条件へ広げた。[当時版の実機記録](#phase35-step4-validation)、[現行GUIの実機確認](#phase35-step4-implement2)、[未実装の再生方針](#phase35-step4-design4)を区別する。その後の実測で規模・品質に不足がある場合にPhase 4で追加対策を検討する。
+採用条件での描画・手動操作・同世代保存と、通常経路の制約・原因分析は、範囲変更後のPhase 3の[完了済み参照成果](#step127-closure-conditions)である。[Phase 3.5](phase3_5_webgpu_redesign_plan.md)は、対応範囲を明示して通常描画経路全体を再設計し、軽量条件での操作・再生の実用性を保ちながら、[採用B全点での手動操作・描画・保存](#phase35-remaining)を標準経路に継承した。[Step4 Implement1](#phase35-step4-implement1)で既知入力・表示条件へ広げた。[当時版の実機記録](#phase35-step4-validation)、[Design3のGUI確認](#phase35-step4-implement2)、[Design4の方針](#phase35-step4-design4)と[実装後の結果](#phase35-step4-playback-results)を区別する。[Phase 3.5の最終受入れ](#phase35-final-acceptance)後、実測で規模・速度・効率に不足がある場合にPhase 4の追加対策を検討する。
 
 この大目的はViewer project固有である。研究program全体の目的階層とprojectの役割は
 [`50_4DGS_RESEARCH_PROGRAM_GOALS_JA.md`](../../4dgs-development-governance/50_4DGS_RESEARCH_PROGRAM_GOALS_JA.md)
@@ -1671,12 +1671,14 @@ Step126は2026-12-01 JSTに、上記の採用範囲で**完了**した。機能�
 3. **支援処理の維持・退役と移管。** 終了受入れ前の追加コード整理は不要と判断した。参照再現・独立読戻しに必要な版と依存を保持し、入力由来・tile領域・保存世代・取消・資源寿命などの回帰や明示診断を用途に応じて維持する。一回限りの候補配信・案内・収集入口は履歴に保全し、将来の標準取得手順には継承しない。初回collectorの失敗と独立読戻し成功は両方を保存する。共有経路をまたぐ整理は[§12](#viewer-verification-cleanup)、通常操作・再生の未達は[Phase 3.5計画](phase3_5_webgpu_redesign_plan.md)へ渡す。
 4. **正本・受入れ・Git・進捗記録。** DocSync3の後、相談役の文書レビュー、ユーザーの研究Git反映、push後の実remote照合とViewer全体・Phase単位の進捗反映を終えた。原本・manifest・receipt・grantと旧報告の `accepted=false`、失敗・未確認の記録は当時の証拠として維持する。 [Step127・範囲変更後Phase 3の完了報告](../../reports/webgpu-4dgs-viewer/phase3/step127/step127-completion1/step127-completion-report.md)
 
-「残りは操作接続中心でPhase 3はほぼ完了」という旧概算は当時の評価として残す。Phase 3の完了は受入れ済みの参照成果の範囲であり、通常操作・連続再生の実用性は[Phase 3.5計画](phase3_5_webgpu_redesign_plan.md)の対応範囲で評価する。進捗と実機認可は以下に記録する。
+「残りは操作接続中心でPhase 3はほぼ完了」という旧概算は当時の評価として残す。Phase 3の完了は受入れ済みの参照成果の範囲であり、通常操作・連続再生の実用性は[Phase 3.5計画](phase3_5_webgpu_redesign_plan.md)の対応範囲で評価した。以下に各版の実績と実機認可の履歴を残す。
 
 <a id="phase35-validation-status"></a>
-### Phase 3.5の現在地（2026-12-21 JST）
+### Phase 3.5の現在地（2026-12-23 JST）
 
-**Step1「新WebGPU経路での通常利用の確立」は本人が機能受入れ済み。** [方式比較と選定](#phase35-v22)から[実装・初回V23・正式A/Bと保存・重畳V24](#phase35-f-results)、[最小接続V25・V26](#phase35-design29)、[正式Cの補完V27](#phase35-v27)、[通常版の本人確認V28](#phase35-v28)までが対象。[受入れの根拠と限界](#phase35-accepted)・[Step1完了とStep2の移行](#phase35-step2)・[Step2の完了](#phase35-step2-completion)・[Step3の版別実績と残課題](#phase35-remaining)を参照。以下の取得履歴は当時の版と判定で読む。運用は[Phase規則](governance/phase35-rules-ja.md)、Step1の評価目的・本人判断は[承認範囲](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-docsync1/step1-docsync1-instruction.txt#L8)と[主計画§5〜7](phase3_5_webgpu_redesign_plan.md#phase35-evaluation)、実機の取得原則は[検証設計§6.1](viewer_real_device_validation.md#viewer-evidence-first)を参照する。
+[最終受入れと適用範囲](#phase35-final-acceptance)を参照。以下の実績・失敗・訂正は、各版で実際に使った入力・設定と対応付けて読む。
+
+**Step1「新WebGPU経路での通常利用の確立」は本人が機能受入れ済み。** [方式比較と選定](#phase35-v22)から[実装・初回V23・正式A/Bと保存・重畳V24](#phase35-f-results)、[最小接続V25・V26](#phase35-design29)、[正式Cの補完V27](#phase35-v27)、[通常版の本人確認V28](#phase35-v28)までが対象。[受入れの根拠と限界](#phase35-accepted)・[Step1完了とStep2の移行](#phase35-step2)・[Step2の完了](#phase35-step2-completion)・[Step3の版別実績と残課題](#phase35-remaining)を参照。運用は[Phase規則](governance/phase35-rules-ja.md)、Step1の評価目的・本人判断は[承認範囲](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-docsync1/step1-docsync1-instruction.txt#L8)と[主計画§5〜7](phase3_5_webgpu_redesign_plan.md#phase35-evaluation)、実機の取得原則は[検証設計§6.1](viewer_real_device_validation.md#viewer-evidence-first)を参照する。
 
 #### 旧開発入口の履歴（帯別処理）
 
@@ -1985,7 +1987,7 @@ V2・V3とも専用資源の終了と原本保全を確認し、残枠は各0。
 **改訂Step3完了（2026-12-20 JST）。** [DocSync5の文書レビュー](../../reports/webgpu-4dgs-viewer/phase35/step3/step3-docsync5/step3-docsync5-advisor-result-review.md)を経て本人が研究Gitへ反映・pushした。相談役が対象56件と[実remote](../../reports/webgpu-4dgs-viewer/phase35/step3/step3-completion1/remote-verification.json)を独立に照合し、進捗反映と確認まで[完了した](../../reports/webgpu-4dgs-viewer/phase35/step3/step3-completion1/step3-completion-report.md)。DocSync5報告時点の待ち状態は解消済み。
 
 <a id="phase35-step4-handoff"></a>
-##### Step4への引継ぎとPhase 3.5の残課題
+##### 改訂Step3完了時の課題とStep4への引継ぎ
 
 **2026-12-21 JST、Step4改訂方針を本人が承認。** [Design1報告](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design1/step4-design1-report.md)と[当時の結果レビュー](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design1/step4-design1-advisor-result-review.md)を保全する。相談役は、利用者の操作と表示・出力の解像度、端末密度、SHと色の関係について方針とレビューが不十分だったため、Design1のまま実装へ進める推薦を撤回した。[改訂方針](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design2/step4-design2-advisor-policy.md)の「未承認」は提出時点の表示で、[後続の本人承認](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design2/step4-design2-user-approval.md)に基づきDesign2へ進んだ。操作の配置と固定寸法については[Design3の方針](#phase35-step4-design3)へ更新した。
 
@@ -2082,20 +2084,34 @@ Step4 DocSync1・2で[主計画§9](phase3_5_webgpu_redesign_plan.md#phase35-pro
 本人の所見は「操作自体は問題ありませんでした」。左下の「1×で毎秒1 s」の常設注釈は軽微な表示整理候補。削除の指示や受入れ前の必須修正はなく、表示は維持した。
 
 <a id="phase35-step4-acceptance"></a>
-###### Step4機能受入れとPhase 3.5の残件
+###### Step4機能受入れとPhase 3.5の判断根拠
 
 **2026-12-22 JST、[本人がStep4の機能を適用範囲と制約付きで受け入れた](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-docsync8/user-approval.md)。** 研究席の専用Edge・指定GPU、採用Bと既知入力について、各版で確認した条件に限る。[標準入口](../README.md#standard-viewer)の `build/viewer` は[Fix2隔離版と一致](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-docsync8/step4-docsync8-delivery.json)。[旧共有版](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-docsync8/step4-docsync8-preservation.json)は再現用に保全した。Step1・2・改訂Step3の受入れとGit完了は維持する。
 
-[63項目の継承・置換・終了](phase3_5_webgpu_redesign_plan.md#phase35-matrix)は利用要求R1〜R7に沿い、[Phase完了条件](phase3_5_webgpu_redesign_plan.md#phase35-completion)を次の根拠で判断する。各記録の成立範囲を現行版の全条件に広げない。
+[63項目の継承・置換・終了](phase3_5_webgpu_redesign_plan.md#phase35-matrix)は利用要求R1〜R7に沿い、[Phase完了条件](phase3_5_webgpu_redesign_plan.md#phase35-completion)に対応付けた。各記録の成立範囲を現行版の全条件に広げない。
 
 | 条件・要求 | 版別に使う根拠と残る境界 |
 |---|---|
 | C1　R1・R5 | [Implement1の既知入力](#phase35-step4-implement1)と[実機記録](#phase35-step4-validation)、[V7・V8](#phase35-step4-implement2)、Design4の時間解釈。Bの実効SH0/0、V8の小入力SH0/2と人工係数での空間3次・時間色を区別する。換算不明時の1×は観察用の毎秒1表示単位。物理時間・物理場の精度は保証しない |
 | C2・C3　R2〜R4・R6 | [改訂Step3](#phase35-step3-acceptance)の全点・軽量化・復帰、V7・V8の旧保存と出力後の復帰、[V10〜V13](#phase35-step4-playback-results)の再生・設定・停止復元・入力、V14の二つの出力。保存像と次の明示操作の条件、旧版の丸めを区別する |
 | C4・C5　各操作とR7 | [共有資源と回収](phase3_5_webgpu_redesign_plan.md#phase35-ownership)、容量・交換・取消、Implement3の最新要求集約、各版の終了記録を使う。製品に常時検算・全要求履歴を追加していない。論理量から実VRAMを推定せず、長時間・全負荷・全点高fpsや厳密な実提示頻度を保証しない |
-| C6　全項目 | Step2の旧経路退役を維持。旧版・reader・原本・失敗記録は再現用に保全し、取得用処理を通常配信に戻さない。各機能の継承先、現役依存と未整理の仮実装・重複の有無、最終案内と配信の対応を全差分レビューで確認する |
+| C6　全項目 | Step2の旧経路退役を維持。旧版・reader・原本・失敗記録は再現用に保全し、取得用処理を通常配信に戻さない。各版の差分レビューを引き継ぎ、[Step4の文書・通常配信と累積変更を確認した](#phase35-step4-completion) |
 | C7　R1〜R7を通した利用 | V9は当時のGUI、[V14](#phase35-step4-validation14)は修正版の自由操作に限る。未確認事項を一律の追加試験や本人の動作検査へ移さない |
 
-Step4は文書・配信と累積差分の相談役レビュー、本人の研究Git反映・push、その確認後の進捗反映が残る。Phase 3.5全体は、上記の証拠と制約で研究用途に必要な範囲を満たすか、未解決の機能障害や整理漏れがないかをまとめ、本人が別に最終判断する。全4 Stepの構成は維持する。
+<a id="phase35-step4-completion"></a>
+##### Step4完了（2026-12-22 JST）
 
-[Phase 4](phase4_and_later_scalability_design.md#viewer-phase-boundary)はその後の実測で不足する性能やさらなる規模拡張を必要に応じて扱う。Phase 4・5は未着手で、全候補の導入をPhase 5の前提にしない。SPH直接変換研究の凍結を維持する。改訂Step3の受入れやStep4の方針承認で恒久的な受渡形式、物理ID、物理場の精度や将来の全Gaussian常駐を確定しない。
+[文書・通常配信の相談役レビュー](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-docsync8/step4-docsync8-advisor-result-review.md)後、本人が研究Gitへ40件（変更34・追加6）を反映してpushした。相談役は[対象ファイルとmode・親・件名の基準](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-user-git1/step4-user-git-manifest.json)と[本人Git後の照合結果](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-completion1/git-postpush-check.json)を確認し、[実remoteの照合](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-completion1/remote-verification.json)と[進捗反映・独立照合](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-completion1/step4-completion-report.md)まで完了した。DocSync8のGit待ちと、Step4完了報告にあるPhase全体の判断待ちは、それぞれの報告時点の記録である。
+
+<a id="phase35-final-acceptance"></a>
+### Phase 3.5 最終受入れ・成果完了（2026-12-23 JST）
+
+**[本人が適用範囲と制約を前提にPhase 3.5全体を最終受入れした](../../reports/webgpu-4dgs-viewer/phase35/phase35-final-docsync1/user-approval.md)。** [Step1の方式選定と通常利用](#phase35-accepted)、[Step2の標準移行](#phase35-step2-completion)、[改訂Step3の全点と任意設定](#phase35-step3-completion)、[Step4の既知入力・観察・保存](#phase35-step4-completion)で全4 Stepを完了した。[C1〜C7と63項目の版別根拠](#phase35-step4-acceptance)が判断の範囲を示す。
+
+- **通常の描画と操作。** [Implement3＋Fix2](#phase35-step4-playback-results)の標準WebGPU経路は、真の4D分布を指定時刻で評価し、固定版Radixの下位処理と固定混合Fを用いる。入力・派生列をGPU上で共有し、実件数で発行する。操作・再生の要求を最新の視点と時刻にまとめ、全点を含む基本設定に対する一時軽量化が終わるとその最新状態に戻る。通常操作は[取得後の解析](viewer_real_device_validation.md#viewer-evidence-first)を待たない。
+- **表示と保存。** 入力が対応するSH次数・解像度を選び、時間付き入力では再生速度を表示上限とは独立に調整できる。設定v2で条件を再利用し、[通常保存v6と別寸法出力v3](#phase35-step4-validation14)で提示面と親から別に描いた像を区別する。[旧保存の読戻し](phase3_5_webgpu_redesign_plan.md#phase35-resume-playback)でも復元直後の停止像と次の明示再生の条件を分ける。
+- **適用範囲。** 指定研究席のEdge・RTX 3080 Ti Laptop GPU、採用Bと各版で確認した既知入力・設定に限る。全点での高fps、全入力・機器・高次SH・長時間・全負荷での性能、厳密な実提示fpsや実VRAMは保証しない。[入力・カメラ版のnullと常設注釈の所見](#phase35-step4-validation14)、[自動API `fill` の未達と通常Tabの訂正](governance/phase35-failure-cases-ja.md#p35-step4-tab)を含め、当時の制約・失敗・訂正を保全する。受入れに一律の再試験や追加修正を課さない。
+
+今回の終了文書には、相談役のレビュー、本人による文書のGit反映・push、その確認後の進捗反映が残る。Phaseの成果に対する本人判断は確定している。[Phase固有の運用](governance/phase35-rules-ja.md#phase35-closeout)は今回の終了処理までとする。
+
+[Phase 4・5への引継ぎ](viewer_phase_lifecycle_design.md#viewer-phase35-handoff)では、利用可能な描画基盤と未決の研究課題を区別する。両Phaseは未着手で、開始・範囲は本人が別途判断する。SPH直接変換は独立した研究として凍結中であり、今回の成果から真の4D表現の科学的優位性、物理場の精度や恒久的な変換契約の成立は導けない。

@@ -1,10 +1,10 @@
 # Phase 4以降のscalability・streaming・科学可視化設計
 
-更新日 2026-12-22 JST。[Phaseの引継ぎと役割終了](viewer_phase_lifecycle_design.md#viewer-phases)を適用する。本書はPhase 4・5で必要に応じて選ぶ技術候補と評価方法を扱う。
-状態: 将来設計。§3.3のPhase 5名称・責務・評価範囲は計画として承認済みで、具体手段・外部方式は将来候補。現在の作業範囲とfreezeは[現在地正本§29](phase3_current_state.md#step127-migration-reassessment)に従う。本書はPhase 4・5開始、一般freeze解除、新Step、実装、外部方式の採用を認可しない。
+更新日 2026-12-23 JST。[Phaseの引継ぎと役割終了](viewer_phase_lifecycle_design.md#viewer-phases)を適用する。本書はPhase 4・5で必要に応じて選ぶ技術候補と評価方法を扱う。
+Phase 4・5は未着手。§3.3のPhase 5名称・責務・評価範囲は計画として承認済みで、具体手段・外部方式は将来候補。現在の作業範囲とfreezeは[現在地の最終受入れと適用範囲](phase3_current_state.md#phase35-final-acceptance)に従う。本書はPhase 4・5開始、一般freeze解除、新Step、実装、外部方式の採用を認可しない。
 
 Phase 4・5はそれぞれ[Viewer共通規則](governance/viewer-rules-ja.md)を継承し、[Viewerの失敗例](governance/viewer-failure-cases-ja.md)を参照する。
-技術的な依存があっても、[Phase 3.5の実機委任・直接転送の試行とPDCAの設定](governance/phase35-rules-ja.md)や実行枠は自動継承しない。各Phaseの採用設定はその対象と承認範囲で判断する。
+技術的な依存があっても、[Phase 3.5の実機委任・直接転送の試行とPDCAの設定](governance/phase35-rules-ja.md#phase35-closeout)や実行枠は自動継承しない。各Phaseの採用設定はその対象と承認範囲で判断する。
 
 ## 1. この文書の目的
 
@@ -74,15 +74,18 @@ image-to-3D生成は、Viewerのscalability責務とは別である。
 
 Phase 3の原目的は実用的なWebGPU Viewerだった。Step127と範囲変更後のPhase 3は、採用条件のWebGPU描画・有限な手動操作・同世代保存、通常経路の制約・原因分析を参照成果として2026-12-11 JSTに完了した。Phase 3では通常操作・連続再生の実用性が未達だった。 [現在地§29](phase3_current_state.md#step127-migration-reassessment)
 
-[Phase 3.5](phase3_5_webgpu_redesign_plan.md)は、入力・scene資源から提示・保存まで通常経路を再設計し、事前に定める機器・データ規模・品質の対応範囲で利用可能な基盤を成立させる。既知入力の表示、全点を含む設定、操作・再生・停止、同世代保存・復元を担う。品質を調整しても通常利用を妨げる主要な構造問題はPhase 3.5で検証・是正する。
+[Phase 3.5の最終受入れ](phase3_current_state.md#phase35-final-acceptance)により、研究席のEdge・RTX 3080 Ti Laptop GPU、採用Bと各版で確認した既知入力・設定の範囲で、読込みから操作・再生・停止、保存・復元までの通常WebGPU基盤が成立した。[数値・設定と出力の継承範囲](viewer_phase_lifecycle_design.md#viewer-lifetimes)に従う。
 
 [Phase 3.5 Step1](phase3_current_state.md#phase35-accepted)は2026-12-18 JSTに採用B・研究席・指定品質の範囲で本人受入れと完了処理を終えた。開発入口の通常Fは真の4D評価・固定版Radix下位処理・固定混合を使う。§9の外部候補、未採用表記や旧bitonic・tile構成との比較は各調査時点のもの。
 
 [Step2の改訂方針](phase3_5_webgpu_redesign_plan.md#phase35-cleanup)に従い、Implement2で標準入口を通常Fに一本化し、旧参照画面・旧描画器とその専用UI・専用試験を現役から外した。旧版の再現手段を保全し、2026-12-19 JSTの移行後実機確認・本人確認と通常保存の照合を経て、[2026-12-20 JSTに本人がStep2の機能を受け入れた](phase3_current_state.md#phase35-step2-acceptance)。同日、[研究Git・実remote確認・進捗反映まで完了した](phase3_current_state.md#phase35-step2-completion)。
 
-[Step3 Validation1](phase3_current_state.md#phase35-step3-validation1)の全点手動描画・原寸1280×720保存と軽量への往復は旧二モード版に限る。[改訂Step3 Implement2](phase3_current_state.md#phase35-step3-implement2)は採用Bを一度読み、共有母列・派生列で任意設定、全点基本設定での一時軽量化と復帰、提示世代のv3保存と旧v1/v2復元を実装した。実機での客観評価と本人確認を経て、[本人が2026-12-20 JSTに採用B・指定研究席の範囲で機能を受け入れた](phase3_current_state.md#phase35-step3-acceptance)。[改訂Step3の完了](phase3_current_state.md#phase35-step3-completion)後もPhase 3.5全体は未完了。[Step4 Implement1](phase3_current_state.md#phase35-step4-implement1)は[自動／固定表示と一枚出力](phase3_5_webgpu_redesign_plan.md#phase35-display-size)を含め実装・オフライン回帰のレビューを通過した。[Implement1の実機実績](phase3_current_state.md#phase35-step4-validation)と[V6の本人指摘](phase3_current_state.md#phase35-step4-design3)を経て、[Implement2＋Fix1](phase3_current_state.md#phase35-step4-implement2)でDesign3を実装した。[V9の本人所見](phase3_current_state.md#phase35-step4-design4)は当時のGUIに限る。[Design4の再生速度と表示上限](phase3_5_webgpu_redesign_plan.md#phase35-playback)をImplement3で実装し、Fix2とV14を経て本人が[Step4の機能を範囲付きで受け入れた](phase3_current_state.md#phase35-step4-acceptance)。Phase 3.5の最終判断は別に行う。Phase 4の最適化を前提にせず、30／60fpsの選択を達成性能と扱わない。共有列や作業組の論理量から実VRAMや速度は決められない。静的3D、時間付き非回転3D、旧GPU SH2、旧CPU空間色・条件付き時間色の継承と、そのために必要な容量・配置・分割はPhase 3.5で扱う。
+[Step3 Validation1](phase3_current_state.md#phase35-step3-validation1)の全点手動描画・原寸1280×720保存と軽量への往復は旧二モード版に限る。[改訂Step3 Implement2](phase3_current_state.md#phase35-step3-implement2)は採用Bを一度読み、共有母列・派生列で任意設定、全点基本設定での一時軽量化と復帰、提示世代のv3保存と旧v1/v2復元を実装した。実機での客観評価と本人確認を経て、[本人が2026-12-20 JSTに採用B・指定研究席の範囲で機能を受け入れた](phase3_current_state.md#phase35-step3-acceptance)。[改訂Step3の完了](phase3_current_state.md#phase35-step3-completion)後、[Step4 Implement1](phase3_current_state.md#phase35-step4-implement1)は[自動／固定表示と一枚出力](phase3_5_webgpu_redesign_plan.md#phase35-display-size)を含め実装・オフライン回帰のレビューを通過した。[Implement1の実機実績](phase3_current_state.md#phase35-step4-validation)と[V6の本人指摘](phase3_current_state.md#phase35-step4-design3)を経て、[Implement2＋Fix1](phase3_current_state.md#phase35-step4-implement2)でDesign3を実装した。[V9の本人所見](phase3_current_state.md#phase35-step4-design4)は当時のGUIに限る。[Design4の再生速度と表示上限](phase3_5_webgpu_redesign_plan.md#phase35-playback)をImplement3で実装し、Fix2とV14を経て本人が[Step4の機能を範囲付きで受け入れた](phase3_current_state.md#phase35-step4-acceptance)。[Step4完了](phase3_current_state.md#phase35-step4-completion)時の通常版はImplement3＋Fix2。30／60fpsは表示上限であり、実提示頻度を保証しない。
 
-Phase 4はこの基盤でさらに性能や入力規模・品質を高める必要が実測で示された場合に対象を絞る。追加高速化、LoD、streaming、out-of-core、圧縮等から目的に必要な手段を選び、近似内容と誤差・資源・速度を評価する。目的を満たせば不要な候補は実施しない。[Phase 3.5の完了条件](phase3_5_webgpu_redesign_plan.md#phase35-completion)は出発点であり、現容量や寸法を将来上限として固定しない。
+<a id="viewer-phase4-handoff"></a>
+**Phase 4への引継ぎ。** 研究に必要な入力・視点・時刻・品質設定と使用機器をそろえ、実測で規模・速度・効率の不足が判明した場合に対象を選ぶ。採用した[数値規約と全点処理](#viewer-exact-full-scene-gate)、表示世代と保存の対応を基準に、分割だけで結果を保てる場合と近似を伴う場合を区別する。旧Stride 8・上限30,000や当時の固定寸法を将来上限にしない。
+
+追加高速化・LoD・streaming・out-of-core・圧縮は候補にとどまる。選ぶ際は、何を近似しどの時点で省くか、画質と物理量の誤差、粒子・時刻の対応と由来、転送量・保持量・実測時間への影響を分けて評価する。これまでの論理容量から実VRAMや全負荷時の性能は決められない。
 
 **規模を広げるときの基準。** [起動・待ち・規模の調査](../../reports/webgpu-4dgs-viewer/phase35/step1/step1-investigation7/step1-investigation7-report.md#L127)では、正式再生の最大可視6,674件と、実GPUで30,001件から30,000件を採用した境界試料を区別した。常時3万件・高被覆での性能は未実証。時間評価・投影の候補数、採用数と重なり、解像度、単一bindingがどの程度制約するかを必要な入力・品質に沿って判断する。
 
@@ -145,14 +148,15 @@ LOD、streaming、compressionは現在の必須実装ではない。real-time利
 
 ### 3.3 Viewer Phase 5「科学可視化」（計画上の方針承認・未着手）
 
-Phase 5の前提は利用可能な描画基盤と対象入力の明示契約である。対象規模が3.5で足りれば、Phase 4の一括実施を経ずに進む候補になる。必要な規模対応だけを利用し、開始は別途判断する。直接変換側の科学的評価もViewer Phase 5完成を待たない。
+[受入れ済みの通常WebGPU基盤](phase3_current_state.md#phase35-final-acceptance)を利用する。対象入力の明示契約は変換側と具体化する。対象規模が3.5で足りれば、Phase 4の一括実施を経ずに進む候補になる。必要な規模対応だけを利用し、開始・範囲は本人が別途判断する。直接変換側の科学的評価もViewer Phase 5完成を待たない。
 
+**照会へつなぐ三つの対応。** [時間評価から3D断面、描画番号から入力版・時点・元レコード、表示面から実表示状態](phase3_5_webgpu_redesign_plan.md#phase35-three-boundaries)をたどれるようにする。元行はその入力での位置を示す。時刻を越える物理粒子IDには使えない。例えば一つのGaussianが複数の粒子を代表する場合、照会で返すのが元の各粒子の値か統合値かを決め、統合単位・ID対応・物理量・単位・時刻・由来を変換側と明示する。入力版がnullの記録から未提供の対応を作らない。
 <a id="viewer-scientific-color"></a>
 **外観の色と物理量の表示。** [Phase 3.5 Step4](phase3_5_webgpu_redesign_plan.md#phase35-profiles)では既知入力の色を扱う。Implement1の空間3次・時間色の検算は人工係数例に限る。SH0でも高彩度RGBを表せる。視線依存の外観、時間色、背景・α合成後の画素と元の物理値を区別する。カルマン渦の符号別、阿蘇のゼロ／非ゼロの色分けは静的な表示例に限る。圧力コンターの規約、真の4DGSへの直接変換の成立、変換器の恒久形式をここから導かない。
 
 Phase 5は物理量・単位・値域・閾値、伝達関数／カラーマップ、凡例、元粒子・統合単位への照会を扱う。粒子を色付けした像と再構成した物理場の表示を区別し、物理値の色がカメラ方向だけで変わらないよう外観用SHと分ける。Step4では入力版・時刻・元行と提供された外部ID・属性参照を保ち、未知の値を補わない。[Design3の任意設定JSON](phase3_5_webgpu_redesign_plan.md#phase35-settings)はViewerで入力を解釈し表示条件を共有するために使う。表示時間の秒換算が不明な場合の観察速度から物理時刻を推定しない。直接変換の恒久形式や物理属性の供給契約を定めず、物理量選択・凡例・粒子照会をStep4に加えない。照会API、全属性のGPU常駐や最終時間表現を先に固定しない。
 Viewer Phase 5は、直接変換されたSPHデータを研究者が
-自由視点・時系列で読み解くための**表示・照会**を担う。今回承認されたのは名称・責務・評価範囲であり、
+自由視点・時系列で読み解くための**表示・照会**を担う。計画として承認されたのは名称・責務・評価範囲であり、
 既存の近似誤差評価とStep124の限定受入れは、その採用条件に従う。
 
 program全体の目的とownerは§1で参照するPRG-GOAL／ROLE／IFACE／PHASE／REALTIMEに従う。

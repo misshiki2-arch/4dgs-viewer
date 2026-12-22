@@ -1,7 +1,7 @@
-> **[Phase 3.5 Step 1](docs/phase3_current_state.md#phase35-accepted)** closed on 2026-12-18 JST after user acceptance at the development entry within the stated limits.
-> [Step 2](docs/phase3_current_state.md#phase35-step2-completion) closed on 2026-12-20 JST within the tested scope. [Start the standard WebGPU viewer](#standard-viewer).
-> [Revised Step 3](docs/phase3_current_state.md#phase35-step3-completion) closed on 2026-12-20 JST after acceptance for adopted B on the research workstation. The [approved Step 4 revision](docs/phase3_current_state.md#phase35-step4-handoff) supersedes the initial recommendation to implement Design1.
-> On 2026-12-22 JST the user [accepted Step 4 functionality](docs/phase3_current_state.md#phase35-step4-acceptance) within the documented limits. The standard viewer uses **Implement3 + Fix2**. Step 4 Git completion and final Phase 3.5 acceptance remain open.
+> **[Phase 3.5 is complete](docs/phase3_current_state.md#phase35-final-acceptance).** The user accepted the results on 2026-12-23 JST for the documented inputs and settings on the research workstation (Edge, RTX 3080 Ti Laptop GPU).
+> [Start the standard WebGPU viewer](#standard-viewer) to use **Implement3 + Fix2**.
+> [Step 1](docs/phase3_current_state.md#phase35-accepted) closed on 2026-12-18 JST. [Step 2](docs/phase3_current_state.md#phase35-step2-completion) and [revised Step 3](docs/phase3_current_state.md#phase35-step3-completion) closed on 2026-12-20 JST.
+> [Step 4](docs/phase3_current_state.md#phase35-step4-completion) closed on 2026-12-22 JST after [the design revision](docs/phase3_current_state.md#phase35-step4-handoff) and [functional acceptance](docs/phase3_current_state.md#phase35-step4-acceptance).
 > Phase 2 is closed. Step127 and the revised Phase 3 are complete within the
 > [accepted reference scope](docs/phase3_current_state.md#step127-migration-reassessment).
 
@@ -27,8 +27,8 @@ and physical values. The separate direct conversion project remains on hold.
 ## Working documents
 
 Start with the [common documents](../4dgs-development-governance/README.md)
-and [Viewer rules](docs/governance/viewer-rules-ja.md). For Phase 3.5, follow
-[the settings for that Phase](docs/governance/phase35-rules-ja.md).
+and [Viewer rules](docs/governance/viewer-rules-ja.md). For the Phase 3.5 record, see
+[the operating arrangements through closeout](docs/governance/phase35-rules-ja.md).
 Read the [common questions](../4dgs-development-governance/ADVISOR_FAILURE_PREVENTION_CHECKLIST_JA.md),
 [Viewer examples](docs/governance/viewer-failure-cases-ja.md) and the applicable
 [Phase 3.5 examples](docs/governance/phase35-failure-cases-ja.md).
@@ -36,7 +36,7 @@ Read the [common questions](../4dgs-development-governance/ADVISOR_FAILURE_PREVE
 
 ## Status
 
-This repository is under active development and remains **experimental**.
+This research viewer remains **experimental**.
 
 The Phase 3.5 workspace is `/home/demo/work/GaussianSplats3D_phase35` on `phase35-webgpu-redesign`. The original `/home/demo/work/GaussianSplats3D` on `phase3-webgpu-compute-prototype` preserves the accepted Phase 3 reference and existing work. [Workspace and start conditions](docs/phase3_5_webgpu_redesign_plan.md#phase35-start)
 
@@ -49,7 +49,7 @@ See the [Viewer lifecycle](docs/viewer_phase_lifecycle_design.md#viewer-phases) 
 - **Phase 3** aimed for a practical WebGPU viewer. The reduced scope covers correct rendering,
   bounded manual operation and same-generation saving under adopted conditions,
   with verified constraints and cause analysis. This revised scope is complete.
-- **Phase 3.5** aims to make it practical to follow a moving feature from
+- **Phase 3.5** lets researchers follow a moving feature from
   any viewpoint, stop playback and save the displayed generation. The
   [V20 and V21 results](docs/phase3_current_state.md#phase35-v20-v21)
   informed a [shared WebGPU design](docs/phase3_5_webgpu_redesign_plan.md#phase35-options)
@@ -59,11 +59,13 @@ See the [Viewer lifecycle](docs/viewer_phase_lifecycle_design.md#viewer-phases) 
   Step 2 Implement2 made F the standard path and retired the legacy renderer,
   reference page and diagnostic controls. [Step 3 Validation1](docs/phase3_current_state.md#phase35-step3-validation1)
   covered manual use and five JSON/PNG pairs in the earlier two-mode build.
-  Step 3 Implement2 now shares one set of source and derived rows across
+  Revised Step 3 shares one set of source and derived rows across
   [all quality settings](docs/phase3_5_webgpu_redesign_plan.md#phase35-step3).
-- **Phase 4** addresses further performance or scale needs demonstrated after
-  the Phase 3.5 capabilities are in place.
-  Select only the measures needed for the target workload.
+  Step 4 added controls for known inputs, SH, resolution and playback,
+  reusable settings and a separate still export. See the [handoff](docs/viewer_phase_lifecycle_design.md#viewer-phase35-handoff).
+- **Phase 4** is conditional on a measured shortfall in speed, efficiency or
+  scale for the intended workload and hardware. Neither Phase 4 nor Phase 5
+  has started.
 - **Phase 5** covers scientific visualization and queries on directly converted
   data. A usable viewer and an explicit input contract may suffice without a
   separate scale expansion. See the [planning scope](docs/phase4_and_later_scalability_design.md#viewer-phase5-scientific-visualization).
