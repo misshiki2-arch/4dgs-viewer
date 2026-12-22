@@ -43,7 +43,7 @@ const project=await load('project');
 assert.equal(project.match(/struct Splat .*/)[0],surface.match(/struct Splat .*/)[0]);
 assert(project.includes('r.xz|(r.yw<<vec2u(16u))')&&surface.includes('r>>vec2u(16u)'));
 assert(surface.includes('@interpolate(flat) rect:vec2u'));
-assert(project.includes('let row=i*f.ids.x')&&project.includes('3u*row'));
+assert(project.includes('let row=i*f.ids.x')&&project.includes('3u*local')&&project.includes('local=row-first'));
 assert((await load('output')).includes('vec2f(frame[14].xy)'));
 logs.bindings=radix.length;
 function data(n,rest=0){
@@ -167,7 +167,9 @@ for(const failure of ['limit','pipeline','submit','empty','scope','uncaptured'])
     t.hooks.deviceLimits={maxBufferSize:1024};
     await assert.rejects(openDevice(await t.gpu.requestAdapter(),1),/device maxBufferSize/);
     assert(t.hooks.destroyed);
-    await assert.rejects(openDevice(await transport().gpu.requestAdapter(),3248901),/adapter maxStorageBufferBindingSize/);
+    const limited=await openDevice(await transport().gpu.requestAdapter(),3248901);
+    assert.equal(limited.limits.maxStorageBufferBindingSize,2**27);
+    limited.destroy();
     continue;
   }
   if(failure==='pipeline')t.device.createRenderPipelineAsync=async()=>{throw Error('compile rejected');};

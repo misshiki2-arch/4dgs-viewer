@@ -93,13 +93,32 @@ The standard viewer uses WebGPU F and pinned Radix components.
 covered the earlier two-mode build on B, including manual full-population
 use and same-generation saving at 1280×720.
 [Revised Step 3 Implement2](phase3_current_state.md#phase35-step3-implement2)
-passed implementation and offline review. It shares source and derived rows
-across settings, applies motion and playback overrides, saves the displayed
-generation in v3 and restores compatible F v1/v2 saves. After device validation
+passed implementation and offline review. That build shared source and derived rows
+across settings, applied motion and playback overrides, saved the displayed
+generation in v3 and restored compatible F v1/v2 saves. After device validation
 and user testing, the user [accepted revised Step 3 functionality](phase3_current_state.md#phase35-step3-acceptance)
-for adopted B on the research workstation on 2026-12-20 JST. Phase 3.5 remains open.
-[Step 4](phase3_5_webgpu_redesign_plan.md#phase35-steps) input adapters and additional display settings
-are in the approved scope. Detailed design and implementation have yet to start.
+for adopted B on the research workstation on 2026-12-20 JST. [Step 3 closed](phase3_current_state.md#phase35-step3-completion). Phase 3.5 remains open.
+After the [Step 4 Design1 report](phase3_current_state.md#phase35-step4-handoff), the advisor withdrew the recommendation to implement it as written.
+The user approved the [Design2 policy](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design2/step4-design2-advisor-policy.md). The [Step 4 Design2 report](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design2/step4-design2-report.md) passed [advisor review](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design2/step4-design2-advisor-result-review.md).
+
+[Step 4 Implement1](phase3_current_state.md#phase35-step4-implement1) passed [implementation and offline review](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-implement1/step4-implement1-advisor-result-review.md).
+Ordinary F now evaluates supported spatial and temporal color on the GPU,
+shares resident rows and orders candidates globally across binding ranges.
+[Implement1 device evidence](phase3_current_state.md#phase35-step4-validation)
+covers v4 saves and export-v1 stills. After [V6 user feedback](phase3_current_state.md#phase35-step4-design3),
+[Implement2 + Fix1](phase3_current_state.md#phase35-step4-implement2) introduced the
+[Design3 interface](phase3_5_webgpu_redesign_plan.md#phase35-controls).
+That build distinguished viewer-settings v1, save-v5 copies of displayed generations
+and export-v2 renders with their own projection and parent reference.
+[V9 feedback](phase3_current_state.md#phase35-step4-design4) concerns that build.
+[Implement3 + Fix2](phase3_current_state.md#phase35-step4-playback-results) implements the
+[Design4 playback policy](phase3_5_webgpu_redesign_plan.md#phase35-playback).
+It keeps the input evaluation and F composition path. The clock selects
+the latest time independently of the continuous draw cap. The displayed
+generation remains the source of save-v6. Export-v3 records its own draw
+and the parent held when opening the panel. See [restore and resume](phase3_5_webgpu_redesign_plan.md#phase35-resume-playback).
+[Step 4 functionality](phase3_current_state.md#phase35-step4-acceptance) was accepted within
+the documented scope. Phase 3.5 awaits final acceptance.
 The retired renderer and profiles remain historical. Step125 links below point to the preserved checkout.
 
 A full-population claim needs evidence of coverage, global ordering and

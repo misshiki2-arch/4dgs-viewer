@@ -1,6 +1,6 @@
 # Viewer実機検証設計
 
-2026-12-20 JST。§1〜6.1と§7・8はViewer共通の検証方法で、個別Phaseの参照はそのPhaseに限る。Phase 3.5 Step1では、[選定前の実機比較](#viewer-step1-comparison)と[選定後の初回・正式三評価](#viewer-step1-selected)を分ける。§6.2・6.3はFix10固定版に限る。[§6.5](#viewer-step2-migration)はStep2の移行確認、[§6.6](#viewer-step3-full)はStep3の版別実績・機能受入れとStep4の確認方針を扱う。実施順序は主計画§7の[Step1](phase3_5_webgpu_redesign_plan.md#phase35-step1-pdca)・[Step2](phase3_5_webgpu_redesign_plan.md#phase35-step2-sequence)、試行結果・残枠は[現在地§29](phase3_current_state.md#phase35-validation-status)を参照する。
+2026-12-22 JST。§1〜6.1と§7・8はViewer共通の検証方法で、個別Phaseの参照はそのPhaseに限る。Phase 3.5 Step1では、[選定前の実機比較](#viewer-step1-comparison)と[選定後の初回・正式三評価](#viewer-step1-selected)を分ける。§6.2・6.3はFix10固定版に限る。[§6.5](#viewer-step2-migration)はStep2の移行確認、[§6.6](#viewer-step3-full)はStep3の版別実績と[Step4の確認範囲と結果](#viewer-step4-scope)を扱う。実施順序は主計画§7の[Step1](phase3_5_webgpu_redesign_plan.md#phase35-step1-pdca)・[Step2](phase3_5_webgpu_redesign_plan.md#phase35-step2-sequence)、試行結果・残枠は[現在地§29](phase3_current_state.md#phase35-validation-status)を参照する。
 
 ## 1. 目的
 
@@ -19,7 +19,7 @@ Phase 3.5での担当・一括認可と追加取得の扱いは[Phase規則](gov
 <a id="viewer-validation-responsibilities"></a>
 ## 4. 評価分担
 
-| 確認項目 | 自動検証 | ユーザー確認 |
+| 確認項目 | 担当側の確認 | ユーザー確認 |
 | --- | --- | --- |
 | 初回表示・正しさ | 実WGSL・pipeline・GPUエラー、初回提示、数値・画像・要求と提示世代、JSON／PNGの独立照合 | 必要時に初回表示を目視し、画像の自然さ、ちらつき、違和感を確認 |
 | 構成改善・性能 | 同条件で転送・CPU／GPU同期、提示・応答の時間、仕事量と資源管理を照合 | 実測結果が研究上の利用条件を満たすか判断 |
@@ -27,6 +27,8 @@ Phase 3.5での担当・一括認可と追加取得の扱いは[Phase規則](gov
 | Phase受入れ | 根拠となる原本・判定を提示 | 相談役のレビューと本人確認を踏まえ、ユーザーのみが最終受入れを決定 |
 
 評価条件と判定は該当の認可・設計に従う。見た目と研究適合性は自動評価を補助として本人が確認する。
+
+[役割表と実機委任](../../4dgs-development-governance/00_GOVERNANCE_AND_ROLE_BOUNDARIES_JA.md#gov-role-05)に従い、操作で確かめられる機能と案内の正しさは担当側で確認する。VS Code担当は配信・所有、機能の実操作、原本保全、独立照合と原因調査を担う。相談役は範囲と分担を定め、案内を実画面と突き合わせて結果をレビューする。相談役自身の操作も認可範囲に明記する。未実施・不成立・欠測は担当側に残し、本人の確認項目に移さない。
 
 ## 5. 可視性・フォーカスと取得状態
 
@@ -200,7 +202,7 @@ V27では全期間のイベントを監査したうえで、再生開始の採�
 [実効条件、本人所見と独立照合](phase3_current_state.md#phase35-step2-acceptance)を踏まえ、2026-12-20 JSTに本人がStep2の機能を受け入れた。同日、[Step2は完了](phase3_current_state.md#phase35-step2-completion)した。結果の適用範囲は当時の軽量条件に限る。
 
 <a id="viewer-step3-full"></a>
-### 6.6 Phase 3.5 Step3　全点機能と性能の確認方針
+### 6.6 Phase 3.5 Step3の実績とStep4の確認範囲
 
 [Step3 Validation1](phase3_current_state.md#phase35-step3-validation1)はImplement1＋Fix1の標準Fで、採用Bの全点手動表示・視点と時刻の変更・軽量復帰と再生停止・再選択・復元を確認した。全点v2が4対、軽量v1が1対。別モードの証拠として再利用する。1系列使用・残0。
 
@@ -211,20 +213,71 @@ V27では全期間のイベントを監査したうえで、再生開始の採�
 | [Validation2](phase3_current_state.md#phase35-step3-validation2) 自動1系列 | 任意設定と全点・倍率の変更、重複する操作と再生の両終了順、停止・時刻変更、保存中の次操作と場面交換。通常8対、旧v1/v2とv3からの復元3件。UI確認時間には配送や観測間隔を含む |
 | [Validation3](phase3_current_state.md#phase35-step3-validation3) 本人1セッション | 計時列・自動操作なし。本人の操作感と、通常保存した全点・原寸の確定像1対を確認。復元操作の履歴、軽量化無効時の性能は不明 |
 
-両方とも所有終了・原本保全済みで残枠0。使用済み認可を流用しない。取得支援は各報告先に保全し、通常起動・操作に接続しない。
+両方とも所有終了・原本保全済みで残枠0。使用済み認可を流用しない。取得支援は各報告先に保全し、通常起動・操作に接続しない。[改訂Step3は完了済み](phase3_current_state.md#phase35-step3-completion)。
 
 **確認の順序。** [§6.1](#viewer-evidence-first)に従い、標準入口で通常操作を行い、環境・入力と操作事実、提示状態、通常JSON／PNG、必要最小限の時間と画面を先に残す。押下時の実面を採り、前段で見た世代との違いや画素差で独立の取得を止めない。復元元JSONの受領、次の保存で失効するリンク等の実依存を守り、PNG受領や書込み完了を独立の操作・最後の撮影へ持ち込まない。受領、リンク処理、所有終了と欠測を別に記録し、原本保全後に独立照合する。
 
 - [改訂Step3](phase3_5_webgpu_redesign_plan.md#phase35-step3)の共通経路を確認するときは、標準FでBを一度開き、任意整数Stride、有限予算／予算なし、倍率を独立に変更する。設定変更時の入力再取得の有無を確認する。全点を基本に操作と再生を重ね、操作を先に終える場合と再生を先に止める場合で、どの上書きが残るかを追う。両方が終わった時点の姿勢・時刻が基本設定で描かれるかを確かめる。全点の3,248,901行、正当な除外、元行対応と分割をまたぐ大域順序・F合成の判断には実装とオフライン根拠も用いる。
-- 「指定」と「提示」を区別し、押下時の世代・実効条件・原寸と通常v3のJSON／PNGを照合する。途中・確定・復元、反映待ち、保存中の次操作・再設定を区別する。既存のv1/v2やv3を復元するときは、まず保存時の像、次の明示操作で基本設定と有効な上書き、再保存では新たに提示した世代を追う。全点指定と倍率1は独立で、軽量像の拡大から原寸1280×720の描画を認定しない。
-- [Step4](phase3_5_webgpu_redesign_plan.md#phase35-profiles)の全体方針は承認済みで、詳細設計・実装は未着手。既知入力への拡張後は採用Bへの回帰とともに、入力ごとに単体選択・drop・交換から、camera、時間の適用、尺度・時間幅・prefilter、実係数に基づく色・周期・背景、原寸・提示領域、保存復元まで確認する。入力の宣言・格納・実効と未提供を区別し、入力交換時の遅着と旧保存を確認する。
+- 「指定」と「提示」を区別し、押下時の世代・実効条件・原寸と改訂Step3当時の通常v3のJSON／PNGを照合する。途中・確定・復元、反映待ち、保存中の次操作・再設定を区別する。既存のv1/v2やv3を復元するときは、まず保存時の像、次の明示操作で基本設定と有効な上書き、再保存では新たに提示した世代を追う。全点指定と倍率1は独立で、軽量像の拡大から原寸1280×720の描画を認定しない。
+
+<a id="viewer-step4-scope"></a>
+#### Step4で区別して確認すること
+
+[Design2](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design2/step4-design2-report.md)に基づく[Step4 Implement1](phase3_current_state.md#phase35-step4-implement1)は[実装・オフライン回帰の相談役レビュー](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-implement1/step4-implement1-advisor-result-review.md)を通過した。[Implement1当時の実機記録](phase3_current_state.md#phase35-step4-validation)を参照。通常操作と最小出力を優先し、取れる原本を先に保全してから独立に照合する。
+
+**既存証拠の範囲。** [最終報告v3](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-implement1/step4-implement1-report-v3.md)と[検証記録v3](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-implement1/step4-implement1-verification-v3.json)で以下を区別する。
+
+- 通常v4の8対と一枚出力の2対は模擬面からのJSON／PNG。旧v3の8対は過去の実機原本を版別に読み戻した。採用Bの3,248,901行の一読取り、係数・間隔1/3/8、低いbinding上限での区間分割と全域順序はCPU・模擬での確認。旧SH2は実係数16行で検算した。空間3次・時間色は人工係数例に限る。
+- [独立reader](../tools/read_phase35_f.py)の `ownerMatch` は親子の帰属を確認し、親の投影語のうちレンズ4語（0起算8〜11）を照合する。`projectionMatch` は出力自身の投影を照合する。別途、既存の異寸1920×1080と等寸640×360の2例について、出力の姿勢と親レンズから求めた親の投影が[製品外の照合](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-implement1/logs/recovery-v2-reader.log)で各44語すべて一致した。これは2例に限る。通常復元に親全語の検査を加える案は取り下げた。
+- Bの派生係数12列の最大絶対差は約4.863×10⁻⁸で既存許容差内。参照をf32にした比較では条件付き共分散yyに1値差がある。別のfloat64画素参照には2成分で最大1階調の差がある。いずれも下位原因は未確定。ビット一致や実画像への影響は未確認で、許容差や取得停止条件を変えない。
+
+**実機で確認した範囲。** [Validation1 resume1](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-prepare-validation1/step4-validation1-resume1-advisor-result-review.md)で3入力の実描画、通常保存9対・一枚出力2対、通常v4・旧v2の復元、旧SH2の切替を確認した。この系列で見送った別寸法出力の復元・再保存は、[V3・V5の原本照合](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation5/step4-validation5-finish-evidence.json)で確認した。既存証拠の適用範囲を越える入力、実割当の内訳や性能は推定しない。以下は確認観点で、全件の再試行や新たな実機枠を定めない。
+
+<a id="viewer-step4-roles"></a>
+**Step4の分担。** [本人依頼と是正方針](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation5/step4-validation5-advisor-policy.md)に従い、[Validation5](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation5/step4-validation5-finish-report.md)では専用Edgeの同一ページで入力権を順に渡した。
+
+1. VS Code担当が既存Playwright接続で採用Bを表示し、resume1の一枚出力JSONを開き、1920×1080の復元像を再描画前に通常保存した。[自動入力を終了](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation5/session/handoff.json)して相談役へ引き渡した。
+2. [相談役の実操作](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation5/advisor-ui-observations.json)では、画面合わせで窓に追従し、固定のプルダウンで「入力基準」を選んでも「固定を適用」までは表示寸法が変わらなかった。固定後は窓を縮めても1280×720。内部倍率0.5の通常保存は640×360で、「長辺 1920」の一枚出力後も通常表示は640×360を維持した。「倍率1」で1280×720に戻った。Bの空間SHは入力準拠で無効だった。
+3. 相談役はファイル選択画面で操作を止めた。[入力権返却と追補](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation5/handoff-addendum.json)後、VS Code担当はPowerShellからUI Automation・Win32・キー送信を使った。その画面で一枚出力JSONを開き、復元像を通常保存した。続いて「入力規約（次に開く場面）」で「CUDA 真4D」「旧GPU SH2・元中心」を選び、旧入力を開いた。空間SH欄の「入力準拠」→0→2に対し、「入力とカメラ」の実効値は2,0→0,0→2,0。時間色はなし。専用資源の終了後に保存原本を独立照合した。
+
+通常v4の復元と旧SH2の画素比較にはresume1を用いた。今回の旧SH2は画面の表示記録のみ。[実行手段の追補](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation5/step4-validation5-finish-boundary-report.md)の通り、返却後の操作をskyまたは既存Playwrightの実績とは記載しない。[相談役の結果レビュー](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation5/step4-validation5-advisor-result-review.md)では、操作手段の不備を担当の再発防止へ残し、実画面記録と原本から確認できた動作を区別した。使用手段を変えた再実行を新たな機能受入条件にしない。Implement1で不足していた復元・案内の担当確認とレビューは終了した。[V6の起動と本人指摘](phase3_current_state.md#phase35-step4-design3)は新GUIの実績に含めない。
+
+**[Design3](phase3_5_webgpu_redesign_plan.md#phase35-controls)の初期実装はImplement2＋Fix1。** [V7とV8の実機結果](phase3_current_state.md#phase35-step4-implement2)は、表示設定の再利用、通常・別寸法・旧保存の復元と復帰、短い再生・視点操作・停止後保存、条件をそろえたSH0／2比較の適用範囲で使う。 [設計原報](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design3/step4-design3-report.md)と[優先する追補](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design3/step4-design3-review1-response.md)が[相談役の結果レビュー](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design3/step4-design3-advisor-result-review.md)を通過した。以下は既存証拠と突き合わせる確認観点。担当側が実画面で操作の入口と適用結果を確認し、相談役が案内と照合する。配置図やラベルの一致だけでは発見しやすさを判断しない。従来どおり[取得後に原本を照合](#viewer-evidence-first)し、本人には[自由操作での最終確認](#viewer-final-use)だけを依頼する。新たな実行枠・検査・停止条件は設けない。
+
+- **開く・操作する。** 採用Bで寸法の入力なしに視点変更・再生・停止・保存を通せるか。既知入力の単体選択・drop・交換、提供／推定カメラ、静的入力の時間非適用、時間付き入力の時刻、g／h／p、全点と一時軽量化の両終了順、最新条件への復帰を追う。
+- **表示を調整する。** [自動と固定](phase3_5_webgpu_redesign_plan.md#phase35-display-size)で、校正・CSS領域・端末密度・構図を分ける。自動・固定とも通常実寸を基準に、操作中・再生中の割合と一時実寸を照合する。窓や密度の変更、比率変更と余白、狭い画面での操作とフォーカスを区別する。V5で見た倍率前の幅・高さはImplement1の操作である。
+- **条件を共有する。** [表示設定](phase3_5_webgpu_redesign_plan.md#phase35-settings)を書き出して適用したとき、カメラ・時刻・入力解釈が保たれるか。入力を訂正した場合の出所・変更、場面交換時の引継ぎ範囲と区別する。保存JSONでは端末既定値や別設定・resizeより保存実効像を優先し、旧版の丸め・投影と次の明示操作後の状態を分けて判断する。
+- **色を選ぶ。** BのSH0/0と実際に高次係数を持つ入力を分け、宣言・格納・有効・選択、視点依存性と時間色・周期、入力設定・復元で扱う旧CPU色のOFFとSH0の差を確認する。係数を入力に保ち、表示パネルで使える次数や非適用の理由が分かるか。高彩度RGB、黒白・灰・階調、半透明の重なりと背景を例に、復号・合成・表示・PNGの変換を照合する。端末間の絶対測色一致は求めない。
+- **二つの出力を区別する。** Implement1は通常v4・出力v1、Implement2＋Fix1は通常v5・出力v2、現行は通常v6・出力v3。[現在像の保存](phase3_5_webgpu_redesign_plan.md#phase35-image-output)は軽量化中も押下世代のJSON／PNGと原寸を照合する。指定サイズの一枚は、再生時の停止案内、出力設定を開いて再生を止める前の実提示、固定した時刻・視点・点選択・形状・色・背景、出力実寸、新規描画の再現情報を対応付ける。設定中の新提示との混同、通常設定の上書き、出力不能だけでの表示停止がないかを確認する。
+- **続けて使う。** 旧保存を停止復元して明示操作・交換へ進む。出力の取消、提出済み処理と保持した像の回収、入力・作業領域の共有を確認する。未確認の入力や欠測を成功に含めず、単独の差で無関係な取得を止めない。
 - [C1〜C7](phase3_5_webgpu_redesign_plan.md#phase35-completion)に沿い正しさ・構成改善・本人の実用性を分ける。最初の読込み・準備と準備後の操作・停止応答、再取得／転送、[論理量と高水位での再利用](phase3_5_webgpu_redesign_plan.md#phase35-capacity)、実際の割当と解放、軽量条件への影響を区別する。速度差の因果を問う場合だけ入力、時刻、視点、表示条件、観測負担をそろえ一要因を変える。多条件が動く操作時間を単一処理の効果に換算しない。
 
-過去の全評価、§6.4の三評価・旧18枠の再実施や旧CUDA比較を準備の要件にしない。詳細計時や中間GPU資源のコピーを常設せず、通常出力で解けない問いだけ、必要な量と負担を絞って別途観測する。既存の最大1階調、[模擬の数値差](phase3_current_state.md#phase35-step3-implement2)は新しい許容差や取得停止条件に使わない。全点高FPSを含め新しい閾値は置かない。
+過去の全評価、§6.4の三評価・旧18枠の再実施や旧CUDA比較を準備の要件にしない。詳細計時や中間GPU資源のコピーを常設せず、通常出力で解けない問いだけ、必要な量と負担を絞って別途観測する。改訂Step3での最大1階調、[模擬の数値差](phase3_current_state.md#phase35-step3-implement2)は新しい許容差や取得停止条件に使わない。全組合せの実機枠を自動で増やさず、全点高FPSを含め新しい閾値は置かない。
 
+<a id="viewer-step4-playback"></a>
+#### Step4 Design4　再生の比較と確認範囲
+
+[主計画§9.2](phase3_5_webgpu_redesign_plan.md#phase35-playback)と[復元後の再生](phase3_5_webgpu_redesign_plan.md#phase35-resume-playback)に対して、V7・V8の実績を新しい時計の証明に流用しない。[Implement3のオフライン確認](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-implement3/step4-implement3-advisor-result-review.md)では制御できる時計と既存の模擬描画で、秒／ms／換算不明、区間変更・周回・停止再開、設定適用、通常保存・別寸法出力、旧像の停止復元と次の再生、描画が遅い場合の提示と待機の置換を扱った。
+
+実機比較では各版の準備レビュー・認可範囲に限る。通常の再生・視点操作・停止・保存と最小出力を先に行う。比較には外側で得る必要最小限の経過時間と実提示時刻を用い、取れた原本を保全してから照合する。入力・単位・開始時刻・区間・視点・操作・間隔／上限点数・SH・解像度・一時設定・観測負担をそろえ、次の二つの対を分ける。
+
+| 変えるもの | 取得後の見方 |
+|---|---|
+| 倍率だけ（上限一定） | 1×と低速・高速で経過時間に対する進み、変更時の連続性、停止中の時間を除いた再開を比較する。区間幅や提示回数で速さが変わっていないかをみる |
+| 表示上限だけ（倍率一定） | 自動／30／60fpsで時計の進みを維持し、連続描画の頻度と最後の確定像を分けてみる。30fpsを選ぶと時間まで半速になる場合、途中時刻を大量に再提出する場合は方針に反する |
+
+表示機会・機器負荷による不足と、時計・発行制御の誤りを分ける。提示だけで原因が分からなければ未特定と残す。30／60fpsの常時達成は合否条件にせず、未達・数値差・部分欠測で独立の操作や回収を止めない。常設計時・全フレーム読戻し・同期保存待ちを加えない。
+
+**実績の読み方。** [V10〜V13](phase3_current_state.md#phase35-step4-playback-results)では、再生開始前の選択と確定表示、停止した時刻、保存された実値を分けた。V10の設定v2・停止復元、V11の同一起点での倍率と上限の比較はそれぞれの範囲で使う。クリック後の全選択で比較が成立しても通常Tabの置換は未確認だった。[V12の切分けとFix2後のV13](governance/phase35-failure-cases-ja.md#p35-step4-tab)で旧判断を訂正した。自動API `fill` は未達のまま保全する。
+
+**本人確認と事後照合。** [V14の2組](phase3_current_state.md#phase35-step4-validation14)は通知・閉鎖・原本・コピー、元の保存名、JSONの入力・投影・時刻・書込み・再開条件、PNGの復号寸法を所有終了後に照合した。同じ時刻と自由視点でも、一枚出力の親は通常保存の次の提示だった。通常保存は押下時の面、子は保持した親と子自身の実寸・投影に結ぶ。異なる出力同士や画面との画素一致を要件にせず、記録のない操作を推定しない。
+
+<a id="viewer-final-use"></a>
 ## 7. 利用者確認
 
-軽量条件では再生中の視点操作 → 停止 → 時刻選択 → 確定表示 → 保存を通して、水平ドラッグの方向、視点変化の自然さ、応答、研究上の支障を本人が確認する。[改訂Step3の本人所見](phase3_current_state.md#phase35-step3-validation3)は実際の使用感として扱う。Step4では入力や表示設定を替えて、全点基本設定と一時上書きの移行、停止後の像と実際の待ち、見たままの保存・復元を含む同じ利用ができるかを確認する。初期静止画の一致と操作の妥当性はそれぞれの証拠で判断する。済んだ機械照合、Console操作、転送を本人に繰り返させない。
+本人には「自由に視点を変え、再生や設定、保存を使ってみてください。分かりにくいところ、見た目や操作感、応答で気づいたことをお知らせください」と案内する。必要な時だけ設定の説明を添える。本人の所見は発言の範囲で残し、[改訂Step3の例](phase3_current_state.md#phase35-step3-validation3)と同様に、個別機能の正しさや未確認事項の合格を推定しない。本人が最終受入れを判断する。
+
+Step4の[本人向け案内](../../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation5/user-guide.md)は自由操作に絞る。担当側のレビューを経て、本人の準備ができてから通常画面を開く。[V9での本人所見](phase3_current_state.md#phase35-step4-design4)は当時のGUIに限る。修正版では[V14の本人所見](phase3_current_state.md#phase35-step4-validation14)と、その後の[Step4機能受入れ](phase3_current_state.md#phase35-step4-acceptance)を区別する。設定・旧保存・時計と上限の照合は担当側が担い、本人には速度の選びやすさ・見た目・操作感だけを尋ねる。指定順の全消化、寸法・画素の合否、ファイル移動、Console、原本照合を依頼しない。以前のready後60分は当時の接続の期限で、製品の制限ではない。本人用は確認終了・中止・専用画面の閉鎖を基本とし、所有終了の手段を起動前に明示する。
 
 ## 8. 支援処理と整理
 

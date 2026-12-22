@@ -1,114 +1,182 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ja">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>4DGS GPU Viewer</title>
-  <style>
-    html, body {
-      margin: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #111;
-      color: #eee;
-      font-family: Arial, sans-serif;
-    }
-    #wrap {
-      position: relative;
-      width: 100%;
-      height: 100%;
-    }
-    #glCanvas {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      display: block;
-      background: #111;
-      cursor: grab;
-    }
-    #glCanvas:active {
-      cursor: grabbing;
-    }
-    #ui {
-      position: absolute;
-      top: 10px;
-      left: 10px;
-      z-index: 10;
-      background: rgba(0, 0, 0, 0.72);
-      padding: 12px;
-      border-radius: 8px;
-      min-width: 500px;
-      max-height: calc(100% - 20px);
-      overflow: auto;
-    }
-    #ui input[type="range"] {
-      width: 220px;
-    }
-    #ui label {
-      display: inline-block;
-      width: 150px;
-    }
-    .row {
-      margin-bottom: 8px;
-    }
-    #info {
-      margin-top: 8px;
-      font-size: 13px;
-      line-height: 1.4;
-      color: #ccc;
-      white-space: pre-wrap;
-    }
-    a {color: #9bd9ff;}
-    #ui {box-sizing: border-box; min-width: 0; width: min(560px, 96%); scrollbar-gutter: stable;}
-    #continuousStatus {min-height: 2.6em;}
-    #saveLinks {height: 3em; overflow: auto;}
-    #info {overflow-wrap: anywhere;}
-    #ui fieldset {min-width: 0;}
-    #controls {margin: 0; padding: 0; border: 0;}
-    #ui input[type="number"] {width: 8em;}
-    #continuousStatus {white-space: pre-line; overflow-wrap: anywhere;}
-    #ui .row {display: flex; flex-wrap: wrap; align-items: center; gap: 4px;}
-    button {cursor: pointer;}
-  </style>
-  <script type="importmap">
-    {"imports":{"three":"./lib/three.module.js"}}
-  </script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4DGS Viewer ｜ 観察</title>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+<style>
+:root{color-scheme:dark;--line:#35414b;--mint:#8ce5cd;--bg:#161f28;font:14px/1.55 system-ui,sans-serif;background:#10161d;color:#ebf1f5}
+*{box-sizing:border-box}
+body{margin:0} [hidden]{display:none!important}
+fieldset{padding:0;margin:0;border:none;min-width:0}
+#controls{height:100vh;height:100dvh;display:flex;flex-direction:column}
+header,footer,.row,.actions{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem}
+header,footer{padding:.6rem .85rem;background:var(--bg)}
+header{border-bottom:1px solid var(--line)}
+strong{letter-spacing:.06em;color:var(--mint)}
+#sceneName{overflow:hidden;text-overflow:ellipsis;max-width:22ch;white-space:nowrap}
+.push{margin-left:auto}
+button,select,input{font:inherit;border:1px solid #485662;border-radius:.45rem;padding:.38rem .6rem;max-width:100%;background:#25303b;color:inherit;accent-color:var(--mint)}
+button,select,input[type=checkbox]{cursor:pointer}
+button:hover:enabled,button[aria-pressed=true]{background:#29443f;border-color:var(--mint)}
+button.primary{background:var(--mint);color:#0b2421;border-color:transparent;font-weight:bold}
+button.primary:hover:enabled{background:#adecd9}
+button:disabled,input:disabled{opacity:.55}
+:focus-visible{outline:2px solid #fcd58f;outline-offset:2px}
+input[type=number]{width:6.4rem;font-variant-numeric:tabular-nums;background:#0d151c}
+input[type=range]{flex:1;min-width:6rem;padding:0}
+main{flex:1;display:flex;min-height:17rem}
+article{display:flex;flex-direction:column;min-width:0;flex:1}
+#wrap{position:relative;overflow:hidden;flex:1;background:#080d12;min-height:9rem}
+#rateField{display:inline-flex;gap:.35rem;align-items:center}
+#rateInput{width:7rem}
+#speedHint{flex-basis:100%}
+#continuousStatus,#timeRow,#staticHint{padding:.45rem 1rem;font-variant-numeric:tabular-nums}
+#continuousStatus{color:#c2d6de;border-top:1px solid var(--line);min-height:2.6rem}
+aside{border-left:1px solid var(--line);background:var(--bg);flex:0 0 24rem;padding:0 1rem 1rem;overflow:auto;overscroll-behavior:contain}
+h2,h3{font-size:1rem;margin:.8rem 0;color:var(--mint)}
+h3{border-top:1px solid var(--line);padding-top:.7rem}
+p,small{color:#aec0ca;margin:.45rem 0}
+label{display:inline-flex;align-items:center;gap:.3rem;margin:.25rem 0;flex-wrap:wrap}
+.actions{position:sticky;bottom:-1rem;background:var(--bg);padding:.7rem 0;border-top:1px solid var(--line)}
+.top{position:sticky;top:0;padding:.4rem 0;background:var(--bg);z-index:2}
+pre,output,#info,#saveLinks{overflow-wrap:anywhere;white-space:pre-wrap;font:inherit}
+output{display:block;color:var(--mint);margin:.4rem 0}
+#localError,#info{color:#ffda9b}
+footer{font-size:.9rem;max-height:7rem;overflow:auto}
+footer a{color:var(--mint)}
+#frames{position:relative;height:6rem;margin:.8rem auto}
+#frames span{position:absolute;inset:0;height:100%;margin:auto;border:2px dashed #d2dce2}
+#frames span+span{border:2px solid var(--mint)}
+@media(max-width:56rem){
+  main{flex-direction:column;min-height:26rem}
+  aside{flex:0 1 42%;min-height:9rem;border-top:1px solid var(--line)}
+  article{min-height:16rem}header{padding:.4rem}footer{max-height:5rem}
+  button{padding:.32rem .48rem}
+}
+</style>
 </head>
 <body>
-<div id="wrap">
-  <canvas id="glCanvas"></canvas>
-  <div id="ui">
-    <fieldset id="controls" disabled>
-    <div class="row"><button id="adoptedScene">採用Bを開く</button>　通常F・黒背景・SH0/0</div>
-    <div class="row"><label for="file">場面・保存状態</label><input id="file" type="file" multiple accept=".splat4d,.json"></div>
-    <div class="row">
-      <button id="lightMode">軽量</button>
-      <button id="fullMode">全点（間隔1・予算なし）</button>
-      <button id="nativeSize">倍率1</button><button id="abortRead">読込み中止</button>
-    </div>
-    <div class="row"><label for="time">選択時刻（秒）</label><input id="time" type="range" min="0" max="33" step="0.01" value="16.6"><span id="timeVal">16.60</span></div>
-    <div class="row"><button id="play">再生</button><button id="renderBtn">再描画</button><button id="resetCam">視点リセット</button></div>
-    <fieldset id="continuousPanel">
-      <legend>通常F・表示中の状態</legend>
-      <div id="continuousStatus" role="status"></div>
-      <button id="continuousSave" disabled>表示中の原寸と状態を保存</button>
-      <div id="saveLinks"></div>
-    </fieldset>
-    <fieldset>
-      <legend>基本設定</legend>
-      <div class="row"><label for="stride">候補間隔</label><input id="stride" type="number" min="1" max="4294967295" step="1" value="8"></div>
-      <div class="row"><label for="maxVisible">可視点の予算</label><input id="maxVisible" type="number" min="1" max="4294967295" step="1" value="30000">
-        <label><input type="checkbox" id="noBudget">予算なし</label></div>
-      <div class="row"><label for="renderScale">内部倍率</label><input id="renderScale" type="number" min="0.1" max="1" step="any" value="0.5"></div>
-    </fieldset>
-    <div id="overrides"></div>
-    </fieldset>
-    <div id="info" role="status">読込み中</div>
-  </div>
-</div>
-
+<fieldset id="controls" disabled>
+<header>
+<strong>4DGS</strong><span id="sceneName"></span>
+<button id="openFiles">開く…</button><input type="file" id="file" multiple hidden>
+<button id="adoptedScene">サンプル 04</button><button id="abortRead">読込み中止</button>
+<button id="showInfo">入力情報</button><button id="showDisplay">表示</button><button id="showSettings">設定</button>
+<button id="continuousSave" class="primary push">結果を保存</button><button id="openImage">画像を書き出す…</button>
+<button id="cancelOutput" hidden>出力を取り消す</button>
+</header>
+<main>
+<article>
+<div id="wrap"><canvas id="glCanvas" aria-label="観察像"></canvas></div>
+<div id="continuousStatus"></div>
+<div class="row" id="timeRow"><button id="play">再生</button>
+<span id="rateField"><label>再生速度 <select id="rate">
+<option value="0.1">0.1×</option><option value="0.25">0.25×</option><option value="0.5">0.5×</option>
+<option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="custom">カスタム</option></select></label>
+<input id="rateInput" type="number" min="1e-9" max="1e6" step="any" aria-label="カスタム倍率" style="visibility:hidden"></span>
+<input id="time" type="range" min="0" max="33" step="any" aria-label="表示時刻"><label>時刻 <input id="instant" type="number" step="any"><span id="timeVal"></span></label>
+<details id="timeOptions"><summary>再生区間</summary>
+<label>開始 <input type="number" id="time0" step="any"></label><label>終了 <input type="number" id="time1" step="any"></label>
+<button id="setTime">適用</button><button id="initialTime">初期時刻へ</button></details><small id="speedHint"></small></div>
+<div id="staticHint" hidden>静的3D</div>
+<div class="row" style="padding:.4rem .8rem"><button id="resetCam">初期視点へ</button><button id="renderBtn">再描画</button>
+<button id="undoPose">操作取消</button><small class="push">左で回転　右で移動　ホイールでズーム</small></div>
+</article>
+<aside id="drawer" hidden>
+<div class="row top"><h2 id="panelTitle"></h2><button id="closePanel" class="push">閉じる</button></div>
+<output id="localError" role="alert"></output>
+<section id="displayPanel">
+<label>表示上限 <select id="maxFps"><option value="auto">自動</option><option value="30">30fps</option><option value="60">60fps</option></select></label>
+<p>連続描画の上限。再生速度は変わりません。</p>
+<h3>点の選び方</h3>
+<div class="row"><label><input type="number" id="stride" min="1">個に1個</label><button id="fullMode">全点</button></div>
+<div class="row"><label>上限 <input type="number" id="maxVisible" min="1"></label><label><input type="checkbox" id="noBudget">上限なし</label></div>
+<h3>描画解像度</h3>
+<output id="normalSize"></output>
+<div id="autoScale"><label>画面に合わせて各辺 <input type="number" id="renderScale" min="10" max="100" step="any">%</label>
+<div class="row"><input id="scaleBar" type="range" min="10" max="100" aria-label="各辺の割合"></div>
+<div class="row"><button id="quarter">25%</button><button id="half">50%</button><button id="threeQuarter">75%</button><button id="nativeSize">100%</button></div></div>
+<h3>色と背景</h3><output id="colorInfo"></output>
+<label id="degreeRow">視点による色の変化・SH次数 <select id="degree"><option value="input">データに従う</option><option>0</option><option>1</option><option>2</option><option>3</option></select></label>
+<div class="row"><button id="black">黒</button><button id="middle">灰</button><button id="white">白</button>
+<label>灰色 <input type="number" id="gray" min="0" max="255"></label></div>
+<div class="row"><input type="range" min="0" max="255" id="grayBar" aria-label="灰色"></div>
+<h3>詳細な調整</h3>
+<div class="row"><button id="editSize">描画寸法</button><button id="editMotion">一時軽量化</button><button id="editShape">表現・時間色</button></div>
+<output id="displayInfo"></output>
+<button id="lightMode">軽量の基本値へ</button><button id="resetAll">全設定を初期化</button>
+</section>
+<section id="sizePanel" hidden>
+<div class="row"><button id="fixedSize">幅・高さを固定</button><button id="autoSize">画面に合わせる</button></div>
+<div id="autoEdit"><label>各辺 <input type="number" id="fitPercent" min="10" max="100" step="any">%</label>
+<label><input type="checkbox" id="wide">画面比に合わせる（縦画角維持）</label></div>
+<div id="fixedEdit"><label>長辺<select id="viewSize"><option value="custom">指定する</option><option value="input">提供寸法</option><option>1280</option><option>1920</option><option>2560</option><option>3840</option></select></label>
+<div class="row"><label>幅 <input id="viewW" type="number" min="1"></label> × <label>高さ <input id="viewH" type="number" min="1"></label></div>
+<label><input type="checkbox" id="viewLock" checked>比率を保つ</label><p>外すと縦画角を保ち、左右の範囲を変えます。</p>
+<button id="freshSize">この実寸で新しく固定</button></div>
+<output id="sizePlan"></output>
+</section>
+<section id="motionPanel" hidden>
+<section id="interactionGroup"><h3>操作中</h3>
+<label><input type="checkbox" id="useInteractionOverride">この間だけ軽くする</label>
+<div class="row"><label>間隔 <input id="interactionStride" type="number" step="any"></label><label><input type="checkbox" id="interactionStrideInherit">基本を継承</label></div>
+<div class="row"><label>上限 <input id="interactionMaxVisible" type="number" step="any"></label><label><input type="checkbox" id="interactionMaxVisibleInherit">基本を継承</label></div>
+<div class="row"><label>通常の各辺 <input id="interactionRenderScale" type="number" step="any">%まで</label><label><input type="checkbox" id="interactionRenderScaleInherit">基本を継承</label></div>
+<output id="interactionPlan"></output></section>
+<section id="playbackGroup"><h3>再生中の軽量化</h3>
+<label><input type="checkbox" id="usePlaybackOverride">この間だけ軽くする</label>
+<div class="row"><label>間隔 <input id="playbackStride" type="number" step="any"></label><label><input type="checkbox" id="playbackStrideInherit">基本を継承</label></div>
+<div class="row"><label>上限 <input id="playbackMaxVisible" type="number" step="any"></label><label><input type="checkbox" id="playbackMaxVisibleInherit">基本を継承</label></div>
+<div class="row"><label>通常の各辺 <input id="playbackRenderScale" type="number" step="any">%まで</label><label><input type="checkbox" id="playbackRenderScaleInherit">基本を継承</label></div>
+<output id="playbackPlan"></output></section>
+<output id="bothPlan"></output>
+</section>
+<section id="shapePanel" hidden>
+<div class="row"><label>空間と時間の広がり <input type="number" id="g" step="any"></label><input type="range" id="gBar" min="0.25" max="5" step="0.01" aria-label="g"></div>
+<div id="timeShape"><div class="row"><label>時間方向の広がり <input type="number" id="h" step="any"></label><input type="range" id="hBar" min="0.1" max="5" step="0.01" aria-label="h"></div>
+<div class="row"><label>時間による減衰を緩める <input type="number" id="p" step="any"></label><input type="range" id="pBar" min="0" max="2" step="0.01" aria-label="p"></div>
+</div><div id="timeColor"><label>時間色 <select id="temporal"><option>0</option><option>1</option><option>2</option></select></label><div class="row"><label>周期 <input type="number" id="period" step="any"></label><input type="range" id="periodBar" min="1" max="100" step="0.1" aria-label="period"></div>
+<p>周期はデータ時刻基準。時間色はSH3の時だけ有効です。</p></div>
+<p id="shapeDefaults"></p></section>
+<section id="inputPanel" hidden><pre id="detailsText"></pre><button id="undoInput">訂正を取り消す…</button></section>
+<section id="settingsPanel" hidden>
+<p>観察設定には視点・時刻・入力説明を含みません。像の再現には「結果を保存」を使ってください。</p>
+<button id="loadSettings">設定を開く…</button><input type="file" hidden id="settingsFile" accept=".json">
+<button id="exportSettings">観察設定を書き出す</button><div id="settingLink"></div>
+<h3>次の場面でも使う</h3><p>選択した組でこの端末の既定を置き換えます。</p>
+<label id="samplingKeepRow"><input type="checkbox" id="samplingKeep">点数</label>
+<label id="resolutionKeepRow"><input type="checkbox" id="resolutionKeep">解像度</label>
+<label id="interactionKeepRow"><input type="checkbox" id="interactionKeep">操作中</label>
+<label id="playbackKeepRow"><input type="checkbox" id="playbackKeep">再生中の軽量化</label>
+<label id="rateKeepRow"><input type="checkbox" id="rateKeep">再生速度</label>
+<label><input type="checkbox" id="maxFpsKeep">表示上限</label>
+<label id="backgroundGrayKeepRow"><input type="checkbox" id="backgroundGrayKeep">背景</label>
+<label id="shDegreeKeepRow"><input type="checkbox" id="shDegreeKeep">視点による色の変化・SH次数</label>
+<div class="row"><button id="remember">選択を保持</button><button id="forget">保持を解除</button></div>
+<h3>開けるファイル</h3><p>SPL4データ、カメラ、任意の設定JSONをまとめて選べます。保存JSONは復元に使います。</p>
+</section>
+<section id="proposalPanel" hidden><pre id="proposal"></pre>
+<button id="acceptProposal">適用</button><button id="cancelProposal">取消</button></section>
+<div id="editButtons" hidden class="actions"><button id="applySize">適用</button><button id="applyMotion">適用</button><button id="applyShape">適用</button>
+<button id="undoEdit">変更を戻す</button><button id="resetGroup">入力値へ戻す</button><button id="back">表示へ</button></div>
+</aside>
+<aside id="imagePanel" hidden>
+<h2>画像を書き出す</h2><p id="parentInfo"></p>
+<label>長辺<select id="outSize"><option value="custom">指定する</option><option value="input">対象原寸</option><option>1280</option><option>1920</option><option>2560</option><option>3840</option></select></label>
+<div class="row"><label>幅 <input id="outW" type="number" min="1"></label> × <label>高さ <input id="outH" type="number" min="1"></label></div>
+<label><input type="checkbox" id="outLock" checked>比率を保つ</label><p>外すと縦画角を保ち、左右の範囲を変えます。</p>
+<div id="frames"><span id="parentFrame"></span><span id="childFrame"></span></div>
+<p>構図の目安　破線は対象、緑は書出し範囲</p><output id="outputPlan"></output>
+<label>作業名（任意）<input type="text" id="workLabel" maxlength="100"></label>
+<div class="actions"><button id="makeImage" class="primary">画像を作って保存</button><button id="cancelImage">閉じる</button></div>
+</aside>
+</main>
+<footer><div id="info" role="status">読込み中</div>
+<button id="addFiles" hidden>データを追加…</button><button id="cancelFiles" hidden>選択取消</button>
+<div id="saveLinks"></div></footer>
+</fieldset>
 <script type="module">
   import('./js/phase35_f/entry.js').then(({start}) => start()).catch(error => {
     document.getElementById('controls').disabled = true;

@@ -17,21 +17,21 @@ function encode(pixels,{width,height},signal){
 
 let session;
 export async function saveDisplayed(display,backend,save,deliver,
-  {png=encode,json=JSON.stringify,signal}={}){
+  {png=encode,json=JSON.stringify,signal,parent,label}={}){
   if(!display)throw Error('表示中の面がありません');
   const {out,request,confirmed}=display;
   const {state,id,epoch,preview}=request,{width,height}=state.render;
   session??=crypto.randomUUID();
-  const stem=session+'-scene'+out.scene+'-frame'+out.write+'-save'+save;
+  const stem=parent?session+'-scene'+out.scene+'-export'+save:session+'-scene'+out.scene+'-frame'+out.write+'-save'+save;
   const names={png:stem+'.png',json:stem+'.json'};
-  const data={schema:'phase35-f-save-v3',session,allocation:out.allocation,derived:out.derived,
-    readId:out.readId,save,names,state,id,epoch,preview,confirmed,
+  const data={...(label?{label}:{}),schema:parent?'phase35-f-export-v3':'phase35-f-save-v6',encoding:'encoded RGB / opaque / untagged PNG',session,allocation:out.allocation,derived:out.derived,
+    readId:out.readId,save,names,state,...(parent?{parent,outputId:save}:{id,epoch,preview,confirmed,
     pendingAtPress:!!display.pending,reason:request.reason,
-    presented:{id,selected:state.selected,effective:state.effective,status:display.status,sequence:display.sequence},
+    presented:{id,selected:state.selected,effective:state.effective,status:display.status,sequence:display.sequence}}),
     scene:out.scene,device:out.scene,slot:out.slot,write:out.write,texture:out.texture.label,
     copy:{width,height,pitch:256*Math.ceil(width/64),origin:[0,0,0],topDown:true,alpha:'opaque-only'}};
   let copy;
-  try{copy=backend.copy(out,state.render);}catch(e){copy=Promise.reject(e);}
+  try{copy=parent?out.pixels:backend.copy(out,state.render);}catch(e){copy=Promise.reject(e);}
   async function output(kind,generate,type){
     try{
       const bytes=await generate();

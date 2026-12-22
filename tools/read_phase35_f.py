@@ -1,6 +1,6 @@
 """Offline, independent analysis of F files. The historical banded reader is unchanged."""
 from pathlib import Path
-import argparse, hashlib, json
+import argparse, hashlib, json, math, sys
 from phase35_f_reference import read_rows, coefficients, reference
 import numpy as np
 from PIL import Image
@@ -322,20 +322,28 @@ def inspect(root, planned=None, population=None):
     return result
 
 
-def saved_v3(d, filename):
+def saved_modern(d, filename):
     """Independent interpretation of a single displayed frame, with no GPU observations."""
     s, scene = d['state'], d['scene']
     src, r, q = s['source'], s['render'], s['quality']
-    pose, p = s['pose'], d['presented']
+    new = d['schema'] in ('phase35-f-save-v5','phase35-f-export-v2',*TIMED)
+    export = d['schema'] in ('phase35-f-export-v1','phase35-f-export-v2','phase35-f-export-v3')
+    current = new or export or d['schema']=='phase35-f-save-v4'
+    pose, p = s['pose'], d['parent' if export else 'presented']
     conf, active = q['configured'], q['activity']
     restore = s['restore']
     image_origin = restore['image'] if restore else None
     original = image_origin['activity'] if restore else active
     version = image_origin['schema'] if restore else d['schema']
+    legacy = (image_origin or {}).get('legacyConfigured') if new else None
+    display_conf=conf
+    if legacy:
+        conf=legacy
+        version=image_origin.get('legacySchema',version)
     fields = ('stride','maxVisible','renderScale')
     effective = {k:conf['base'][k] for k in fields}
     reasons = []
-    valid = version in ('phase35-f-save-v1','phase35-f-save-v2','phase35-f-save-v3')
+    valid = version in ('phase35-f-save-v1','phase35-f-save-v2','phase35-f-save-v3','phase35-f-save-v4','phase35-f-export-v1','phase35-f-save-v5','phase35-f-export-v2',*TIMED)
     for kind in ('base','interaction','playback'):
         for field in fields:
             value = conf[kind][field]
@@ -372,10 +380,85 @@ def saved_v3(d, filename):
     full = stride==1 and budget is None
     stem = f"{d['session']}-scene{scene}-frame{d['write']}-save{d['save']}"
     geom = dict(formula='cuda-conditional-4d-v1',g=1,h=1)
-    status = 'restored' if restore else 'confirmed' if d['confirmed'] else 'intermediate'
+    status = 'export' if export else 'restored' if restore else 'confirmed' if d['confirmed'] else 'intermediate'
+    if current:
+        o, target = s['options'], s.get('output')
+        calibration = target['lens'] if target else lens
+        x,y = target['size'] if target else o['base']
+        a,b = calibration['width'],calibration['height']
+        w,h = (x,y) if target else (max(1,int(x*scale+.5)),max(1,int(y*scale+.5)))
+        if new:
+            resume=s['resume']
+            disp=resume['display']
+            rr=disp['resolution']
+            auto=rr['mode']=='fit'
+            proof=rr.get('rounding',{})
+            caps=proof.get('legacyCaps',{})
+            B=resume['basis']
+            normal_scale=rr['linearScale'] if auto else proof.get('normalScale',1)
+            minimum=auto or proof.get('minimumOne',False)
+            # Positive JS round, including the predecessor of a half integer.
+            def rounded(factor,one):
+                return [max(int(one),int(n*factor)+int(n*factor-int(n*factor)>=.5)) for n in B]
+            N=rounded(normal_scale,minimum)
+            valid &= (o['base']==B and (legacy is not None or auto==(o['mode']=='auto')) and o['change']==(rr['framing']!='input')
+                      and (auto or (B==proof.get('basis',[rr['width'],rr['height']]) and N==[rr['width'],rr['height']]))
+                      and display_conf['base']==dict(**disp['sampling'],renderScale=1)
+                      and o['g']==disp['shape']['g'] and o['gray']==disp['backgroundGray']
+                      and o['d']==(src['color']['active'][0] if disp['shDegree']=='input' else disp['shDegree'])
+                      and (o['h'],o['p'])==(disp.get('timeShape',{}).get('h',1),disp.get('timeShape',{}).get('p',0))
+                      and (o['e'],o['period'])==(disp.get('timeColor',{}).get('degree',0),disp.get('timeColor',{}).get('period',33)))
+            size=N[:]
+            for kind in ('interaction','playback'):
+                motion=disp.get(kind,dict(enabled=False,stride='inherit',maxVisible='inherit',normalRatio='inherit'))
+                ratio=motion['normalRatio']
+                valid &= (display_conf[kind+'Enabled']==motion['enabled'] and
+                          display_conf[kind]==dict(stride=motion['stride'],maxVisible=motion['maxVisible'],renderScale=ratio))
+                if kind in caps:
+                    valid &= ratio==min(1,caps[kind]/normal_scale)
+                if original[kind] and motion['enabled'] and ratio!='inherit':
+                    candidate=rounded(min(normal_scale,caps[kind]),minimum) if kind in caps else [max(int(auto),int(n*ratio+.5)) for n in N]
+                    size=list(map(min,size,candidate))
+            if legacy:
+                size=rounded(scale,o['mode']=='auto')
+            if not target:
+                w,h=size
+        changed = (target or o)['change']
+        kx = (w/x)*(y/b) if changed else w/a
+        fx,fy = calibration['fx']*kx,calibration['fy']*h/b
+        cx,cy = w/2+(calibration['cx']-a/2)*kx,calibration['cy']*h/b
+        intr = [fx,fy,cx,cy]
+        projection[1:3]=[w,h]
+        projection[8:12]=[fx,fy,cx-.5,cy-.5]
+        valid &= (r['lens']['width']==w and r['lens']['height']==h and
+                  np.allclose(intr,[r['lens'][j] for j in ('fx','fy','cx','cy')],atol=1e-8,rtol=1e-12))
+        geom = dict(formula=src['geometry']['formula'],g=o['g'],h=o['h'])
+        if export:
+            stem = f"{d['session']}-scene{scene}-export{d['save']}"
     owned = (src['scene']==scene==d['device'] and d['readId']==src['readId'] and
              d['derived']==dict(scene=scene,readId=d['readId'],**geom) and d['slot'] in (0,1) and
-             d['texture']=='native'+str(d['slot']) and p['id']==d['id'] and p['status']==status and
+             d['texture']=='native'+str(d['slot']))
+    parent_match=None
+    if export:
+        if new:
+            prior=p.get('output')
+            base=prior['lens'] if prior else lens
+            X,Y=prior['size'] if prior else B
+            W,H=prior['size'] if prior else size
+            sx=(Y/base['height'])*W/X if (prior or o)['change'] else W/base['width']
+            sy=H/base['height']
+            values=[base['fx']*sx,base['fy']*sy,W/2+(base['cx']-base['width']/2)*sx-.5,base['cy']*sy-.5]
+            parent=np.array([1,W,H,0,1,1,1,0,*values,*np.ravel(pose['view']),*np.eye(4).ravel()],'<f4')
+            parent_match=bool(p['size']==[W,H] and (p['lens']['width'],p['lens']['height'])==(W,H) and
+                             np.array_equal(np.asarray(p['projectionWords'],'<u4').view('<f4'),parent))
+            owned &= parent_match and p['slot'] in (0,1)
+        owned &= (not any(f in d for f in ('presented','confirmed','preview')) and d['outputId']==d['save'] and
+                  p['scene']==scene and p['readId']==src['readId'] and 0<p['write']<d['write'] and
+                  p['sequence']>0 and p['id']>0 and p['allocation']>0 and p['lens']==target['lens'] and
+                  p['effectiveConfig']==effective and p['projectionWords'][8:12]==np.asarray([
+                     calibration['fx'],calibration['fy'],calibration['cx']-.5,calibration['cy']-.5],'<f4').view('<u4').tolist())
+    else:
+        owned &= (p['id']==d['id'] and p['status']==status and
              p['sequence']>0 and type(d['epoch']) is int and d['epoch']>=0 and
              all(type(d[key]) is int and d[key]>0 for key in ('id','scene','allocation','write','save','readId')) and
              type(d['pendingAtPress']) is bool and d['preview']==(active['interaction'] or active['playback']) and
@@ -391,24 +474,136 @@ def saved_v3(d, filename):
                r['rect']=='lo-hi-xy16' and r['presentation']==[1280,720] and r['filter']=='nearest' and
                r['method']=='F-v1' and r['background']=='black' and r['sh']==[0,0] and r['prefilter']==0 and
                r['sigmaScale']==r['scalingModifier']==1 and r['order']=='source prefix / stable positive f32 / reverse all')
+    time_ok = (0<=s['selected']==p['selected']<=33 and s['effective']==p['effective']==float(np.float32(s['selected']))
+               and (s['unit'],s['coordinate'],s['divisor'],s['duration'])==('s','dataset',1,33))
+    if current:
+        cols = src['dims']
+        R,F,T = cols[2],cols[5],cols[7]
+        D,E = src['declared']
+        temporal = E if src['colorKind']=='cpu' and D==3 and T else 0
+        count = (D+1)**2*(1+temporal)
+        degree = 0 if o['off'] else o['d']
+        phase = o['e'] if degree==3 else 0
+        origin = (cols==[3,4,R,3,3,F,1,T,T] and src['format']=='SPL4 v2' and 0<=n<=total and
+                  src['stride']==4*(14+R+F+2*T) and src['expectedBytes']==128+total*src['stride'] and
+                  src['L']==src['color']['retained']==count<=1+F//3 and src['color']['active']==[D,temporal] and
+                  src['layout']['offsets']['logit']==13+R+F and src['identity']=='source row' and
+                  src['color']['formula']=={'gpu':'legacy-gpu-sh2','cpu':'legacy-cpu-sh','dc':'raw-dc-v1'}[src['colorKind']] and
+                  geom['formula']=={'js':'legacy-js-rot4d','cuda':'cuda-conditional-4d-v1','static':'legacy-js-3d',
+                        'timed':'legacy-js-3d-with-temporal-marginal'}[src['shape']])
+        matches = (valid and origin and effective==q['effectiveConfig'] and
+                   (not restore or image_origin['effectiveConfig']==effective) and
+                   [r[key] for key in ('n','K','M','maxVisible','stride','budget','renderScale','width','height')]==
+                   [n,k,limit,limit,stride,budget,scale,w,h] and r['rowStart']==0 and r['rowRule']=='j * stride' and
+                   r['rect']=='lo-hi-xy16' and r['presentation']==[x,y] and r['filter']=='nearest' and
+                   r['method']=='F-v1' and r['gray']==o['gray'] and r['sh']==[degree,phase] and 0<=degree<=D and
+                   0<=phase<=temporal and r['prefilter']==o['p'] and r['period']==o['period'] and
+                   r['sigmaScale']==o['h'] and r['scalingModifier']==o['g'] and
+                   r['order']=='source prefix / stable positive f32 / reverse all')
+        clock=o['timing']
+        lo,hi=clock['range']
+        same_axis = d['schema'] not in TIMED or all(src['time'][field]==clock[field] for field in ('origin','divisor','unit'))
+        time_ok=(same_axis and lo<=s['selected']==p['selected']<=hi and s['unit']==clock['unit'] and s['duration']==hi-lo and
+                 s['origin']==clock['origin'] and s['divisor']==clock['divisor']>0 and
+                 s['dataset']==(s['selected']-clock['origin'])/clock['divisor'] and
+                 s['effective']==p['effective']==float(np.float32(s['dataset'])))
     return dict(schema=d['schema'],rows=n,fullSpecified=full,fullConditions=bool(matches and full),
                 inputComplete=origin and n==total and not src['partial'] and src['bytes']==src['expectedBytes'],
-                settingsMatch=bool(matches),ownerMatch=bool(owned),namesMatch=filename.stem==stem and
+                settingsMatch=bool(matches),parentProjectionMatch=parent_match,ownerMatch=bool(owned),namesMatch=filename.stem==stem and
                 d['names']=={k:stem+'.'+k for k in ('png','json')},
                 copyMatch=d['copy']==dict(width=w,height=h,pitch=256*((w+63)//64),origin=[0,0,0],topDown=True,alpha='opaque-only'),
                 projectionMatch=bool(projection.shape==(44,) and np.isfinite(projection).all() and
                     np.array_equal(s['projection'],projection.astype(float)) and np.array_equal(projection,bits.view('<f4'))),
-                timeMatch=0<=s['selected']==p['selected']<=33 and s['effective']==p['effective']==float(np.float32(s['selected']))
-                    and (s['unit'],s['coordinate'],s['divisor'],s['duration'])==('s','dataset',1,33),
+                timeMatch=bool(time_ok),
                 selected=s['selected'],write=d['write'],readId=d['readId'],version=src['version'],inputName=src['name'],
-                camera=src['camera'],width=w,height=h,confirmed=d['confirmed'],preview=d['preview'],status=status,
-                pendingAtPress=d['pendingAtPress'],K=k,M=limit)
+                camera=src['camera'],width=w,height=h,confirmed=d.get('confirmed'),preview=d.get('preview'),status=status,
+                pendingAtPress=d.get('pendingAtPress'),K=k,M=limit)
+
+
+TIMED = ('phase35-f-save-v6', 'phase35-f-export-v3')
+
+
+def playback_metadata(record):
+    """Declared units and next-use settings. None means not recorded or not applicable."""
+    s = record['state']
+    src = s['source']
+    modern = record['schema'] in TIMED
+    static = src.get('shape') == 'static'
+    defaults = {'maxFps': 'auto'}
+    if not static:
+        defaults['rate'] = 1
+    result = dict(transportSchema=modern, rateApplicable=not static, timeScaleMatch=None,
+                  resumeRateValid=None, resumeMaxFpsValid=None, nextTransport=defaults)
+    if not modern:
+        return result
+
+    def finite(x):
+        return type(x) in (int, float) and abs(x) <= sys.float_info.max and math.isfinite(x)
+
+    scale = src.get('timeScale')
+    t = src['time']
+    correction = src['adjustments'].get('clock', {})
+    v = correction.get('value', {})
+    axis = ('origin', 'divisor', 'unit')
+    expected_axis = v or src['original']['time']
+    valid = all(t[k] == expected_axis.get(k, '単位不明') for k in axis)
+    valid &= t['range'] == expected_axis['range']
+    if correction:
+        valid &= (isinstance(correction.get('source'), str) and bool(correction['source'].strip())
+                  and correction['source'] == t['from'] and type(correction.get('corrected')) is bool)
+    b = (src['origin'] == 'response' and src['name'] == '/step21-validation3/publication/bundle/population.splat4d'
+         and src['camera'] == '/step21-validation3/publication/bundle/references/04/runtime.json'
+         and [t[k] for k in axis] == [0, 1, 's'])
+    seconds = None
+    if static:
+        kind, source = 'static', 'static'
+        valid &= not correction
+    elif 'secondsPerUnit' in v:
+        seconds = v['secondsPerUnit']
+        source = correction.get('source')
+        kind = 'unknown' if seconds is None else 'declared'
+        if b and seconds is None:
+            valid &= correction.get('corrected') is True
+        if seconds is not None:
+            valid &= (finite(seconds) and seconds > 0 and math.isfinite(1 / seconds)
+                      and seconds == {'s': 1, 'ms': .001}.get(t['unit'], seconds))
+    elif b:
+        kind, source, seconds = 'adopted', 'view04', 1
+    else:
+        kind, source = 'unknown', correction.get('source', src['original']['time']['from'])
+    expected = dict(kind=kind, secondsPerUnit=seconds, source=source)
+    result['timeScaleMatch'] = bool(valid and scale == expected and type(scale['secondsPerUnit']) is not bool)
+    result['derivedScale'] = expected if valid else None
+    q = seconds if valid and (scale is None or result['timeScaleMatch']) and seconds else 1
+    values = s['resume'].get('transport')
+    if not isinstance(values, dict) or not set(values) <= {'rate','maxFps'}:
+        values = {}
+    fps = values.get('maxFps')
+    result['resumeMaxFpsValid'] = fps == 'auto' or finite(fps) and fps in (30, 60)
+    if static and 'rate' in values:
+        result['resumeRateValid'] = False
+    if result['resumeMaxFpsValid']:
+        defaults['maxFps'] = fps
+    if not static:
+        rate = values.get('rate')
+        result['resumeRateValid'] = finite(rate) and 1e-9 <= rate <= 1e6 and 0 < rate/q < math.inf
+        if result['resumeRateValid']:
+            defaults['rate'] = rate
+    return result
 
 
 def saved_state(record, filename):
+    result = image_metadata(record, filename)
+    result.update(playback_metadata(record))
+    return result
+
+
+def image_metadata(record, filename):
     """Check declared lineage and effective settings without requiring any event files."""
-    if record['schema']=='phase35-f-save-v3':
-        return saved_v3(record,filename)
+    if record['schema'] in ('phase35-f-save-v3','phase35-f-save-v4','phase35-f-export-v1','phase35-f-save-v5','phase35-f-export-v2',*TIMED):
+        return saved_modern(record,filename)
+    if record['schema'] not in ('phase35-f-save-v1','phase35-f-save-v2'):
+        raise ValueError('unknown save schema')
     s = record['state']
     src, r, q = s['source'], s['render'], s['quality']
     e = q['effectiveConfig']
@@ -492,6 +687,7 @@ def inspect_pair(json_path, png_path):
     m = result['metadata']
     if m and result['image']:
         result['paired'] = bool(m['namesMatch'] and m['ownerMatch'] and m['copyMatch'] and
+            all(m.get(k,True) for k in ('settingsMatch','projectionMatch','timeMatch')) and
             png_path.name == record['names']['png'] and (w,h)==(m['width'],m['height']))
     return result
 

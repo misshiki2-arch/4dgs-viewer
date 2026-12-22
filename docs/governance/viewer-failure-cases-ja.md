@@ -34,6 +34,8 @@
 
 F01・F02・F03・F05・F09／E8・E9では、利用者が同じ操作を続けられるか、設定変更の影響を値の作成元から表示・保存・解放まで追えたかを問う。[全点モードと機能表の反例](phase35-failure-cases-ja.md#p35-integration)を参照する。設計への反映と実際の再発防止の確認を分ける。
 
+F01・F02・F03／E9で利用者の操作から設計を確認する例は、[Step4の解像度・保存・SHの判断](phase35-failure-cases-ja.md#p35-step4-usage)を参照する。 [時刻入力の例](phase35-failure-cases-ja.md#p35-step4-tab)では、自動操作での回避、通常Tabでの置換、実際の値が正しく保存されたことを区別する。
+
 <a id="viewer-evidence"></a>
 ## F05／E3・E9　表示・保存・取得の依存
 

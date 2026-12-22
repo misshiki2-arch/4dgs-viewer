@@ -18,6 +18,8 @@ for path in sorted(root.glob('*-scene*.json'), key=lambda path: json.loads(path.
     assert report['paired'] and not report['errors'],report
     info=report['metadata']
     assert all(info[k] for k in ('inputComplete','settingsMatch','projectionMatch','timeMatch')),info
+    if info['transportSchema']:
+        assert info['timeScaleMatch'] and info['resumeRateValid'] and info['resumeMaxFpsValid'],info
     assert not report['gpuCoverageProven']
     state=json.loads(path.read_bytes())['state']
     w,h=info['width'],info['height']

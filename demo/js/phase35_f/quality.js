@@ -1,10 +1,5 @@
 // Keep the three configured sets distinct from the effective settings of a frame.
 const key='phase35-continuous-quality-v2';
-const fields=[
-  ['base','strideSlider','maxVisibleSlider','renderScaleSlider'],
-  ['interaction','interactionStrideInput','interactionMaxVisibleInput','interactionRenderScaleInput'],
-  ['playback','playbackStrideInput','playbackMaxVisibleInput','playbackRenderScaleInput']
-];
 const defaults={stride:8,maxVisible:30000,renderScale:0.5};
 const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const positive=x=>Number.isSafeInteger(x)&&x>=1&&x<=0xffffffff;
@@ -12,7 +7,7 @@ const positive=x=>Number.isSafeInteger(x)&&x>=1&&x<=0xffffffff;
 export function qualitySettings(input={},legacy=false){
   if(!object(input))throw Error('品質設定の形式が不正です');
   const result={};
-  for(const [name] of fields){
+  for(const name of ['base','interaction','playback']){
     const base=name==='base';
     const set=Object.hasOwn(input,name)?input[name]:defaults;
     if(!object(set))throw Error(name+' の設定形式が不正です');
@@ -56,40 +51,4 @@ export function restoreQuality(storage){
     return qualitySettings(old,true);
   }
   return qualitySettings();
-}
-
-function toggle(ui,id){return id==='maxVisibleSlider'?ui.noBudget:ui[id+'Inherit'];}
-
-export function showQuality(ui,settings){
-  for(const [name,...ids] of fields){
-    ids.forEach((id,i)=>{
-      const field=Object.keys(defaults)[i],value=settings[name][field];
-      const inherited=value==='inherit'||value===null;
-      const flag=toggle(ui,id);
-      if(flag)flag.checked=inherited;
-      ui[id].disabled=inherited;
-      ui[id].value=String(inherited?defaults[field]:value);
-    });
-  }
-  ui.useInteractionOverrideCheck.checked=settings.interactionEnabled;
-  ui.usePlaybackOverrideCheck.checked=settings.playbackEnabled;
-}
-
-export function readQuality(ui,previous){
-  const next={interactionEnabled:ui.useInteractionOverrideCheck.checked,
-    playbackEnabled:ui.usePlaybackOverrideCheck.checked};
-  for(const [name,...ids] of fields){
-    const set=next[name]={};
-    ids.forEach((id,i)=>{
-      const flagged=!!toggle(ui,id)?.checked;
-      ui[id].disabled=flagged;
-      set[Object.keys(defaults)[i]]=flagged?(name==='base'?null:'inherit'):
-        ui[id].value.trim()===''?NaN:Number(ui[id].value);
-    });
-    if(previous?.[name].legacyBudget===0&&set.maxVisible===1)set.legacyBudget=0;
-  }
-  return qualitySettings(next);
-}
-export function persistQuality(settings,storage){
-  storage.setItem(key,JSON.stringify(settings));
 }

@@ -16,10 +16,10 @@ const demoFiles = [
 ];
 export const viewerFiles = Object.freeze([
   '4dgs_gpu_viewer.html',
-  'js/common_4dgs_projection_contracts.js','js/gpu_quality_override_utils.js','js/viewer_quality_controls.js',
-  ...'entry viewer quality selection camera operations loader read_worker input gpu pipelines radix save png_worker png'
+  'js/common_4dgs_projection_contracts.js','js/gpu_quality_override_utils.js',
+  ...'entry viewer panel settings description quality selection display camera operations loader read_worker input gpu pipelines radix save png_worker png'
     .split(' ').map(k=>'js/phase35_f/'+k+'.js'),
-  ...['prepare','project','admit','focus','surface','output',...Array.from({length:16},(_,i)=>'fixed'+i)]
+  ...['prepare','color','project','admit','focus','surface','output',...Array.from({length:16},(_,i)=>'fixed'+i)]
     .map(k=>'js/phase35_f/'+k+'.wgsl'),
   'js/phase35_f/NOTICE.txt',...Object.keys(library)
 ]);

@@ -1,6 +1,7 @@
 > **[Phase 3.5 Step 1](docs/phase3_current_state.md#phase35-accepted)** closed on 2026-12-18 JST after user acceptance at the development entry within the stated limits.
 > [Step 2](docs/phase3_current_state.md#phase35-step2-completion) closed on 2026-12-20 JST within the tested scope. [Start the standard WebGPU viewer](#standard-viewer).
-> On 2026-12-20 JST the user [accepted revised Step 3 functionality](docs/phase3_current_state.md#phase35-step3-acceptance) for adopted B on the research workstation. Documentation review and Git closeout are pending. [Step 4](docs/phase3_5_webgpu_redesign_plan.md#phase35-profiles) has an approved scope. Detailed design and implementation have yet to start. Phase 3.5 remains open.
+> [Revised Step 3](docs/phase3_current_state.md#phase35-step3-completion) closed on 2026-12-20 JST after acceptance for adopted B on the research workstation. The [approved Step 4 revision](docs/phase3_current_state.md#phase35-step4-handoff) supersedes the initial recommendation to implement Design1.
+> On 2026-12-22 JST the user [accepted Step 4 functionality](docs/phase3_current_state.md#phase35-step4-acceptance) within the documented limits. The standard viewer uses **Implement3 + Fix2**. Step 4 Git completion and final Phase 3.5 acceptance remain open.
 > Phase 2 is closed. Step127 and the revised Phase 3 are complete within the
 > [accepted reference scope](docs/phase3_current_state.md#step127-migration-reassessment).
 
@@ -77,6 +78,10 @@ covers the accepted reference results, remaining work and handoff to Phase 3.5.
 <a id="standard-viewer"></a>
 ### Start the standard viewer
 
+**Step 4 Implement3 + Fix2** opens the [Design3 interface](docs/phase3_5_webgpu_redesign_plan.md#phase35-controls).
+Use **表示** to change what you see, **設定** to reuse viewing preferences and
+**結果を保存** to keep the image on screen with its state.
+
 Use the research workstation's WSL shell with the existing Node.js 20 and npm.
 The [viewer build](scripts/sync-demo.mjs) takes Three.js **0.160.0** from
 `VIEWER_THREE_ROOT` or, if unset, this checkout's `node_modules/three`.
@@ -105,75 +110,121 @@ For another local copy of the same publication, use
 Pass the directory containing `bundle`. The browser uses the same logical URLs
 under `/step21-validation3/publication/` in either case.
 
-**Open a scene.** The viewer opens adopted B at view04 with a black background
-and SH0/0. Use **場面・保存状態** to select a compatible local SPL4 v2 file
-and its matching runtime camera JSON together. The current B profile requires
-1280×720, equal focal lengths, a centered principal point, a duration of
-33 seconds and a time divisor of 1. **読込み中止** cancels a pending load.
-**採用Bを開く** opens the default scene again.
+**Start with B.** The default scene opens at view04 and 16.60 s with
+1280×720 calibration, a black background and SH0/0. The viewer fits the
+image to the available space. You can play it immediately.
 
-**Choose a view and time.** Drag with the left button to orbit, Ctrl+drag
-or use the middle or right button to pan, and scroll to zoom. Use **再生**
-and **停止** for playback. Selecting a time from 0 to 33 seconds pauses
-playback. **再描画** redraws the scene. **視点リセット** restores the initial
-view. **操作取消** or Esc returns to the last committed view and time.
+**Open another scene.** Use **開く…** or drop a supported local SPL4 v2
+file (`.splat4d`). You can select its camera and optional settings JSON at
+the same time. With no camera the viewer estimates a view. Use **入力情報**
+to check the source, units and camera. For ambiguous legacy input, supply
+the [known convention](docs/phase3_5_webgpu_redesign_plan.md#phase35-profiles)
+in the input description. **読込み中止** cancels loading. **サンプル 04** returns to B.
 
-**Choose the base settings.** The viewer reuses quality settings saved in
-this browser when available. The defaults are stride 8, a budget of 30,000
-and scale 0.5. The [quality controls](demo/js/phase35_f/quality.js) accept the following values.
+**Choose a view and time.** Left-drag to orbit, Ctrl+drag or middle- or
+right-drag to pan, and scroll to zoom. **初期視点へ** returns to the initial view.
+Use **再生** and **停止** below the image. Moving the slider or entering a
+time pauses playback. Tab or Shift+Tab into **時刻** to replace the full
+value, or click to edit part of it. **再生区間** changes the range and stops
+playback. [Playback speed and the display cap](#step4-gui-plan) are independent.
+B spans 0–33 s. Static inputs hide time controls. **操作取消** returns to
+the last committed view and time. **再描画** redraws the scene.
 
-| Control | 基本設定 (base) | 操作中の上書き / 再生中の上書き (temporary) |
+**Choose the image size.** Under **表示**, automatic sizing uses 10–100%
+of each fitted dimension, accounting for display density once. It starts
+at 50% with the supplied aspect ratio. Open **描画寸法** to change framing
+or select **幅・高さを固定**. Choose a preset or enter the final width and
+height at normal quality, then press **適用**. For example, fixed 800×450
+gives 800×450 at rest even if the previous automatic setting was 50%.
+Use **画面に合わせる** to follow window size again. The viewer preserves
+the original calibration, including unequal focal lengths and an off-center
+principal point.
+
+**Choose points and temporary limits.** The [display settings](demo/js/phase35_f/settings.js)
+start at one in eight source rows and up to 30,000 visible splats.
+In **表示**, set the interval and point limit separately. **全点** sets
+the interval to 1 and selects **上限なし**, leaving resolution and SH alone.
+All 3,248,901 rows of complete B are then candidates at rest. Time, visibility
+and pixel contribution still determine what appears.
+
+Under **一時軽量化**, configure interaction and playback independently.
+**基本を継承** leaves that field at its base setting. When both groups are
+active, the largest interval and smallest applicable limits win.
+
+| Setting | Normal | During interaction or playback |
 |---|---|---|
-| 候補間隔 (stride through original rows) | Integer 1–4,294,967,295 | Same range or **基本を継承** |
-| 可視点の予算 (visible splat budget) | Integer 1–4,294,967,295 or **予算なし** | Same integer range or **基本を継承** |
-| 内部倍率 (native image scale) | 0.1–1 | 0.05–1 or **基本を継承** |
+| Source interval | Integer 1–4,294,967,295 | Same range or inherit |
+| Visible limit | Same integer range or unlimited | Same integer range or inherit |
+| Each dimension | Percentage of fitted size or fixed pixels | 5–100% of the normal dimension or inherit |
 
-- **全点（間隔1・予算なし）** sets stride 1 and removes the budget. With
-  these effective settings, all 3,248,901 rows of complete B are candidates.
-  Time, visibility and pixel contribution still determine what appears.
-- **倍率1** sets the base scale to 1 independently. For all rows at 1280×720,
-  use both buttons and check the effective settings once motion and playback
-  have stopped. Native width and height are rounded from 1280 and 720 times
-  the effective scale. The viewer presents that image on a 1280×720 canvas.
-- **軽量** resets only the three base values. **全設定を初期化** also resets
-  both override groups to their enabled defaults of 8, 30,000 and 0.5.
-
-Enable each override group independently. **基本を継承** leaves that field
-unconstrained by its group. During a drag, zoom or time edit, the interaction
-group applies. During playback, the playback group applies. Across the base
-and active groups, the largest stride, smallest finite budget and smallest
-scale win. Stopping playback during a drag leaves the interaction override
-active. When both end, the viewer draws the latest view and time at base quality.
+Stopping playback during a drag leaves the interaction limits active.
+When both end, the latest view and time return to normal quality.
+**軽量の基本値へ** restores lightweight sampling and automatic sizing.
+**全設定を初期化** also resets the view, time and display choices.
 
 The viewer reads the scene once. Changing quality reuses that input and may
 grow GPU buffers and images. Reducing quality keeps the larger allocations
-for reuse. [Validation2](docs/phase3_current_state.md#phase35-step3-validation2)
-confirmed resizing, both orders of ending a drag and playback, and restoration
-from v1, v2 and v3 saves. [Validation3](docs/phase3_current_state.md#phase35-step3-validation3)
+for reuse. In the accepted Step 3 build, [Validation2](docs/phase3_current_state.md#phase35-step3-validation2)
+confirmed changes in render size, both orders of ending a drag and playback,
+and restoration from v1, v2 and v3 saves. [Validation3](docs/phase3_current_state.md#phase35-step3-validation3)
 confirmed a full-population save at 1280×720 during user testing.
 Actual VRAM use and full-population playback FPS were not measured.
 
-**Save what is displayed.** Compare **指定** (requested) with **提示** (shown).
-Check the time, generation, native size, quality and status. **反映待ち**
-means an earlier image may still be visible. Check also for partial input,
-invalid rows and GPU errors. For the final image, wait for **確定** at the
-intended settings. **表示中の原寸と状態を保存** captures the image on display
-at the click, including an intermediate or restored image. Keep the matching
-native PNG and `phase35-f-save-v3` JSON. Download either file from its link
-if needed before the next save or page exit.
+**Adjust appearance.** In **表示**, use **黒**, **灰**, **白** or choose a
+gray level from 0 to 255. **データに従う** uses the available SH degree.
+SH0 can represent saturated RGB. On compatible data, lower the SH degree
+to compare view-dependent color without discarding coefficients.
+**表現・時間色** adjusts scale, temporal width and time weighting.
+Time color needs compatible coefficients, time data and spatial degree 3.
 
-**Restore a view.** Select the v3 or compatible older F v1/v2 JSON under
-**場面・保存状態**. For adopted B, the JSON alone is sufficient.
-For a local scene, include the original file pair unless
-the matching scene is still open. The viewer first shows **復元像**, paused
-at the saved effective settings. The next explicit redraw or interaction
-uses the saved base settings and any then-active overrides. For example,
-a v2 full image can have a lightweight base. Restoring alone leaves the
-browser's stored defaults unchanged.
+**Reuse settings.** Under **設定**, choose **観察設定を書き出す** to save
+`viewer-settings` v2 with display choices and the applicable playback speed
+and display cap. **設定を開く…** applies these without changing your view,
+time or input interpretation. It also reads v1 display settings.
+Use **選択を保持** and **保持を解除** to manage local defaults.
+An [optional input description](docs/phase3_5_webgpu_redesign_plan.md#phase35-settings)
+belongs to its scene. It can accompany display choices in a settings file.
 
-[Step 4](docs/phase3_5_webgpu_redesign_plan.md#phase35-profiles) will add
-standalone file selection, drag and drop, other supported inputs and
-additional geometry, color and display controls.
+**Save what you see.** **結果を保存** copies the image displayed at the
+click, even during motion or immediately after a restore. **反映待ち** means
+a newer request may still be pending. For the final view, wait for **確定**.
+Keep the native PNG with its `phase35-f-save-v6` JSON. It records the image
+and the settings to resume normal viewing, including the next playback speed and cap.
+
+**Render a separate still.** **画像を書き出す…** holds the displayed view
+and time before stopping playback. Choose dimensions, check the framing,
+then press **画像を作って保存**. The viewer renders at that size using the
+captured point, shape and color settings. The new PNG and
+`phase35-f-export-v3` JSON have their own output ID and refer to the parent
+view. The still keeps the resume settings from when you opened the export panel.
+
+Saving and exporting share one transfer at a time. The viewer requests both
+downloads. If either is missing, use its link before the next save or
+export or before closing the page. **出力を取り消す** can cancel
+a queued export before submission. You can keep navigating while a large
+export runs, though the next displayed image may take longer.
+
+**Restore or switch scenes.** Use **開く…** with a saved result or export JSON.
+The [reader](demo/js/phase35_f/selection.js) also accepts compatible F saves
+v1–v5 and export-v1/v2. B can reopen from the JSON alone.
+For another scene, include the original SPL4 and any original camera JSON
+unless the matching scene is still open. **復元像** first shows the saved
+effective image paused, at its original dimensions and projection. An export
+restores the still itself. The next explicit **再描画** or interaction uses
+the saved base settings and current overrides. Choose **画面に合わせる**
+to resume automatic sizing. Opening a different file starts a new scene.
+
+The [initial device checks](docs/phase3_current_state.md#phase35-step4-validation)
+covered three inputs and 11 JSON/PNG pairs. In Validation 5, the
+[team](docs/viewer_real_device_validation.md#viewer-step4-roles) checked sizing and export
+controls in Edge. The saved images from both restored 1920×1080 exports
+matched their originals pixel for pixel. The [advisor review](../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation5/step4-validation5-advisor-result-review.md)
+separates the recorded UI-tool issue from the functional evidence. The team completed
+the missing restore and guidance checks for Implement1.
+
+On [Implement2 + Fix1](docs/phase3_current_state.md#phase35-step4-implement2),
+V7 and V8 covered settings reuse, saves, restores, returning from a still
+to normal sizing, short playback, camera movement and a controlled SH comparison.
 
 Only ordinary WebGPU with fixed-function blending (F) starts here. Old profile
 queries and hashes such as `#phase35` show a notice and a link to the plain page.
@@ -184,6 +235,26 @@ pages return HTTP 410 with guidance. For reproduction, use the matching
 [isolated V22 comparison](docs/phase3_current_state.md#phase35-v22) or
 [Step 2 Implement1 reference build](../reports/webgpu-4dgs-viewer/phase35/step2/step2-implement1/step2-implement1-report.md).
 Keep the corresponding inputs, settings and readers with each version.
+
+<a id="step4-gui-plan"></a>
+### Playback speed and the display cap
+
+Use **再生速度** next to **再生** to follow a phenomenon at 1×, slow it
+down or speed it up. At 1×, one second of playback advances B by one
+second. Changing the loop range keeps the speed. If the input has no known
+conversion to seconds, 1× advances one display unit per second for inspection.
+Check **入力情報** before interpreting the time axis.
+
+Choose **表示 → 表示上限** to limit continuous drawing to 30 or 60 fps,
+or leave it at **自動**. This controls how often the viewer requests a
+frame. Actual frame rates depend on the workload and hardware. Under load
+the viewer skips intermediate times to follow the latest time and view.
+
+[Restoring a saved image](docs/phase3_5_webgpu_redesign_plan.md#phase35-resume-playback)
+leaves it paused. On the next explicit play, older saves without recorded
+playback settings use 1× and automatic. See the [Design4 controls](docs/phase3_5_webgpu_redesign_plan.md#phase35-playback)
+and [results by build](docs/phase3_current_state.md#phase35-step4-playback-results)
+for the scope of the checks.
 
 ### What the user accepted in Step 1
 

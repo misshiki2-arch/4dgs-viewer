@@ -5,7 +5,10 @@
 @compute @workgroup_size(8,8)
 fn convert(@builtin(global_invocation_id) id:vec3u){
   if(any(id.xy>=frame[11].xy)){return;}
-  textureStore(dest,id.xy,clamp(textureLoad(image,id.xy,0),vec4f(0),vec4f(1)));
+  let accum=textureLoad(image,id.xy,0);
+  let bg=f32(frame[14].w)/255.0;
+  let rgb=accum.rgb+vec3f((1.0-clamp(accum.a,0.0,1.0))*bg);
+  textureStore(dest,id.xy,vec4f(clamp(rgb,vec3f(0),vec3f(1)),1));
 }
 
 @vertex fn screen(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{

@@ -89,7 +89,8 @@ await fs.symlink(unmanaged,file(entry));
 await assert.rejects(sync,/unsafe/);await assert.rejects(serve);
 assert.equal(await fs.readFile(unmanaged,'utf8'),'mine');
 
-const handler=await viewerHandler({publication});
+const viewerRoot=process.env.VIEWER_CPU_DEMO_ROOT??'build/viewer';
+const handler=await viewerHandler({root:viewerRoot,publication});
 const prefix='/step21-validation3/publication/';
 async function request(url,method='GET',host='127.0.0.1:8080',serve=handler,abort=false){
   const headers={},chunks=[];
@@ -125,7 +126,7 @@ for(const n of ['js/viewer_app_gpu.js','js/phase35_f/evidence.js','js/phase35_f/
 for(const n of ['result.json','receipt.json','worker-exit.json','reader-exit.json','bundle/index.json',
   'bundle/population.json','bundle/references/03/runtime.json','bundle/references/04/gt.png'])
   assert.equal((await request(prefix+n,'HEAD')).status,404);
-const prod=await readManifest('build/viewer','viewer');
+const prod=await readManifest(viewerRoot,'viewer');
 const page='4dgs_gpu_viewer.html',base='js/phase35_f/';
 const html=(await fs.readFile('demo/'+page,'utf8'));
 const imports=JSON.parse(html.match(/<script type="importmap">([^<]+)<\/script>/)[1]).imports;
@@ -148,8 +149,11 @@ for(const name of site){
   if(name===base+'pipelines.js'){
     const {compile}=await import('../demo/js/phase35_f/pipelines.js');
     const fake={createShaderModule:()=>({}),createRenderPipelineAsync:async()=>({}),createComputePipelineAsync:async()=>({})};
-    const programs=compile(fake,'bgra8unorm',async file=>{site.add(base+file+'.wgsl');return '';});
-    await Promise.all([programs.ready,programs.focus]);
+    for(const L of [1,9]){
+      const programs=compile(fake,'bgra8unorm',async file=>{site.add(base+file+'.wgsl');return '';},{L});
+      await Promise.all([programs.ready,programs.focus]);
+      assert.equal(site.has(base+'color.wgsl'),L>1);
+    }
   }
 }
 assert.deepEqual([...site].sort(),prod.managedFiles);
@@ -181,7 +185,7 @@ await fs.mkdir(path.join(independent,'bundle/references/04'),{recursive:true});
 // Use synthetic input so the normal path is exercised without any index or production data copy.
 await fs.writeFile(path.join(independent,'bundle/population.splat4d'),'mock');
 await fs.writeFile(path.join(independent,'bundle/references/04/runtime.json'),'{}');
-const isolated=await viewerHandler({publication:independent});
+const isolated=await viewerHandler({root:viewerRoot,publication:independent});
 assert.equal((await request(population,'GET',undefined,isolated)).body.toString(),'mock');
 assert.equal((await request(camera,'GET',undefined,isolated)).status,200);
 assert.equal((await request(prefix+'bundle/manifest.json','GET',undefined,isolated)).status,404);

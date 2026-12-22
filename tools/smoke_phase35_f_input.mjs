@@ -53,13 +53,13 @@ for(let i=0;i<3;i++)assert(Math.abs((pan.position[i]-turn.position[i])-(pan.targ
 assert.deepEqual(move(view,'orbit',32,0,720).position,view.position);
 assert.equal(move(view,'zoom',0,1,720).target,null);
 assert.equal(centered(view,null),view);
-const clock=timeline();clock.play(1000);assert.equal(clock.value(3567),21.73);
-clock.stop(5100);assert.equal(clock.value(6150),24.8);clock.select(33);assert.equal(clock.value(7000),33);
-clock.play(8000);assert.equal(clock.value(8100),.2);
+const clock=timeline();clock.play(1000);assert(Math.abs(clock.value(3567)-19.167)<1e-12);
+clock.stop(5100);assert(Math.abs(clock.value(6150)-20.7)<1e-12);clock.select(33);assert.equal(clock.value(7000),33);
+clock.play(8000);assert(Math.abs(clock.value(8100)-.1)<1e-12);
 const blocked=gate(),published=[],drawn=[];
 const ops=scheduler({ensure:async()=>{},draw:async r=>{drawn.push(r.id);await blocked.promise;return {slot:1};},
   publish:(_,r,confirmed)=>published.push([r.id,confirmed]),error:e=>{throw e;}});
-ops.offer({},'move',true);await new Promise(resolve=>setImmediate(resolve));ops.offer({},'move',true);ops.offer({},'stop');ops.offer({},'seek');
+ops.offer({render:{}},'move',true);await new Promise(resolve=>setImmediate(resolve));ops.offer({render:{}},'move',true);ops.offer({render:{}},'stop');ops.offer({render:{}},'seek');
 blocked.resolve();await ops.idle();
 assert.deepEqual(drawn,[1,4]);assert.deepEqual(published,[[4,true]]);
 const png=encodePNG(new Uint8Array(640*360*4),640,360);

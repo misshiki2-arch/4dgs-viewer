@@ -20,7 +20,7 @@ criteria for reconsidering LOD, streaming and compression.
 ## Viewer phase responsibilities
 
 - Step127 and revised Phase 3 completed on 2026-12-11 JST within the accepted reference scope, including documentation review, user research Git, remote verification and progress reporting. See the [current state and closure record](docs/phase3_current_state.md#step127-migration-reassessment).
-- Phase 3.5 owns the redesign needed for usable ordinary rendering, operation, playback and same-generation saving within the declared device, data and quality scope. The [Phase 3.5 plan](docs/phase3_5_webgpu_redesign_plan.md) owns the approved policy. See the [Phase 3.5 status](docs/phase3_current_state.md#phase35-validation-status) for the accepted scope of Steps 1 and 2 and the [Step 3 acceptance and remaining work](docs/phase3_current_state.md#phase35-step3-acceptance).
+- Phase 3.5 owns the redesign needed for usable ordinary rendering, operation, playback and same-generation saving within the declared device, data and quality scope. The [Phase 3.5 plan](docs/phase3_5_webgpu_redesign_plan.md) owns the approved policy. See the [Phase 3.5 status](docs/phase3_current_state.md#phase35-validation-status) for the accepted scope of Steps 1 and 2 and the [Step 3 acceptance](docs/phase3_current_state.md#phase35-step3-acceptance).
 - For device work, use the [Viewer validation design](docs/viewer_real_device_validation.md) and the applicable Phase settings and execution authorization. See [GOV-ROLE-05](../4dgs-development-governance/00_GOVERNANCE_AND_ROLE_BOUNDARIES_JA.md#gov-role-05).
 - Phase 3.5 includes any capacity changes or partitioning needed for the supported inputs and settings, including adopted B's full population. Phase 4 addresses further needs for speed, efficiency or scale demonstrated by measurement. Phase 5 needs only the scale required by its input. Classify GPU work by its purpose and apply the existing quality, approximation-error, resource and necessity criteria to additional optimizations.
 - Viewer Phase 5 **Scientific Visualization（科学可視化）** is a user-approved future planning scope for displaying and querying directly converted SPH data in free-viewpoint and time-series use. Its policy and evaluation boundary are owned by [the Phase 5 design section](docs/phase4_and_later_scalability_design.md#viewer-phase5-scientific-visualization).
@@ -85,21 +85,42 @@ after documentation review, user Git, remote verification and progress reporting
 [Step 3 Implement2](docs/phase3_current_state.md#phase35-step3-implement2)
 passed [implementation and offline review](../reports/webgpu-4dgs-viewer/phase35/step3/step3-implement2/step3-implement2-advisor-result-review.md)
 under [Design2](../reports/webgpu-4dgs-viewer/phase35/step3/step3-design2/step3-design2-advisor-result-review.md).
-Ordinary F reads B once and shares source and derived rows. Integer stride,
+That build read B once and shared source and derived rows. Integer stride,
 visible budget and scale are independent. Motion and playback overrides
 also apply to a full-population base. When both end, the viewer draws the
-latest view and time at base quality. It saves the displayed generation
-in v3 and restores compatible F v1/v2 saves.
+latest view and time at base quality. That build saved the displayed generation
+in v3 and restored compatible F v1/v2 saves.
 
 [Validation1](docs/phase3_current_state.md#phase35-step3-validation1) covered
 Implement1 plus Fix1 only. Its four full and one lightweight save pairs
 belong to the earlier two-mode build. Following [Validation2 and Validation3](docs/viewer_real_device_validation.md#viewer-step3-full),
 the user [accepted revised Step 3 functionality](docs/phase3_current_state.md#phase35-step3-acceptance)
 on 2026-12-20 JST for adopted B on the research workstation. No runs remain.
-Documentation review, Git closeout and Phase 3.5 acceptance are pending.
-[Step 4](docs/phase3_5_webgpu_redesign_plan.md#phase35-steps) inherits the shared path
-for known inputs and additional controls. Its scope is approved. Detailed
-design and implementation have yet to start. No new device run is authorized.
+[Step 3 closeout](docs/phase3_current_state.md#phase35-step3-completion) is complete.
+Phase 3.5 still awaits final acceptance. For current status, use the
+[Step 4 functional acceptance](docs/phase3_current_state.md#phase35-step4-acceptance).
+The advisor withdrew the recommendation to implement Step 4 Design1 as written.
+The user approved the [Design2 policy](../reports/webgpu-4dgs-viewer/phase35/step4/step4-design2/step4-design2-advisor-policy.md). The [Step 4 Design2 report](../reports/webgpu-4dgs-viewer/phase35/step4/step4-design2/step4-design2-report.md) passed [advisor review](../reports/webgpu-4dgs-viewer/phase35/step4/step4-design2/step4-design2-advisor-result-review.md).
+Step 4 Implement1 passed [implementation and offline review](../reports/webgpu-4dgs-viewer/phase35/step4/step4-implement1/step4-implement1-advisor-result-review.md).
+See the [Implement1 device results](docs/phase3_current_state.md#phase35-step4-validation)
+and [V6 user feedback](docs/phase3_current_state.md#phase35-step4-design3) for the earlier controls.
+The [current entry](README.md#standard-viewer) uses [Implement3 + Fix2](docs/phase3_current_state.md#phase35-step4-playback-results).
+Follow the [Design3 report](../reports/webgpu-4dgs-viewer/phase35/step4/step4-design3/step4-design3-report.md)
+and its [controlling addendum](../reports/webgpu-4dgs-viewer/phase35/step4/step4-design3/step4-design3-review1-response.md)
+for temporary sizing, settings fields and JSON parsing. [Implement2 + Fix1](docs/phase3_current_state.md#phase35-step4-implement2)
+used viewer-settings v1, save-v5 and export-v2. V7–V9 concern that build.
+The [Design4 playback policy](docs/phase3_5_webgpu_redesign_plan.md#phase35-playback)
+separates input time conversion, speed and the display cap. Keep the
+[restored image versus resume settings](docs/phase3_5_webgpu_redesign_plan.md#phase35-resume-playback)
+distinct. Write viewer-settings v2, save-v6 and export-v3. Retain version-specific
+reading of earlier records. Step 4 functionality was accepted within its
+documented scope. Git completion and final Phase 3.5 acceptance remain open.
+Under the [sizing policy](docs/phase3_5_webgpu_redesign_plan.md#phase35-display-size), changes
+in viewport size or display density can update automatic render dimensions.
+Preserve fixed dimensions and the first restored image. Follow each input's
+effective SH conventions. Distinguish a save of the image on display
+from [rendering a separate still](docs/phase3_5_webgpu_redesign_plan.md#phase35-image-output).
+No new device run is authorized.
 The general freeze remains outside authorized work.
 
 Apply the [Viewer lifecycle](docs/viewer_phase_lifecycle_design.md#viewer-lifetimes)

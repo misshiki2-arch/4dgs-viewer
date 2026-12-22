@@ -17,10 +17,42 @@ export async function shader(file,signal){
   return response.text();
 }
 
-export function compile(device,format,load=shader){
+// Specialize once at scene creation. Optional bindings match the selected shader.
+export function specialize(file,code,{shape='cuda',colorKind,L=1,multi,split},color){
+  code=code.replace('const SHAPE=0u;', 'const SHAPE='+['cuda','js','static','timed'].indexOf(shape)+'u;')
+    .replace('const CPU_COLOR=false;', 'const CPU_COLOR='+(colorKind==='cpu')+';');
+  if(file==='project'){
+    if(multi)code=code.replace('// INTERVAL', '@group(0) @binding(6) var<uniform> interval:vec4u;')
+      .replace('first=0u;let end=f.ids.y','first=interval.x;let end=min(interval.y,f.ids.y)');
+    if(L>1)code=code.replace('// COLOR',color.replace('REST=0u','REST='+(L-1)+'u')).replace('// EVALUATE',`
+      let d=f.geom.z&3u;let e=(f.geom.z>>2u)&3u;
+      if(d>0u){
+        if((d+1u)*(d+1u)+16u*e>p.source.w){return;}
+        var ray=pos-bitcast<vec3f>(f.side.xyz);
+        if(!CPU_COLOR){ray=p.pos.xyz+view0*f.projection[3].w+view1*f.projection[4].w+view2*f.projection[5].w;}
+        let norm=dot(ray,ray);
+        if(CPU_COLOR&&norm<1e-12){ray=vec3f(0,0,1);}
+        else if(!(norm>0.0&&norm<=bitcast<f32>(0x7f7fffffu))){return;}
+        rgb=higher(local,normalize(ray),d,e,dt,rgb);
+      }`);
+    if(split)code=code.replace(', color:vec3f, depth:f32','')
+      .replace('vec4f(conic,opacity),rgb,depth);',`vec4f(conic,opacity));
+     let j=arrayLength(&projected)+4u*i;
+     raw[j]=bitcast<u32>(rgb.x);raw[j+1u]=bitcast<u32>(rgb.y);
+     raw[j+2u]=bitcast<u32>(rgb.z);raw[j+3u]=bitcast<u32>(depth);`);
+  }
+  if(file==='surface'&&split)code=code.replace('struct Splat',`struct Short { ctr:vec2f, rect:vec2u, ellipse:vec4f }
+@group(0) @binding(4) var<storage,read> payload:array<u32>;
+struct Splat`).replace('splats:array<Splat>','splats:array<Short>')
+    .replace('result.rgb=p.color;',`let j=arrayLength(&splats)+4u*order[rank];
+ result.rgb=bitcast<vec3f>(vec3u(payload[j],payload[j+1u],payload[j+2u]));`);
+  return code;
+}
+export function compile(device,format,load=shader,plan={}){
   const modules=new Map(),pipes={};
   async function install(key,file=key,entryPoint=key,bindings=null){
-    if(!modules.has(file))modules.set(file,load(file).then(code=>device.createShaderModule({label:file,code})));
+    if(!modules.has(file))modules.set(file,load(file).then(async code=>device.createShaderModule({label:file,code:specialize(file,code,plan,
+      file==='project'&&plan.L>1?await load('color'):null)})));
     const module=await modules.get(file);
     const layout='auto',label=key;
     const mix={operation:'add',srcFactor:'one',dstFactor:'one-minus-src-alpha'};
@@ -31,7 +63,12 @@ export function compile(device,format,load=shader){
       await device.createComputePipelineAsync({label,layout,compute:{module,entryPoint}});
     if(!bindings){
       const list=slots[key].slice();
-      bindings=list.map((name,i)=>[i,name]).filter(([,name])=>name);
+      if(key==='project'){
+        if(plan.L>1)list[5]='coefficients';
+        if(plan.multi)list[6]='interval';
+      }
+      if(key==='blend'&&plan.split)list.push('rawKeys');
+      bindings=Array.from(list).map((name,i)=>[i,name]).filter(([,name])=>name);
     }
     pipes[key]={pipe,bindings};
   }

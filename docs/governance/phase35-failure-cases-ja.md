@@ -112,4 +112,45 @@
 
 [Validation2](../phase3_current_state.md#phase35-step3-validation2)では、通常操作を画像判定や受領完了で止めず、上書きの両終了順、保存中の次操作、場面交換、旧v1/v2とv3の復元を原本から照合した。[Validation3](../phase3_current_state.md#phase35-step3-validation3)では本人の良好な操作感と全点の確定像1対を確認した。全点高FPSや軽量化の要否はこの保存から判断しない。
 
-[改訂Step3の機能受入れ](../phase3_current_state.md#phase35-step3-acceptance)は採用B・指定研究席の範囲。[Step4](../phase3_5_webgpu_redesign_plan.md#phase35-steps)には既知入力の意味、表示条件、容量・交換と通常利用が残る。[取得と判定の分離](#p35-evidence)と[操作・回収の依存](#p35-dependencies)を引き継ぎ、旧版の実績や機能表の割当だけで成立としない。
+[改訂Step3の機能受入れ](../phase3_current_state.md#phase35-step3-acceptance)は採用B・指定研究席の範囲。[Step4](../phase3_5_webgpu_redesign_plan.md#phase35-steps)へ既知入力の意味、表示条件、容量・交換と通常利用を引き継いだ。[機能受入れの範囲](../phase3_current_state.md#phase35-step4-acceptance)を参照。[取得と判定の分離](#p35-evidence)と[操作・回収の依存](#p35-dependencies)を引き継ぎ、旧版の実績や機能表の割当だけで成立としない。
+
+<a id="p35-step4-usage"></a>
+## F01・F02・F03／E9　技術項目の整合だけで通常操作を設計済みとした
+
+**起きたことと原因。** 相談役は[Step4 Design1報告](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design1/step4-design1-report.md)の寸法、レンズ、SH数式、保存、容量の検討を確認し、[当時のレビュー](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design1/step4-design1-advisor-result-review.md)で実装へ進めると推薦した。相談役自身が、利用者が何を選んで何が変わるかを方針に十分示さず、レビューでも手順から確かめなかった。SEや共通正本に責任を移さない。推薦を撤回し、入力規約・数式等は改訂方針に合う部分を再利用する。
+
+**反例。** 基準寸法を入力でき、投影語とPNG寸法が整合しても、端末密度の異なる画面へ移った時に何が自動で変わるか、構図を保ったまま別サイズの一枚をどう作るかは決まらない。軽量化中の現在像を保存したい時に別条件で描き直せば世代を失う。逆に保存だけでは指定寸法の出力にならない。問題は寸法の数値欄だけで操作設計を十分としたことにあり、旧報告が1画素刻みのスライダーを指定したという意味ではない。
+
+採用Bの有効SH0/0は入力固有の根拠を持つ。これを一般入力の制約と受け取れる説明では、実係数のある入力で使える次数や、鮮やかなRGBと方向依存性の違いを判断できない。重なった表示色から元の物理値も決められない。
+
+**レビューで問うこと。** 寸法入力なしで開く→見る・動かす→調整→保存／復元を通せるか。自動・固定・復元で、画面とDPRの変更は投影・描画実寸のどこに効くか。現在像の保存と一枚出力はいつ何を固定し、出力に失敗してもどの通常操作が残るか。実係数を持つ入力でどの色を選べるか。例から、値の作成元、GPU処理、表示・出力、取消と解放へ追う。章の存在や機能名の数で済ませず、新しい一律検査・停止条件も加えない。
+
+**反映先。** [改訂方針§9](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design2/step4-design2-advisor-policy.md)と[本人承認](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design2/step4-design2-user-approval.md)を[主計画の操作・解像度](../phase3_5_webgpu_redesign_plan.md#phase35-controls)、[保存と出力](../phase3_5_webgpu_redesign_plan.md#phase35-image-output)、[確認方針](../viewer_real_device_validation.md#viewer-step4-scope)に反映した。[Design2の画面案と六つの利用例](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design2/step4-design2-report.md#L11-L48)を基に、実提示の保存と別寸法出力で対象をいつ固定するかなどを[相談役の結果レビュー](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design2/step4-design2-advisor-result-review.md)で確認した。[現在地](../phase3_current_state.md#phase35-step4-handoff)の通り、設計はレビューを通過した。Step4 Implement1も[実装・オフライン回帰の相談役レビュー](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-implement1/step4-implement1-advisor-result-review.md)を通過した。[実機で確認した範囲](../phase3_current_state.md#phase35-step4-validation)を区別する。この段階では使いやすさを確認できていなかった。
+
+**Design2後の再発とDesign3の方針。** [V6の起動・引渡し](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation6/start-report.md)後、本人が画面を示してGUIの分かりにくさを指摘した。[相談役の分析§2・§10](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design3/step4-design3-advisor-gui-policy.md)の通り、内部用語を避ける方針を掲げながら、観察と同じ設定列に旧CPU／旧GPUの選択、起点・除数、焦点・主点などを残した。固定の幅・高さを入れても、別の倍率を知らなければ通常時の実寸が分からない。相談役は機能・数式が成立し詳細欄を畳めることを理解しやすさの根拠にし、OSSの画面から何をどの作業に採るかも詰めなかった。方針の具体化とレビューが不足した。本人の点検やSEの実装だけに原因を帰さない。
+
+**[本人承認](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design3/step4-design3-user-approval.md)後の見直し。** [通常画面・表示パネルと詳細](../phase3_5_webgpu_redesign_plan.md#phase35-controls)には観察中に選ぶ値を置く。例えばSH使用次数は像を見ながら選び、係数や旧色規約は入力の側に残す。固定寸法は通常時の最終実寸で選ぶ。[任意設定JSON](../phase3_5_webgpu_redesign_plan.md#phase35-settings)では入力説明とGUIから書き出した表示条件を分ける。条件だけを共有する時に視点や時刻まで変わらないか。逆に像を再現する時に別設定が保存時の条件を消していないか。[担当側の実画面確認と本人の最終確認](#p35-step4-roles)を分ける。Design3の[設計原報](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design3/step4-design3-report.md)と[優先する追補](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design3/step4-design3-review1-response.md)が[相談役の結果レビュー](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design3/step4-design3-advisor-result-review.md)を通過した。追補は操作・再生中の割合を自動でも固定でも通常実寸基準にそろえ、設定JSONの重複名を探す専用の原文走査を外した。[Implement2＋Fix1とV7・V8](../phase3_current_state.md#phase35-step4-implement2)で確認した機能と、[V9での本人所見](../phase3_current_state.md#phase35-step4-design4)を区別する。
+
+**内部時計と利用者の1倍速を同一視した。** [Design4以前の時計の挙動](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design4/step4-design4-advisor-playback-policy.md#L22-L36)を振り返ると、経過時間から時刻を計算していることだけで、研究者が現象を1×で追えると考えた。当時の標準B・legacyの内部値2を利用者は選べなかった。区間を指定し直すと毎秒「区間幅÷16.5」表示単位に切り替わるため、同じ現象の一部を見ようと区間を狭めるだけで速さまで変わる。時間付き入力を広げたとき、観察する範囲と速度の結合を見落とした。
+
+[承認方針§4〜7](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-design4/step4-design4-advisor-playback-policy.md#L53-L129)と[主計画§9.2](../phase3_5_webgpu_redesign_plan.md#phase35-playback)に沿い、入力評価座標への換算と表示1単位の秒換算を分ける。換算不明なら毎秒1単位を観察の目安と示す。1×のまま表示上限を60から30fpsへ変えたとき、時間まで半速にならないか。上限を固定して倍率だけを変えた結果と分けて判断する。重い時は次の描画を最新時刻へ進めても、[保存](../phase3_5_webgpu_redesign_plan.md#phase35-resume-playback)には押下時に見えた像を残す。旧像に新しい設定を被せず、旧保存にない倍率・上限は次の明示再生から1×・自動にする。[Implement3以降の実績](../phase3_current_state.md#phase35-step4-playback-results)は、[通常操作と取得後の比較](../viewer_real_device_validation.md#viewer-step4-playback)で判断する。
+
+<a id="p35-step4-roles"></a>
+## F02・F03／E9　未確認の復元を本人の手順に組み込み、UI名の一致で案内を済ませた
+
+**起きたこと。** 相談役は[resume1レビューの次案](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-prepare-validation1/step4-validation1-resume1-advisor-result-review.md#L25)で、JSON遅着のため投入できなかった一枚出力の復元を本人へ送り、[V2準備命令](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation2/step4-validation2-preparation-instruction.txt#L15)と[準備レビュー](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation2/step4-validation2-preparation-advisor-result-review.md#L8)で固定した。本人に再保存や寸法の照合まで求め、相談役自身の実画面レビューを省いた。担当側に残すべき客観確認を本人へ移した相談役の判断に原因がある。
+
+**見逃し。** [旧案内](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation3/user-guide.md)と配信HTMLの[22項目の文字列照合](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation3/step4-validation3-start-readback.json)から、案内の正しさまで確認したと扱った。「入力基準」をボタンとして案内したが、[実装](../../demo/4dgs_gpu_viewer.html#L132)では折りたたみ「固定の幅・高さ（倍率前）」内の選択肢である。選択で幅・高さが入り、別の「固定を適用」ボタンで切り替わる。[V4終了前の実画面](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation5/advisor-ui-initial-observation.md)で相談役が選択欄と適用ボタンを確認したが、V4では選択欄の展開と操作は未実施。名前が全て存在しても開く場所、部品の種類、適用の時点、倍率前の寸法と提示原寸の違いは分からない。
+
+**レビューでの是正。** [本人依頼](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation5/step4-validation5-user-approval.md)に沿い、[分担](../viewer_real_device_validation.md#viewer-step4-roles)を確認する。本人に頼む内容に未実施の客観確認が混ざっていないか。相談役自身が実画面で各部品を見つけ、開き、選び、適用前後の変化を説明できたか。VS Code担当が保存の由来と画像を独立に照合できたか。未達は担当側に残す。本人には最後の自由操作で感じた使い勝手・見た目・操作感だけを尋ねる。
+
+**今回の是正結果。** [V5の実画面記録](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation5/advisor-ui-observations.json)で、相談役は「入力基準」を選んだ後も自動寸法が続き、「固定を適用」で初めて固定されることを確認した。ファイル選択は相談役の操作手段では完了できなかった。[追補認可](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation5/handoff-addendum.json)で入力権を戻し、VS Code担当は同じ画面をPowerShell経由で操作した。[実行手段の追補](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation5/step4-validation5-finish-boundary-report.md)の通り、専用窓を所有していても操作手段の制約は続く。正規Computer Use APIまたは既存Playwrightで操作できない場合は、そこで入力を止め、理由と未確認を担当側に残す。[独立照合](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation5/step4-validation5-finish-evidence.json)では、再生時・停止時とも一枚出力と復元後の通常保存の原寸画素が一致した。画素一致から指定手段での操作確認を推定しない。返却後の操作を指定手段の実績とは扱わない。[相談役レビュー](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation5/step4-validation5-advisor-result-review.md)で、引渡し時に操作手段の制約を継承しなかった連携上の不備も記録した。一方、実画面と原本で確認された動作を未実施へ戻さず、手段の再現を新しい機能受入条件にしない。担当の手段是正と機能評価を区別し、本人へ追加試験を渡さない。[自由操作の案内](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation5/user-guide.md)と実績はレビューを完了した。
+
+<a id="p35-step4-tab"></a>
+## F02・F03／E8・E9　自動操作の回避成功を通常入力の正常根拠に広げた
+
+**判断の誤り。** V10では後続の開始時刻が10秒に戻らなかった。V11はクリック後に明示的に全選択して同一起点の比較が成立した。相談役はこの成功から通常の入力にも製品修正は不要と判断した。全選択を自分で行う接続では、Tabで入った利用者がそのまま置換できるかを確かめられない。[旧判断を撤回した](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation11/step4-validation11-advisor-review-correction-completed.md)。
+
+**最初に差が出た箇所。** [V12](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation12/step4-validation12-advisor-result-review.md)で、通常Tabでも全精度の末尾に「10」が追記された。数値にすると直前と同じ倍精度値になり、表示と保存はその値に合っていた。保存の整合だけでは意図した入力の成立を証明できない。V10で記録していないイベント順やブラウザ内部の単独原因も断定できない。
+
+**訂正と次の問い。** [Fix2とV13の統合レビュー](../../../reports/webgpu-4dgs-viewer/phase35/step4/step4-validation13/step4-validation13-advisor-result-review.md)では、Tab／Shift+Tabで進入したときだけ全精度表示後に一度選択した。通常6例は成立し、自動API `fill` には末尾追記が残った。8保存対は各回の実値に整合した。どの進入方法で、入力・確定・提示・保存のどこまで分かったか。回避手順の成功で別の経路を合格にせず、未達の自動操作に合わせた全focus強制選択や末尾の推測削除も行わない。[V14の本人確認](../phase3_current_state.md#phase35-step4-validation14)には動作検査を移さず、常時観測・一律の追加試験・新たな停止条件を設けなかった。

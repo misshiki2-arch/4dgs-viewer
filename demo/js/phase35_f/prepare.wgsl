@@ -2,6 +2,16 @@ struct Particle { pos:vec4f, left:vec4f, right:vec4f, scales:vec4f, dcTime:vec4f
 @group(0) @binding(0) var<storage,read> mother:array<Particle>;
 @group(0) @binding(1) var<storage,read_write> derived:array<vec4f>;
 @group(0) @binding(2) var<uniform> window:vec4u;
+const SHAPE=0u; // 0 CUDA, 1 legacy JS, 2 static, 3 temporal marginal
+fn oldRows(left:vec4f,right:vec4f)->mat4x4f{
+ let l=normalize(left);let a=l.x;let b=l.y;let c=l.z;let d=l.w;
+ let v=normalize(right);let p=v.x;let q=v.y;let r=v.z;let s=v.w;
+ // Rows as columns. Reverse row and column indices of Ml Mr.
+ let ml=mat4x4f(vec4f(a,-b,-c,-d),vec4f(b,a,-d,c),vec4f(c,d,a,-b),vec4f(d,-c,b,a));
+ let mr=mat4x4f(vec4f(p,q,r,s),vec4f(-q,p,-s,r),vec4f(-r,s,p,-q),vec4f(-s,-r,q,p));
+ let m=mr*ml;
+ return mat4x4f(m[3].wzyx,m[2].wzyx,m[1].wzyx,m[0].wzyx);
+}
 fn rotation4dRowsCudaGlm(qLRaw: vec4f, qRRaw: vec4f) -> mat4x4f {
   let qL = qLRaw / max(length(qLRaw), 1e-6);
   let qR = qRRaw / max(length(qRRaw), 1e-6);
@@ -49,7 +59,8 @@ fn cudaConditional4dCovariance(
   qLRaw: vec4f,
   qRRaw: vec4f
 ) -> CudaConditional4dCovariance {
-  let r4 = rotation4dRowsCudaGlm(qLRaw, qRRaw);
+  var r4 = rotation4dRowsCudaGlm(qLRaw, qRRaw);
+  if(SHAPE==1u){r4=oldRows(qLRaw,qRRaw);}
   let row0 = r4[0];
   let row1 = r4[1];
   let row2 = r4[2];
@@ -106,12 +117,23 @@ fn prepare(@builtin(global_invocation_id) id:vec3u){
  if(p.source.z==0u){return;}
  let g=bitcast<f32>(window.z);let h=bitcast<f32>(window.w);
  let sc=max(p.scales*vec4f(g,g,g,g*h),vec4f(1e-6));
- let c=cudaConditional4dCovariance(sc.xyz,sc.w,p.left,p.right);
+ if(any(sc>vec4f(0x1.fffffep+62))){return;}
+ var c:CudaConditional4dCovariance;
+ if(SHAPE<2u){
+   c=cudaConditional4dCovariance(sc.xyz,sc.w,p.left,p.right);
+ }else{
+   let q=normalize(p.left);let r=q.x;let x=q.y;let y=q.z;let z=q.w;
+   let a=sc.x*vec3f(1-2*(y*y+z*z),2*(x*y-r*z),2*(x*z+r*y));
+   let b=sc.y*vec3f(2*(x*y+r*z),1-2*(x*x+z*z),2*(y*z-r*x));
+   let v=sc.z*vec3f(2*(x*z-r*y),2*(y*z+r*x),1-2*(x*x+y*y));
+   c=CudaConditional4dCovariance(vec3f(dot(a,a),dot(a,b),dot(a,v)),
+     vec3f(dot(b,b),dot(b,v),dot(v,v)),vec4f(0,0,0,sc.w));
+ }
  if(!(c.temporalCouplingAndVariance.w>=0.0)){return;}
  var alpha=0.0;
  if(p.pos.w < -88.0){let x=exp(p.pos.w);alpha=x/(1.0+x);}
  else {alpha=1.0/(1.0+exp(-p.pos.w));}
  derived[k]=c.temporalCouplingAndVariance;
- derived[k+1u]=vec4f(c.spatial0.x,c.spatial1.x,c.spatial1.z,bitcast<f32>(p.source.y));
+ derived[k+1u]=vec4f(c.spatial0.x,c.spatial1.x,c.spatial1.z,max(1e-6,bitcast<f32>(p.source.y)*g));
  derived[k+2u]=vec4f(c.spatial0.yz,c.spatial1.y,alpha);
 }

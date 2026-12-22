@@ -1,3 +1,5 @@
+const SHAPE=0u;
+const CPU_COLOR=false;
 struct Frame {
  projection:array<vec4f,11>, dims:vec4u, ids:vec4u, values:vec4f, geom:vec4u,
  side:vec4u
@@ -9,6 +11,8 @@ struct Particle { pos:vec4f, left:vec4f, right:vec4f, scales:vec4f, dcTime:vec4f
 @group(0) @binding(2) var<storage,read> derived:array<vec4f>;
 @group(0) @binding(3) var<storage,read_write> projected:array<Splat>;
 @group(0) @binding(4) var<storage,read_write> raw:array<u32>;
+// INTERVAL
+// COLOR
 struct ProductionInclusiveTileBounds {
   minInclusive: vec2u,
   maxInclusive: vec2u,
@@ -72,24 +76,33 @@ fn cov3Bilinear(
 
 @compute @workgroup_size(256)
 fn project(@builtin(global_invocation_id) id:vec3u){
- let i=id.x;if(i>=f.dims.z){return;}
+ let first=0u;let end=f.ids.y;
+ let stride=f.ids.x;
+ let begin=first/stride+u32(first%stride!=0u);
+ let stop=end/stride+u32(end%stride!=0u);
+ if(id.x>=stop-begin){return;}
+ let i=begin+id.x;
+ if(i>=f.dims.z){return;}
  raw[i]=0xffffffffu;
  let row=i*f.ids.x;
- if(row>=f.ids.y){return;}
- let p=mother[row];let k=3u*row;
+ if(row>=end){return;}
+ let local=row-first;
+ let p=mother[local];let k=3u*local;
  let off=derived[k+2u];
  if(p.source.z==0u || off.w<0.0){return;}
  let coupling=derived[k];let diag=derived[k+1u];
- let dt=f.values.x-p.dcTime.w;
- let delta=abs(dt);let variance=max(coupling.w,1e-8);
- let denom=max(coupling.w+f.values.w,1e-8);
- if(delta>0x1.fffffep+63 || (denom<1.0 && (delta*0.5)*delta>denom*bitcast<f32>(0x7f7fffffu))){return;}
- let weight=exp(((dt * -0.5)*dt)/denom);
- if(!(weight>0.05)){return;}
+ var dt=0.0;var weight=1.0;var pos=p.pos.xyz;
+ if((f.geom.z&32u)!=0u){
+   dt=f.values.x-p.dcTime.w;
+   let delta=abs(dt);let variance=max(coupling.w,1e-8);
+   let denom=max(coupling.w+f.values.w,1e-8);
+   if(delta>0x1.fffffep+63 || (denom<1.0 && (delta*0.5)*delta>denom*bitcast<f32>(0x7f7fffffu))){return;}
+   weight=exp(((dt * -0.5)*dt)/denom);
+   if(!(weight>0.05)){return;}
+   if(SHAPE<2u){pos+=coupling.xyz*(dt/variance);}
+ }
  let opacity=weight*off.w;
  if(!(opacity>0)){return;}
- let pos=p.pos.xyz+coupling.xyz*(dt/variance);
- let rgb=max(p.dcTime.xyz*0.28209479177387814+vec3f(0.5),vec3f(0));
  let scaleT=max(p.scales.w*(f.values.y*f.values.z),1e-6);
  let scale=max(p.scales.xy*f.values.y,vec2f(1e-6));
  let cov00=diag.x;let cov01=off.x;let cov02=off.y;
@@ -123,8 +136,9 @@ fn project(@builtin(global_invocation_id) id:vec3u){
   let zSafe = max(abs(mv.z), 1e-6);
   let tanFovX = renderW / max(2.0 * fx, 1e-6);
   let tanFovY = renderH / max(2.0 * fy, 1e-6);
-  let clampedX = clamp(mv.x / zSafe, -1.3 * tanFovX, 1.3 * tanFovX) * zSafe;
-  let clampedY = clamp(mv.y / zSafe, -1.3 * tanFovY, 1.3 * tanFovY) * zSafe;
+  let shift=(vec2f(renderW,renderH)*0.5-(intr.zw+vec2f(0.5)))/vec2f(fx,fy);
+  let clampedX = clamp(mv.x / zSafe, shift.x-1.3 * tanFovX, shift.x+1.3 * tanFovX) * zSafe;
+  let clampedY = clamp(mv.y / zSafe, shift.y-1.3 * tanFovY, shift.y+1.3 * tanFovY) * zSafe;
   let jacobian0 = vec3f(fx / zSafe, 0.0, -(fx * clampedX) / (zSafe * zSafe));
   let jacobian1 = vec3f(0.0, fy / zSafe, -(fy * clampedY) / (zSafe * zSafe));
   let screenCovA = cov3Bilinear(
@@ -171,7 +185,8 @@ fn project(@builtin(global_invocation_id) id:vec3u){
   var conic=vec3f(0);
   if (!(det>1e-8 && screenCovA>0 && screenCovC>0 && radius>0)) {
     let meanScale=diag.w;
-    let base=clamp(meanScale*900.0+2.0+abs(clamp(dt/scaleT,-1.0,1.0))*2.0,3.0,14.0);
+    var fall=0.0;if((f.geom.z&32u)!=0u){fall=abs(clamp(dt/scaleT,-1.0,1.0))*2.0;}
+    let base=clamp(meanScale*900.0+2.0+fall,3.0,14.0);
     let radii=max(base*clamp(scale.xy/meanScale,vec2f(0.35),vec2f(2.75)),vec2f(1));
     radius=max(base,max(radii.x,radii.y));
     let sigma=max(radii/3.0,vec2f(0.5));
@@ -183,6 +198,12 @@ fn project(@builtin(global_invocation_id) id:vec3u){
   let rect=productionCudaAlignedInclusiveTileBounds(center,16u,f.ids.z,f.ids.w);
   if (rect.nonEmpty==0u) {return;}
 
+ var rgb=p.dcTime.xyz*0.28209479177387814;
+ if((f.geom.z&16u)!=0u){rgb=p.dcTime.xyz;}
+ // EVALUATE
+ rgb=max(rgb+vec3f(0.5),vec3f(0));
+ if(CPU_COLOR){rgb=min(rgb,vec3f(1));}
+ if(!all(rgb<=vec3f(65504))){return;}
  let r=vec4u(rect.minInclusive,rect.maxExclusive);
  let packed=r.xz|(r.yw<<vec2u(16u));
  projected[i]=Splat(center.xy,packed,vec4f(conic,opacity),rgb,depth);
