@@ -4,7 +4,7 @@
 [継承の扱い（GOV-AUTH-02）](../../../4dgs-development-governance/00_GOVERNANCE_AND_ROLE_BOUNDARIES_JA.md#gov-inheritance)に従い、省略した親規則はそのまま適用する。
 本書はViewerの各Phaseに共通する事項を扱う。作業先の名前に含まれる `phase35` は適用範囲を限定しない。
 
-このViewerの相談で単に「正本」と呼ぶ場合は、共通正本・Viewer共通規則・対象Phaseの規則と、各文書が所有する現行技術設計・現在地の適用関係を指す。三者から一つを選ぶ意味ではない。更新は内容を所有する層で行い、Phase固有の方式や委任設定を共通へ書き広げない。研究目的は共通50、運用は本書と対象Phase規則、各Phaseの役割と要件の引継ぎ・終了は[ライフサイクル設計](../viewer_phase_lifecycle_design.md)、Phase 3.5の全体・方針設計は[主計画](../phase3_5_webgpu_redesign_plan.md)、実績は[現在地](../phase3_current_state.md)が所有する。
+このViewerの相談で単に「正本」と呼ぶ場合は、共通正本・Viewer共通規則・対象Phaseの規則と、各文書が所有する現行技術設計・現在地の適用関係を指す。三者から一つを選ぶ意味ではない。更新は内容を所有する層で行い、Phase固有の方式や委任設定を共通へ書き広げない。研究目的は共通50、運用は本書と対象Phase規則、各Phaseの役割と要件の引継ぎ・終了は[ライフサイクル設計](../viewer_phase_lifecycle_design.md)、Phase 3.5の全体・方針設計は[主計画](../phase3_5_webgpu_redesign_plan.md)、実績は[現在地](../phase3_current_state.md)が所有する。 Phase5では[統合計画](../phase5_research_and_scivis_plan.md)・[科学データ契約](../phase5_scientific_data_contract.md)・[評価と文献](../phase5_evaluation_and_references.md)に分担する。
 
 ## 利用者の操作を基準にする
 
@@ -30,6 +30,6 @@
 
 ## 対象に応じた参照先
 
-- **規則と担当**　GOV-ROLE-05・06は共通の選択肢。Viewer全体では実行担当も直接転送も一律に指定しない。対象がPhase 3.5のときだけ[採用設定](phase35-rules-ja.md)へ進む。Gitと受入れはGOV-GITと[USR](../../../4dgs-development-governance/40_USER_GIT_AND_ACCEPTANCE_RUNBOOK_JA.md)を継承する。
-- **技術と証拠**　[Phase 3の参照仕様](../phase3_webgpu_backend_design.md)、[Phase 3.5の主計画](../phase3_5_webgpu_redesign_plan.md)、[Phase 4・5の将来計画](../phase4_and_later_scalability_design.md)で再利用する意味と範囲を確かめる。取得方法は実機検証設計の共通節と該当節、実行対象と上限は該当の認可原本と命令で確認する。
-- **失敗例**　[共通の判断質問](../../../4dgs-development-governance/ADVISOR_FAILURE_PREVENTION_CHECKLIST_JA.md)から[Viewerの適用例](viewer-failure-cases-ja.md)、対象Phaseの具体例へ進む。各例は設計を見直す材料で、権限や試験を追加しない。
+- **規則と担当**　GOV-ROLE-05・06は共通の選択肢。Viewer全体では実行担当も直接転送も一律に指定しない。対象がPhase 3.5のときだけ[採用設定](phase35-rules-ja.md)を参照する。Phase5の今回の直接転送は[対象・期限](phase5-rules-ja.md#phase5-delegation)に限る。Gitと受入れはGOV-GITと[USR](../../../4dgs-development-governance/40_USER_GIT_AND_ACCEPTANCE_RUNBOOK_JA.md)を継承する。
+- **技術と証拠**　[Phase 3の参照仕様](../phase3_webgpu_backend_design.md)、[Phase 3.5の主計画](../phase3_5_webgpu_redesign_plan.md)、[Phase 4とPhase5の境界](../phase4_and_later_scalability_design.md)と[Phase5計画](../phase5_research_and_scivis_plan.md)で再利用する意味と範囲を確かめる。取得方法は実機検証設計の共通節と該当節、実行対象と上限は該当の認可原本と命令で確認する。
+- **失敗例**　[共通の判断質問](../../../4dgs-development-governance/ADVISOR_FAILURE_PREVENTION_CHECKLIST_JA.md)から[Viewerの適用例](viewer-failure-cases-ja.md)、対象Phaseの具体例（[Phase5](phase5-failure-cases-ja.md)等）へ進む。各例は設計を見直す材料で、権限や試験を追加しない。

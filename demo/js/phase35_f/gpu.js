@@ -1,3 +1,4 @@
+import {sciencePool} from './science_pool.js';
 import {compile} from './pipelines.js';
 import {radix} from './radix.js';
 import {windowRows,rowBytes} from './input.js';
@@ -74,7 +75,7 @@ function limits(seen,stage,input){
     maxStorageTexturesPerShaderStage:1,maxSampledTexturesPerShaderStage:1,maxTextureDimension2D:side,
     maxStorageBufferBindingSize:storage,maxBufferSize:Math.max(storage,12288,Math.min(seen.maxBufferSize,Math.ceil(side/64)*256*side))};
   const defaults={maxStorageBufferBindingSize:134217728,maxTextureDimension2D:8192,maxBufferSize:268435456,maxComputeWorkgroupsPerDimension:65535};
-  if(seen.maxUniformBuffersPerShaderStage<2||side<1)throw Error(stage+' uniform or texture limits');
+  if(seen.maxUniformBuffersPerShaderStage<(input.science&&N>rows?3:2)||side<1)throw Error(stage+' uniform or texture limits');
   const required={};
   for(const [key,min] of Object.entries(minimum)){
     if(!(seen?.[key]>=min))throw Error(stage+' '+key+' required '+min+', available '+seen?.[key]);
@@ -107,7 +108,10 @@ export function backend({device:d,canvases,format,scene,onError,load}){
   });
   d.addEventListener('uncapturederror',e=>fail(Error(e.error.message)));
   let pipeline,ready,focusReady,plan,projectCapacity=0;
-  const parts=[];
+  let parts=[],picking=false;
+  const pool=sciencePool(list=>{
+    for(const part of list)for(const b of Object.values(part))if(typeof b==='object')release(b);
+  });
   const edge=Math.min(d.limits.maxTextureDimension2D,16*65535);
   const nativeLimit=Math.min(edge,8*d.limits.maxComputeWorkgroupsPerDimension);
   const buffers={},textures={},views={},owned=new Set(),groups=new Map(),pending=new Set();
@@ -125,23 +129,25 @@ export function backend({device:d,canvases,format,scene,onError,load}){
   function buffer(label,size,usage){
     return own(d.createBuffer({label,size,usage}));
   }
-  function bind(pass,key,slot=0){
+  function bind(pass,key,slot=0,inputs=parts){
     const {pipe,bindings}=pipeline.pipes[key];
     const label=key+'-'+slot;
+    const temporary=plan.science&&(key==='prepare'||key==='project');
     if(!groups.has(label)){
       const entries=bindings.map(([binding,name])=>{
         const view=views[name==='native'?'native'+slot:name];
-        const resource={buffer:parts[slot]?.[name]??buffers[name]};
-        if(name==='rawKeys'&&key!=='project'&&key!=='blend')resource.size=4*projectCapacity;
+        const resource={buffer:inputs[slot]?.[name]??buffers[name]};
+        if(name==='rawKeys'&&key!=='project'&&!key.startsWith('blend'))resource.size=4*projectCapacity;
         return {binding,resource:view||resource};
       });
       groups.set(label,d.createBindGroup({label,layout:pipe.getBindGroupLayout(0),entries}));
     }
     pass.setPipeline(pipe);pass.setBindGroup(0,groups.get(label));
+    if(temporary)groups.delete(label);
   }
-  function compute(e,label,dispatch=[1],slot=0){
+  function compute(e,label,dispatch=[1],slot=0,inputs=parts){
     const pass=e.beginComputePass({label});
-    bind(pass,label,slot);
+    bind(pass,label,slot,inputs);
     if(dispatch==='indirect')pass.dispatchWorkgroupsIndirect(buffers.radix_sortIndirectArgs,0);
     else pass.dispatchWorkgroups(...dispatch);
     pass.end();
@@ -154,6 +160,11 @@ export function backend({device:d,canvases,format,scene,onError,load}){
   async function initialize(spec){
     check();N=spec.N;
     plan=placement(d.limits,spec);
+    if(spec.science){
+      plan.science=true;
+      plan.pick=d.limits.maxColorAttachments>=2&&d.limits.maxColorAttachmentBytesPerSample>=12;
+      if(!plan.pick)plan.pickReason='番号面の同時出力上限';
+    }
     pipeline=compile(d,format,load,{...spec,...plan});
     ready=pipeline.ready.catch(e=>{readyError=e;});
     focusReady=pipeline.focus.catch(e=>{focusError=e;});
@@ -161,7 +172,8 @@ export function backend({device:d,canvases,format,scene,onError,load}){
     await scoped(d,()=>{
       for(const c of ctx)c.configure({device:d,format,alphaMode:'opaque',usage:T.RENDER_ATTACHMENT});
       for(const name of ['window','frame','index'])allocate(name,fixed[name]);
-      for(let lo=0;lo<Math.max(1,N);lo+=plan.rows){
+      if(plan.science)buffers.tf=buffer('tf',128,U.UNIFORM|U.COPY_DST);
+      else for(let lo=0;lo<Math.max(1,N);lo+=plan.rows){
         const hi=Math.min(lo+plan.rows,N),len=Math.max(1,hi-lo);
         const store=(key,bytes)=>buffer(key,len*bytes,U.STORAGE|U.COPY_DST);
         const part={lo,hi,mother:store('mother',96),derived:store('derived',48)};
@@ -175,13 +187,19 @@ export function backend({device:d,canvases,format,scene,onError,load}){
       q.writeBuffer(buffers.index,0,indexData());
     });
     await pipeline.prepare;check();
+    if(plan.science){
+      await ready;const fault=await pipeline.picking;
+      check();if(readyError)throw readyError;
+      if(fault){plan.pick=false;plan.pickReason=fault;}
+      uploaded=N;
+    }
   }
-  function prepare(slot,start,n,g,h){
+  function prepare(slot,start,n,g,h,inputs=parts){
     const words=new Uint32Array([start,n,0,0]);
     new Float32Array(words.buffer).set([g,h],2);
     q.writeBuffer(buffers.window,0,words);
     const e=d.createCommandEncoder();
-    compute(e,'prepare',[Math.ceil(n/256)],slot);q.submit([e.finish()]);
+    compute(e,'prepare',[Math.ceil(n/256)],slot,inputs);q.submit([e.finish()]);
   }
   function upload({first,count,buffer}){
     check();
@@ -217,6 +235,96 @@ export function backend({device:d,canvases,format,scene,onError,load}){
     return {terminal};
   }
 
+  function selectParts([bases,derived,values]){
+    return bases.map((m,i)=>({...m,derived:derived[i].derived,attribute:values[i].attribute}));
+  }
+  function acquireScience(frame,attribute,g,read,signal){
+    check();
+    return pool.acquire([frame.frameRef,g,attribute],async(arrays,needed)=>{
+      const [base,derived,values]=arrays;
+      const [xyz,geometry,column]=needed;
+      if(!needed.some(Boolean))return;
+      await track(scoped(d,()=>{
+        for(let lo=0;lo<N;lo+=plan.rows){
+          const hi=Math.min(lo+plan.rows,N);
+          const store=(key,size)=>buffer(key,(hi-lo)*size,U.STORAGE|U.COPY_DST);
+          if(xyz){
+            const p={lo,hi,mother:store('mother',96)};
+            base.push(p);
+            if(plan.multi){
+              p.interval=buffer('interval',16,U.UNIFORM|U.COPY_DST);
+              q.writeBuffer(p.interval,0,new Uint32Array([lo,hi,1,0]));
+            }
+          }
+          if(geometry)derived.push({derived:store('derived',48)});
+          if(column)values.push({attribute:store('attribute',8)});
+        }
+        return q.onSubmittedWorkDone();
+      }));
+      const selected=selectParts(arrays);
+      for(let first=0;first<N;first+=32768){
+        check();signal.throwIfAborted();
+        const count=Math.min(32768,N-first);
+        const win=xyz||column?await read(first,xyz,column,signal):{};
+        check();signal.throwIfAborted();
+        if((xyz&&win.mother?.byteLength!==count*96)||(column&&win.attribute?.byteLength!==count*8))
+          throw Error('science window size');
+        await track(scoped(d,()=>{
+          for(let i=Math.floor(first/plan.rows);i*plan.rows<first+count;i++){
+            const p=selected[i],start=Math.max(first,p.lo),n=Math.min(p.hi,first+count)-start;
+            if(xyz)q.writeBuffer(p.mother,96*(start-p.lo),win.mother,96*(start-first),96*n);
+            if(column)q.writeBuffer(p.attribute,8*(start-p.lo),win.attribute,8*(start-first),8*n);
+            if(geometry)prepare(i,start-p.lo,n,g,1,selected);
+          }
+          return q.onSubmittedWorkDone();
+        }));
+      }
+    },signal);
+  }
+  // Number targets are optional and independent of the displayed color.
+  async function numberTarget(slot,width,height){
+    if(!plan.pick)return;
+    const name='pick'+slot,old=textures[name];
+    if(old?.width===width&&old.height===height)return;
+    const copy=copies.get(old);
+    if(copy)await Promise.allSettled([copy]);
+    check();
+    release(old);delete textures[name];delete views[name];
+    try{
+      await scoped(d,()=>{
+        const t=own(d.createTexture({label:name,size:[width,height],format:'r32uint',usage:T.RENDER_ATTACHMENT|T.COPY_SRC}));
+        textures[name]=t;views[name]=t.createView({label:name});allocations[name]=++serial;
+      });
+    }catch(e){
+      release(textures[name]);delete textures[name];delete views[name];
+      plan.pick=false;plan.pickReason=String(e);
+    }
+  }
+  function pick(out,x,y){
+    check();
+    if(picking)throw Error('番号転送中');
+    if(out!==display||!out.number||out.number!==textures['pick'+front]||
+       !Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=out.width||y>=out.height)
+      throw Error(out?.pickReason||'番号面なし');
+    let target;
+    picking=true;
+    return track(scoped(d,()=>{
+      target=buffer('pixel',256,U.COPY_DST|U.MAP_READ);
+      const e=d.createCommandEncoder();
+      e.copyTextureToBuffer({texture:out.number,origin:[x,y,0]},{buffer:target,bytesPerRow:256},[1,1,1]);
+      q.submit([e.finish()]);
+      const fence=q.onSubmittedWorkDone(),clear=()=>{if(copies.get(out.number)===fence)copies.delete(out.number);};
+      copies.set(out.number,fence);fence.then(clear,clear);
+      return Promise.allSettled([fence,target.mapAsync(M)]).then(results=>{
+        for(const r of results)if(r.status==='rejected')throw r.reason;
+      });
+    }).then(()=>{
+      check();
+      const number=new Uint32Array(target.getMappedRange())[0];
+      if(number>N)throw Error('番号範囲外');
+      return number?number-1:null;
+    }).finally(()=>{discard(target);picking=false;}));
+  }
   function checkCopy(width,height){
     const size=Math.ceil(width/64)*256*height;
     if(size>d.limits.maxBufferSize||height*(4*width+1)*1.001>=2**31)throw Error('原寸取出し容量不足 '+size+' B');
@@ -227,7 +335,12 @@ export function backend({device:d,canvases,format,scene,onError,load}){
     if(K>plan.maxP)throw Error('投影容量不足 '+(plan.split?32:48)*K+' B / 間隔 '+Math.ceil(uploaded/plan.maxP)+' 以上');
     if(Math.max(width,height)>nativeLimit||(!output&&presentation.some(v=>v>edge)))throw Error('描画辺上限 '+nativeLimit);
     if(output)checkCopy(width,height);
-    if(g!==prepared?.g||h!==prepared?.h){
+    if(plan.science&&!output){
+      if(presentation.some((w,i)=>(2*w-1)*(i?height:width)>0xffffffff))throw Error('表示座標範囲外');
+      await numberTarget(slot,width,height);
+      check();
+    }
+    if(!plan.science&&(g!==prepared?.g||h!==prepared?.h)){
       await terminal;check();
       const key={scene,readId:origin,formula:prepared.formula,g,h};
       const ticket=++update;
@@ -253,7 +366,7 @@ export function backend({device:d,canvases,format,scene,onError,load}){
     const need=Object.entries(work).filter(([name,size])=>!(buffers[name]?.size>=size));
     const faces=['mid','native'+slot];
     if(front<0)faces.push('native1');
-    const grow=faces.filter(k=>!(textures[k]?.width>=width&&textures[k]?.height>=height));
+    const grow=faces.filter(k=>plan.pick&&k==='mid'&&!output?(textures[k]?.width!==width||textures[k]?.height!==height):!(textures[k]?.width>=width&&textures[k]?.height>=height));
     if(!need.length&&!grow.length)return;
     revision++; // invalidate an optional focus job that has not submitted
     const refs=[focusFence,...grow.map(k=>copies.get(textures[k]))].filter(Boolean);
@@ -295,11 +408,11 @@ export function backend({device:d,canvases,format,scene,onError,load}){
     }
     enlarged.clear();
   }
-  function render(e,label,view,slot,state){
-    const pass=e.beginRenderPass({label,colorAttachments:[{view,
-      loadOp:'clear',clearValue:[0,0,0,0],storeOp:'store'}]});
+  function render(e,label,view,slot,state,number=null){
+    const colorAttachments=[view,number].filter(Boolean).map(view=>({view,loadOp:'clear',clearValue:[0,0,0,0],storeOp:'store'}));
+    const pass=e.beginRenderPass({label,colorAttachments});
     bind(pass,label,slot);
-    if(label==='blend'){
+    if(label.startsWith('blend')){
       const {width,height}=state.render;
       pass.setViewport(0,0,width,height,0,1);pass.setScissorRect(0,0,width,height);
       pass.setIndexBuffer(buffers.index,'uint16');pass.drawIndexedIndirect(buffers.args,0);
@@ -337,7 +450,22 @@ export function backend({device:d,canvases,format,scene,onError,load}){
       for(const label of ['init','countDepth','chooseDepth'])groups.delete(label+'-0');
     }
   }
-  function draw(request,onFocus){
+  function draw(request,onFocus,input){
+    if(!plan.science)return submit(request,onFocus);
+    check();
+    const {source,render}=request.state;
+    const unpin=input.pin();
+    try{
+      if(input.keys[0]!==source.frameRef||input.keys[1]!==source.frameRef+'@'+render.scalingModifier||
+         input.keys[2]!==source.frameRef+'#'+source.attribute||source.generations.some((v,i)=>v!==input.ids[i]))
+        throw Error('入力世代不一致');
+      parts=selectParts(input.arrays);
+      origin=source.readId;
+      prepared={scene,readId:origin,g:render.scalingModifier,h:1,generations:input.ids};
+      return submit(request).finally(unpin);
+    }catch(e){unpin();throw e;}
+  }
+  function submit(request,onFocus){
     check();
     if(prepareError)throw prepareError;
     const {state,id}=request,{width,height,K,stride,maxVisible}=state.render;
@@ -350,12 +478,18 @@ export function backend({device:d,canvases,format,scene,onError,load}){
       throw Error('request outside prepared population');
     const write=++generation;
     const output={scene,slot,write,texture,id,revision,derived:prepared,allocation:allocations['native'+slot],readId,width,height};
+    if(plan.science&&!request.output){
+      output.number=plan.pick?textures['pick'+slot]:null;
+      output.pickReason=plan.pickReason;
+      output.numberAllocation=plan.pick?allocations['pick'+slot]:null;
+    }
     const words=frameWords(state);
     let target;
     const pitch=Math.ceil(width/64)*256;
     const run=track(scoped(d,()=>{
       request.progress?.('encoded',output);
       q.writeBuffer(buffers.frame,0,words);
+      if(plan.science)q.writeBuffer(buffers.tf,0,new Float32Array(state.tf.words));
       if(lastCapacity!==capacity)q.writeBuffer(buffers.admitted,4,new Uint32Array([capacity]));
       const e=d.createCommandEncoder();
 
@@ -371,7 +505,7 @@ export function backend({device:d,canvases,format,scene,onError,load}){
         if(n===3)compute(e,'admit');
         compute(e,key,dispatch==='blocks'?[Math.ceil(K/2048)]:dispatch,0);
       }
-      render(e,'blend',views.mid,0,state);
+      render(e,output.number?'blendPick':'blend',views.mid,0,state,output.number?views['pick'+slot]:null);
       compute(e,'convert',[Math.ceil(width/8),Math.ceil(height/8)],slot);
       if(request.output){
         target=buffer('save',pitch*height,U.COPY_DST|U.MAP_READ);
@@ -454,7 +588,7 @@ export function backend({device:d,canvases,format,scene,onError,load}){
   }
   function close(force=false){
     if(closing)return closing;
-    closed=true;front=-1;display=null;
+    closed=true;front=-1;display=null;pool.close();
     const terminalWork=q.onSubmittedWorkDone();
     // Only a user-aborted read or page exit can cut off outstanding GPU work.
     // Regular replacement must preserve a pending save map.
@@ -469,5 +603,5 @@ export function backend({device:d,canvases,format,scene,onError,load}){
     return closing;
   }
   return {edge,nativeLimit,get maxP(){return plan?.maxP;},checkCopy,initialize:spec=>track(initialize(spec)),upload,finish:meta=>track(finish(meta)),
-    ensure:(render,output,obsolete)=>track(ensure(render,output,obsolete)),releaseOutput,draw,publish,copy,close};
+    ensure:(render,output,obsolete)=>track(ensure(render,output,obsolete)),releaseOutput,draw,publish,copy,pick,acquireScience,close};
 }

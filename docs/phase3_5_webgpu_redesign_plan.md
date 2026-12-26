@@ -24,7 +24,7 @@ Phase 3も実用的なWebGPU Viewerを目指した。Step127と範囲変更後�
 
 採用Bの4D Gaussian総数3,248,901個と保存済み参照を検証の起点とする。元行は入力内のGaussianを識別する。入力総数、常駐数、毎要求の候補数・可視数・実採用数を区別する。stride・MaxVisible・解像度調整は通常利用の機能として扱い、実効設定を記録する。選んだ品質条件の範囲で正しく描画し、容量不足や意図しない欠落は明示する。[Step126](phase3_current_state.md#step126-full-manual-scope)の手動利用を含め、全点を基本設定にしても操作・再生時の一時軽量化、停止後の最新状態への復帰と保存・復元までを同じ標準入口で扱う。全点での高FPSは別に評価する。
 
-Phase 3.5では、品質を下げても通常利用を妨げる容量依存の発行、CPU往復や待ちなどの主要な構造問題を検証・是正する。時刻評価などに必要な全候補処理が残る場合は理由と負荷を示す。採用B全点と§9の対象入力・設定に必要な容量・配置・分割処理もPhase 3.5で扱う。[Phaseの引継ぎ](viewer_phase_lifecycle_design.md#viewer-phases)に従い、Phase 4はその後の実測で必要規模・品質に不足があるときに限り、成立した基盤に対するLoD、streaming、out-of-core、圧縮等の追加最適化と規模・品質・効率の拡張を担う。Phase 5はPhase 4の全候補の実施を要さず、物理属性表示、粒子照会等の科学可視化の将来計画である。ViewerはSPH直接変換結果の利用・検証基盤であり、直接変換projectは独自の凍結を維持し、再開は別途判断する。 [Phase 4以降の設計](phase4_and_later_scalability_design.md#viewer-phase-boundary)・[研究programの目的と役割](../../4dgs-development-governance/50_4DGS_RESEARCH_PROGRAM_GOALS_JA.md)
+Phase 3.5では、品質を下げても通常利用を妨げる容量依存の発行、CPU往復や待ちなどの主要な構造問題を検証・是正する。時刻評価などに必要な全候補処理が残る場合は理由と負荷を示す。採用B全点と§9の対象入力・設定に必要な容量・配置・分割処理もPhase 3.5で扱う。[Phaseの引継ぎ](viewer_phase_lifecycle_design.md#viewer-phases)に従い、Phase 4はその後の実測で必要規模・品質に不足があるときに限り、成立した基盤に対するLoD、streaming、out-of-core、圧縮等の追加最適化と規模・品質・効率の拡張を担う。後継の[統合Phase5](phase5_research_and_scivis_plan.md)はSPH直接変換・数値研究と科学可視化を一つの計画で扱う。Viewerは表示・照会・保存を担い、Phase 4の全候補の実施を前提にしない。[現在地](phase3_current_state.md#phase5-status)・[Phase 4以降の設計](phase4_and_later_scalability_design.md#viewer-phase-boundary)・[研究programの目的と役割](../../4dgs-development-governance/50_4DGS_RESEARCH_PROGRAM_GOALS_JA.md)
 
 Step127の停止中Q0で確認した待ちと容量依存の発行構造は、通常経路全体を再設計する根拠である。834→576発行の局所sort削減案は比較材料にとどめ、必須Fixに含めない。効果は実GPU未測定である。 [Step127の証拠と限界](phase3_current_state.md#step127-migration-reassessment)
 

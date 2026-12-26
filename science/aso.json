@@ -1,0 +1,77 @@
+{
+  "schema": "aso-case-v1",
+  "series": "7f98449b0ccc8a0bef762021f1bdaa58a0a9d4f2a17493d1a3cb82e9fd2f17c4",
+  "trial": "7f4ac12f0125e67b43648bb85a6af0c19b13c7542569c95907da26b42bf6c575",
+  "evaluation": "59e83d7ee5c61e0aff70f9cbefd2044304de8f5545500bff89e6512910c43f86",
+  "dataset": "ASO_all/ASO/csv_data",
+  "labels": [
+    "0",
+    "50"
+  ],
+  "condition": "A0",
+  "checkPoints": [
+    0,
+    30,
+    70,
+    100,
+    117,
+    124,
+    129,
+    133
+  ],
+  "physicalRun": null,
+  "reason": "Distribution identified, solver version and CSV mapping unresolved",
+  "source": "Previously audited S. Original CSV not reopened",
+  "evidence": [
+    {
+      "ref": "aso-initial-id",
+      "kind": "2022 explanation",
+      "applies": "candidate only",
+      "surface": "two roles not identified in Surface",
+      "material": "mapping unresolved"
+    },
+    {
+      "ref": "S/headers",
+      "kind": "observed",
+      "applies": "21 columns, selected XYZ, pressure, velocity and Initial ID only"
+    },
+    {
+      "ref": "aso-versions",
+      "kind": "correction",
+      "applies": "32 GPUs, no assignment to this run"
+    },
+    {
+      "ref": "Fortran attachments",
+      "kind": "not read",
+      "applies": null
+    }
+  ],
+  "inquiry": {
+    "sent": "2026-12-10",
+    "scope": "Karman and future outputs",
+    "partial": "2026-12-11 possible renumbering",
+    "pending": [
+      "identity",
+      "properties",
+      "kernel",
+      "weights",
+      "boundaries"
+    ],
+    "otherCase": "planned, receipt unconfirmed",
+    "asoIndividualInquiry": null
+  },
+  "solver": {
+    "status": "unprovided",
+    "h": null,
+    "volume": null,
+    "kernel": null,
+    "boundaries": null
+  },
+  "reference": {
+    "status": "assumed",
+    "a": 3,
+    "h": 3.6,
+    "V": 27,
+    "reason": "Output 0 nearest positive spacing median on 64 ID ranks. Conditional method comparison only."
+  }
+}

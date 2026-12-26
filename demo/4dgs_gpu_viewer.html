@@ -10,7 +10,7 @@
 *{box-sizing:border-box}
 body{margin:0} [hidden]{display:none!important}
 fieldset{padding:0;margin:0;border:none;min-width:0}
-#controls{height:100vh;height:100dvh;display:flex;flex-direction:column}
+#controls,#scienceView{height:100vh;height:100dvh;display:flex;flex-direction:column}
 header,footer,.row,.actions{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem}
 header,footer{padding:.6rem .85rem;background:var(--bg)}
 header{border-bottom:1px solid var(--line)}
@@ -28,6 +28,11 @@ input[type=number]{width:6.4rem;font-variant-numeric:tabular-nums;background:#0d
 input[type=range]{flex:1;min-width:6rem;padding:0}
 main{flex:1;display:flex;min-height:17rem}
 article{display:flex;flex-direction:column;min-width:0;flex:1}
+#scope{min-height:9rem;flex:1;position:relative;overflow:hidden;background:#080d12;touch-action:none}
+#scope canvas{position:absolute;inset:0;margin:auto;cursor:crosshair}
+#scienceRamp{height:.5rem;border-radius:.25rem}
+#observationLegend{padding:.45rem .9rem}
+#scienceView a{color:var(--mint)}
 #wrap{position:relative;overflow:hidden;flex:1;background:#080d12;min-height:9rem}
 #rateField{display:inline-flex;gap:.35rem;align-items:center}
 #rateInput{width:7rem}
@@ -62,7 +67,7 @@ footer a{color:var(--mint)}
 <header>
 <strong>4DGS</strong><span id="sceneName"></span>
 <button id="openFiles">開く…</button><input type="file" id="file" multiple hidden>
-<button id="adoptedScene">サンプル 04</button><button id="abortRead">読込み中止</button>
+<button id="observeScience">阿蘇を観察</button><button id="adoptedScene">サンプル 04</button><button id="abortRead">読込み中止</button>
 <button id="showInfo">入力情報</button><button id="showDisplay">表示</button><button id="showSettings">設定</button>
 <button id="continuousSave" class="primary push">結果を保存</button><button id="openImage">画像を書き出す…</button>
 <button id="cancelOutput" hidden>出力を取り消す</button>
@@ -177,6 +182,45 @@ footer a{color:var(--mint)}
 <button id="addFiles" hidden>データを追加…</button><button id="cancelFiles" hidden>選択取消</button>
 <div id="saveLinks"></div></footer>
 </fieldset>
+<section hidden id="scienceView">
+<header><strong>阿蘇　原属性</strong><a href="./4dgs_gpu_viewer.html">通常の入力へ</a>
+<button id="scienceOpen">科学設定・結果を開く</button><input id="scienceFile" type="file" accept=".json" hidden>
+<button id="sciencePrefs">設定を保存</button>
+<button id="scienceSave" class="primary push">結果を保存</button><button id="sciencePanel">画像を書き出す…</button></header>
+<main><article>
+<div id="scope"><canvas aria-label="観察像 A"></canvas><canvas aria-label="観察像 B"></canvas></div>
+<div id="observationLegend"><div id="scienceRamp"></div><output id="shown"></output><small id="intent"></small></div>
+<div class="row" style="padding:.5rem 1rem"><button id="stepBack">前へ</button>
+<label>出力 <select id="observationIndex"><option value="0">0</option><option value="1" selected>50</option></select></label>
+<button id="stepForward">次へ</button><button id="advance">再生</button>
+<label>倍率 <input id="speed" type="number" value="1" step="any"></label>
+<label>更新上限 <select id="cap"><option value="auto">自動</option><option>30</option><option>60</option></select></label>
+<small>1×で毎秒1件・収録順</small></div></article>
+<aside>
+<section id="childPanel" hidden><h2>固定した親から出力</h2><output id="parentLabel"></output>
+<label>幅 <input type="number" id="childWidth"></label><label>高さ <input type="number" id="childHeight"></label>
+<button id="writeChild">出力</button><button id="releaseParent">取消</button></section>
+<button hidden id="stopChild">未提出の出力を取消</button>
+<h2>原属性の色</h2>
+<select id="attribute" aria-label="原属性"><option value="pressure">圧力 Pa</option><option value="vx">速度 X m/s</option>
+<option value="vy">速度 Y m/s</option><option value="vz">速度 Z m/s</option></select>
+<select id="palette" aria-label="配色"><option value="signed">青・灰・赤</option><option value="continuous">紫・黄</option></select>
+<div><label><input type="checkbox" id="common" checked>両出力の共通最大絶対値</label></div>
+<label>下限 <input type="number" step="any" id="low"></label><label>上限 <input type="number" step="any" id="high"></label>
+<label>不透明度 <input type="number" id="alpha" min="0" max="1" step="0.05"></label>
+<label>幅倍率 <input type="number" id="spread" min="0.25" max="5" step="0.25"></label>
+<button id="scienceApply">反映</button>
+<h3>視点と負荷</h3><button id="homePose">初期視点へ</button>
+<select id="workload" aria-label="描画負荷"><option value="light">軽量</option><option value="stop">停止時に全行</option>
+<option value="all">常に全行</option><option disabled value="custom">保存設定</option></select>
+<p>左で回転　右で移動　ホイールでズーム</p>
+<h3>元記録</h3>
+<p>クリックで最後に有効な色を書いた行を照会します。重なりの最大寄与や粒子の永続性は示しません。</p>
+<label>元行（0始まり）<input type="number" min="0" id="sourceRow" value="22907"></label><button id="inspectRow">行を照会</button>
+<output id="record"></output><details><summary>以前の保存に含まれる選択</summary><pre id="historical"></pre></details>
+</aside></main>
+<footer><div id="scienceMessage" role="status"></div><div id="scienceLinks"></div></footer>
+</section>
 <script type="module">
   import('./js/phase35_f/entry.js').then(({start}) => start()).catch(error => {
     document.getElementById('controls').disabled = true;

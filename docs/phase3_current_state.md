@@ -1,6 +1,6 @@
 # Phase 3 Current State
 
-更新基準 2026-12-23 JST。Step127と範囲変更後のPhase 3は[参照成果の範囲で完了](#step127-migration-reassessment)。**本人が[Phase 3.5全体を最終受入れ](#phase35-final-acceptance)し、対象範囲の成果は完了した。** [Step1](#phase35-accepted)・[Step2](#phase35-step2-completion)・[改訂Step3](#phase35-step3-completion)・[Step4](#phase35-step4-completion)は全て完了。[通常版](../README.md#standard-viewer)はImplement3＋Fix2。[Phase 4・5への引継ぎ](viewer_phase_lifecycle_design.md#viewer-phase35-handoff)を参照。
+更新基準 2026-12-26 JST。Step127と範囲変更後のPhase 3は[参照成果の範囲で完了](#step127-migration-reassessment)。**本人が[Phase 3.5全体を最終受入れ](#phase35-final-acceptance)し、対象範囲の成果は完了した。** [Step1](#phase35-accepted)・[Step2](#phase35-step2-completion)・[改訂Step3](#phase35-step3-completion)・[Step4](#phase35-step4-completion)は全て完了。Phase 3.5受入れ版はImplement3＋Fix2。現行の[通常入口](../README.md#standard-viewer)には、本人が[機能受入れしたPhase5 Step1](#phase5-step1-acceptance)の阿蘇観察を追加した。[統合Phase5の現在地](#phase5-status)と[Phase 4・5への引継ぎ](viewer_phase_lifecycle_design.md#viewer-phase35-handoff)を参照。
 現行の作業先: `/home/demo/work/GaussianSplats3D_phase35`、`phase35-webgpu-redesign`
 Phase 3の参照・既存WIP保全先: `/home/demo/work/GaussianSplats3D`、`phase3-webgpu-compute-prototype`
 履歴上の基準コミット: `c137ae4 Step121: complete 524288-record semantic parity`
@@ -84,17 +84,13 @@ Phase 2で把握したWebGL2のCPU依存とGPU処理・データ受渡しの制�
 
 この大目的はViewer project固有である。研究program全体の目的階層とprojectの役割は
 [`50_4DGS_RESEARCH_PROGRAM_GOALS_JA.md`](../../4dgs-development-governance/50_4DGS_RESEARCH_PROGRAM_GOALS_JA.md)
-を正本とする。Viewerは直接変換結果の利用・検証基盤であり、研究programの中心成果またはdirect converterのownerではない。
+を正本とする。統合Phase5では科学側が中心成果の直接変換と数値評価を、Viewerがその利用・表示・照会と保存を担う。
 
-direct converterとはcanonical format、manifest、provenance、粒子identity、時刻、物理属性等の
-明示的interfaceで接続する。ViewerのPhase／Stepをconverterまたは研究programへ流用しない。
+形式、manifest、由来、粒子・群、時刻、物理属性の意味は[科学データ契約](phase5_scientific_data_contract.md)による。新しい六Stepは統合Phase5固有で、旧直接変換・Correctedやprogram全体に流用しない。
 LOD、streaming、compressionは現在の必須実装ではなく、real-time利用が実測上成立しない場合に限り、
 別途認可する独立責務として再評価する。
 
-将来のViewer Phase区分と承認済みのPhase 5「科学可視化」は
-[将来設計書§3.3](phase4_and_later_scalability_design.md#viewer-phase5-scientific-visualization)を参照する。
-直接変換結果の表示・照会を扱う計画上の位置付けであり、Phase 3の現在地・完了条件、Phase 4の既存評価、
-Step124の限定受入れを含む既存Stepの記録には影響せず、実装開始を認可しない。
+[統合計画](phase5_research_and_scivis_plan.md)と[表示側の境界](phase4_and_later_scalability_design.md#viewer-phase5-scientific-visualization)を参照する。統合はPhase 3の完了条件、Phase 4の既存評価、Step124を含む受入れ記録を変えず、統合方針だけでは実装開始を認可しない。Step1の別途承認と実績は[現在地](#phase5-status)に記す。
 
 ## 3. 維持する責務分担
 
@@ -2112,6 +2108,45 @@ Step4 DocSync1・2で[主計画§9](phase3_5_webgpu_redesign_plan.md#phase35-pro
 - **表示と保存。** 入力が対応するSH次数・解像度を選び、時間付き入力では再生速度を表示上限とは独立に調整できる。設定v2で条件を再利用し、[通常保存v6と別寸法出力v3](#phase35-step4-validation14)で提示面と親から別に描いた像を区別する。[旧保存の読戻し](phase3_5_webgpu_redesign_plan.md#phase35-resume-playback)でも復元直後の停止像と次の明示再生の条件を分ける。
 - **適用範囲。** 指定研究席のEdge・RTX 3080 Ti Laptop GPU、採用Bと各版で確認した既知入力・設定に限る。全点での高fps、全入力・機器・高次SH・長時間・全負荷での性能、厳密な実提示fpsや実VRAMは保証しない。[入力・カメラ版のnullと常設注釈の所見](#phase35-step4-validation14)、[自動API `fill` の未達と通常Tabの訂正](governance/phase35-failure-cases-ja.md#p35-step4-tab)を含め、当時の制約・失敗・訂正を保全する。受入れに一律の再試験や追加修正を課さない。
 
-今回の終了文書には、相談役のレビュー、本人による文書のGit反映・push、その確認後の進捗反映が残る。Phaseの成果に対する本人判断は確定している。[Phase固有の運用](governance/phase35-rules-ja.md#phase35-closeout)は今回の終了処理までとする。
+終了文書の作成後、[相談役レビュー](../../reports/webgpu-4dgs-viewer/phase35/phase35-final-docsync1/phase35-final-docsync1-advisor-result-review.md)を経て本人が文書をGitに反映し、pushした。[実remoteとの一致確認](../../reports/webgpu-4dgs-viewer/phase35/phase35-completion1/remote-verification.json)と進捗反映・独立読戻しまで[同日に完了した](../../reports/webgpu-4dgs-viewer/phase35/phase35-completion1/phase35-completion-report.md)。[Phase固有の委任設定](governance/phase35-rules-ja.md#phase35-closeout)は終了した。
 
-[Phase 4・5への引継ぎ](viewer_phase_lifecycle_design.md#viewer-phase35-handoff)では、利用可能な描画基盤と未決の研究課題を区別する。両Phaseは未着手で、開始・範囲は本人が別途判断する。SPH直接変換は独立した研究として凍結中であり、今回の成果から真の4D表現の科学的優位性、物理場の精度や恒久的な変換契約の成立は導けない。
+<a id="sph-interface-status"></a>
+### 先行したSPH受渡設計の記録（2026-12-23 JST）
+
+以下は統合前の設計範囲。[現在の方針と作業範囲](#phase5-status)へ引き継いだ。
+
+[本人が承認した](../../reports/sph-direct-conversion/viewer-interface/interface-docsync1/user-approval.md)[全体方針](../../reports/webgpu-4dgs-viewer/post-phase35-design1/post-phase35-advisor-overall-policy.md)により、2026-12-03に凍結した直接変換研究のうち、**最小受渡契約と研究再開範囲の設計だけ**を再開した。[変換側の現在地](../../sph-to-4d-gaussians/docs/phase1-current-state.md#research-freeze)ではStep 1〜3が受入れ・完了済み。Step 4は未受入れ・未完了で、WIPと証拠を保全する。Viewer完了から研究実行や旧表示の修正へは進まない。
+
+[先行の文書同期](../../reports/sph-direct-conversion/viewer-interface/interface-docsync1/interface-docsync1-advisor-result-review.md)は相談役レビューを通過した。続いて、[共同詳細設計の原報](../../reports/sph-direct-conversion/viewer-interface/interface-design1/interface-design1-report.md)と[第一次追補](../../reports/sph-direct-conversion/viewer-interface/interface-design1/interface-design1-review1-response.md)を合わせた設計案が**[相談役の結果レビュー](../../reports/sph-direct-conversion/viewer-interface/interface-design1/interface-design1-advisor-result-review.md)を通過した**。表示範囲・選択方式・配信方法は追補を優先する。追補冒頭の表に原報の置換箇所を示した。
+
+当時の初回候補は、阿蘇の保存済み出力0・50・100を選び、粒子の属性を表示して元値を照会し、提示した世代を保存・復元する接続だった。[変換側](../../sph-to-4d-gaussians/docs/data-contract.md#sph-viewer-producer)が属性の意味・由来と元行への対応を提供し、[Viewer](phase4_and_later_scalability_design.md#sph-viewer-receiver)が描画・選択照会・保存と復元を担う。
+
+この旧三出力案は未実装で、配信、実機での選択画素と元行の対応、操作負荷は未確認。物理時刻やIDの継続性、元の物理場への近似精度も未確定である。
+
+<a id="phase5-status"></a>
+## 統合Phase5の現在地（2026-12-26 JST）
+
+**[本人がStep1を機能受入れ](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-docsync2/user-acceptance.md)。** [受入れ範囲と制約](#phase5-step1-acceptance)を前提とし、本人の研究Git反映・push、remote確認と進捗反映を含む完了処理は未了。Phase5全体は未完。[Step2の方針確認・詳細設計](#phase5-step2-handoff)は未着手。
+
+**B案を本人が承認。** [本人依頼](../../reports/webgpu-4dgs-viewer/phase5/integration-docsync1/user-approval.md)と[全体設計のレビュー](../../reports/webgpu-4dgs-viewer/phase5-overall-design1/phase5-overall-design1-advisor-review.md)を受け、基盤Cの物理量保持4D Gaussian直接変換・数値研究と科学可視化を[六Stepの計画](phase5_research_and_scivis_plan.md#phase5-steps)へ統合した。旧repoの受入れ・未受入れ・WIPは現位置で保全し、旧Step4や旧最小接続の単独実装を次工程としない。
+
+- **統合と初期設計**　[統合文書同期](../../reports/webgpu-4dgs-viewer/phase5/integration-docsync1/integration-docsync1-report.md)は[相談役の文書レビュー](../../reports/webgpu-4dgs-viewer/phase5/integration-docsync1/integration-docsync1-advisor-result-review.md)を、[Step1詳細設計（Design1）](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-design1/step1-design1-report.md)は[相談役の設計レビュー](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-design1/step1-design1-advisor-result-review.md)を通過した。[前回の直接委任](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-design1/step1-design1-advisor-result-review.md#L43-L47)は終了済み。
+- **設計改訂**　[本人依頼](../../reports/webgpu-4dgs-viewer/phase5-overall-design2/user-request.md)に基づき、メールとutatsuの調査を[改訂方針](../../reports/webgpu-4dgs-viewer/phase5-overall-design2/phase5-overall-design2-advisor-policy.md)と[Step1 Design2](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-design2/step1-design2-report.md)へ反映し、[相談役の設計レビュー](../../reports/webgpu-4dgs-viewer/phase5-overall-design2/phase5-overall-design2-advisor-review.md)を通過した。初回は阿蘇50の基底生成・条件付き場比較と0の零値対照。元run忠実性と粒子の時間対応は[裏付けのあるケース・区間](phase5_research_and_scivis_plan.md#phase5-conditions)で評価する。
+- **未決**　原CSVの旧D側実体はDesign2で直接確認できず、旧監査・保存記録を参照した。2022年の阿蘇資料と現系列の対応、元の核・重み・境界、IDの非再利用・所有、物理時刻等は未確定。[科学根拠と照会状況](phase5_scientific_data_contract.md#phase5-metadata)を分け、後続資料は影響する版に限って適用する。12月10日の照会と部分回答は主にカルマン渦と今後の出力条件に関するもの。照会済みで回答待ちの項目と、旧阿蘇・歌津の個別照会や資料の適用根拠が不足する項目を分ける。
+- **設計時の文書同期**　[DocSync1](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-docsync1/step1-docsync1-report.md)も[相談役の文書レビュー](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-docsync1/step1-docsync1-advisor-review.md)を通過した。設計改訂の委任は終了。続いて[本人の別指示](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-implement1/user-approval.md)に基づき実装と検証へ進んだ。
+
+<a id="phase5-step1-acceptance"></a>
+### Step1　科学基準データと観察・元情報照会の機能受入れ
+
+2026-12-26 JST、[Implement1・Fix1・V1の総括](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-implement1/step1-implement1-final-advisor-review.md)と[V2の相談役レビュー](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-validation2/step1-validation2-advisor-result-review.md)の後、[本人がこの範囲で受け入れた](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-docsync2/user-acceptance.md)。[Step1の完了条件](phase5_research_and_scivis_plan.md#phase5-step1)と[評価計画](phase5_evaluation_and_references.md)に照らし、各原報の保留・失敗・未受入れは記録時点の判断として保持する。
+
+- **科学基準**　[Implement1](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-implement1/step1-implement1-report.md)で阿蘇の旧監査済み保存物0・50を各831,348行読み、50の基底を新規生成、0は旧基底を零値対照に使用した。旧50は生成後の比較用。原CSVの再監査は行っていない。[A0の固定134点](phase5_evaluation_and_references.md#phase5-a0-result)での圧力約8.17%・速度ベクトル差約9.20%はNRMSEによる条件付き方式差。数値計算の独立照合と元run忠実性の判断を分ける。
+- **観察と保存**　[通常Fの阿蘇観察](../README.md#aso-observation)は原属性を色に写して合成する。必要な列を読み、要求時に元行を照会する。科学係数、指定位置での場、原値、合成画素は区別する。[初回の復元不成立](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-implement1/step1-implement1-report.md#L78-L86)を受け、[Fix1](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-fix1/step1-fix1-report.md)で投影の元44語、初像、親・選択の帰属を修正した。
+- **実機V1**　[客観確認](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-validation1/step1-validation1-report.md)で旧F、阿蘇の圧力と速度X、出力切替・送り・再生・停止、元行・観測ID、全行表示保存、設定JSONを確認。通常640×360と固定親の別寸法960×540は各復元後の再保存でRGBA差0。
+- **本人確認V2**　[所見](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-validation2/finish-user-request.md)は操作感に特に問題なし。[受領原本4件](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-validation2/finish-report.md)は出力50の圧力と速度Xの通常保存各1組。ともに640×360で各提示・保存面との帰属が整合した。属性と視点が異なり、遠近だけの対照には使えない。[V1・V2の専用資源](viewer_real_device_validation.md#viewer-phase5-step1)は終了済み。
+- **限界**　研究席1環境と固定観察版の機能が対象。物理秒、連続4D、元solverの精度、全機器・全設定、全行時の高FPS・長時間運転・ピークメモリ・詳細計時は未確認。座標単位、圧力基準、材料・Surfaceの対応等の不足は[適用できる根拠ごと](phase5_scientific_data_contract.md#phase5-metadata)に扱う。実装・検証と本人確認の委任はそれぞれの結果確認で終了。今回の[委任](governance/phase5-rules-ja.md#phase5-delegation)は文書同期と相談役の結果確認まで。
+
+<a id="phase5-step2-handoff"></a>
+### 次の候補　Step2「空間近似の適用条件と物理場の照会」
+
+[計画](phase5_research_and_scivis_plan.md#phase5-step2)に沿い、原値・新基底・A0対照、[版と保存](phase5_scientific_data_contract.md#phase5-step1-profile)を継承する。原値と指定位置のW・G・残差の区別、同条件の基底比較、核・重み等の根拠、探索と評価の点の分け方、第二現象の資料と実体の対応は[後続の検討事項](phase5_evaluation_and_references.md#phase5-step2-scope)。Phase 4は[実測上の必要時](viewer_phase_lifecycle_design.md#viewer-phase35-handoff)のみ。今回の同期でStep2の設計や実行は開始しない。

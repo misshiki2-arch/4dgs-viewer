@@ -1,5 +1,5 @@
 > **[Phase 3.5 is complete](docs/phase3_current_state.md#phase35-final-acceptance).** The user accepted the results on 2026-12-23 JST for the documented inputs and settings on the research workstation (Edge, RTX 3080 Ti Laptop GPU).
-> [Start the standard WebGPU viewer](#standard-viewer) to use **Implement3 + Fix2**.
+> [Start the standard WebGPU viewer](#standard-viewer) for the Phase 3.5 **Implement3 + Fix2** controls or [open the Aso observation](#aso-observation) added in Phase 5 **Implement1 + Fix1**.
 > [Step 1](docs/phase3_current_state.md#phase35-accepted) closed on 2026-12-18 JST. [Step 2](docs/phase3_current_state.md#phase35-step2-completion) and [revised Step 3](docs/phase3_current_state.md#phase35-step3-completion) closed on 2026-12-20 JST.
 > [Step 4](docs/phase3_current_state.md#phase35-step4-completion) closed on 2026-12-22 JST after [the design revision](docs/phase3_current_state.md#phase35-step4-handoff) and [functional acceptance](docs/phase3_current_state.md#phase35-step4-acceptance).
 > Phase 2 is closed. Step127 and the revised Phase 3 are complete within the
@@ -19,10 +19,20 @@ return to a time of interest and save the image they saw. For the adopted
 time. A renderer can consume a time slice while the original 4D parameters
 remain available.
 
-The viewer also supports research on direct conversion of smoothed particle
-hydrodynamics (SPH) data. The [input and provenance design](docs/phase3_5_webgpu_redesign_plan.md#phase35-inputs)
-describes how future inputs can retain observed times, particle identities
-and physical values. The separate direct conversion project remains on hold.
+## Phase 5 research
+
+On 2026-12-23 JST the user [approved](../reports/webgpu-4dgs-viewer/phase5/integration-docsync1/user-approval.md) a [single six-Step plan](docs/phase5_research_and_scivis_plan.md) for direct conversion of smoothed particle hydrodynamics (SPH) data, numerical research and scientific visualization. The goal is to preserve source values and their provenance, explain approximation errors and let researchers explore the results in space and time.
+
+**The user [accepted Phase 5 Step 1 functionality](../reports/webgpu-4dgs-viewer/phase5/step1/step1-docsync2/user-acceptance.md) on 2026-12-26 JST.** This covers the [Aso workflow](#aso-observation) on the research workstation and a conditional field comparison. [Closeout](docs/phase3_current_state.md#phase5-status) still requires the user’s research Git commit and push, remote verification and a progress update. Phase 5 is ongoing. Step 2 has not started.
+
+- The offline [`science/`](science/) package reads the audited source records, builds a Gaussian basis, compares fields and publishes observation data. The existing `converter/` handles checkpoints.
+- The standard WebGPU F Viewer remains responsible for rendering, selection, queries, saving and restoration. See the [scientific data contract](docs/phase5_scientific_data_contract.md) and [evaluation plan](docs/phase5_evaluation_and_references.md).
+- [Step 1](docs/phase5_research_and_scivis_plan.md#phase5-step1) uses Aso output 50 for the [field comparison](docs/phase5_evaluation_and_references.md#phase5-a0-result) and output 0 as a zero-valued control. Both have 831,348 rows. The source order differs. Claims about the original solver and particle identity over time require [evidence for the specific run](docs/phase5_research_and_scivis_plan.md#phase5-conditions). [Later evidence](docs/phase5_scientific_data_contract.md#phase5-metadata) preserves the meaning of earlier saves through versioning.
+- The [former SPH repository](../sph-to-4d-gaussians/README.md) preserves accepted Steps 1–3 and unaccepted Step 4 work in place. The [earlier interface design](docs/phase3_current_state.md#sph-interface-status) is a reference.
+
+[Design2](../reports/webgpu-4dgs-viewer/phase5/step1/step1-design2/step1-design2-report.md) passed the advisor’s [design review](../reports/webgpu-4dgs-viewer/phase5-overall-design2/phase5-overall-design2-advisor-review.md) and [DocSync1](../reports/webgpu-4dgs-viewer/phase5/step1/step1-docsync1/step1-docsync1-advisor-review.md) passed the advisor’s documentation review. The [implementation review](../reports/webgpu-4dgs-viewer/phase5/step1/step1-implement1/step1-implement1-final-advisor-review.md) and [user session review](../reports/webgpu-4dgs-viewer/phase5/step1/step1-validation2/step1-validation2-advisor-result-review.md) document the evidence and its limits. See the [current scope](docs/phase3_current_state.md#phase5-status), [Phase 5 rules](docs/governance/phase5-rules-ja.md) and [review questions](docs/governance/phase5-failure-cases-ja.md).
+
+The [initial documentation update](../reports/webgpu-4dgs-viewer/phase5/integration-docsync1/integration-docsync1-report.md) and [Design1](../reports/webgpu-4dgs-viewer/phase5/step1/step1-design1/step1-design1-report.md) passed the earlier [documentation review](../reports/webgpu-4dgs-viewer/phase5/integration-docsync1/integration-docsync1-advisor-result-review.md) and [design review](../reports/webgpu-4dgs-viewer/phase5/step1/step1-design1/step1-design1-advisor-result-review.md). [Design2 §1](../reports/webgpu-4dgs-viewer/phase5/step1/step1-design2/step1-design2-report.md#L5-L19) identifies the decisions retained from Design1.
 
 ## Working documents
 
@@ -30,8 +40,8 @@ Start with the [common documents](../4dgs-development-governance/README.md)
 and [Viewer rules](docs/governance/viewer-rules-ja.md). For the Phase 3.5 record, see
 [the operating arrangements through closeout](docs/governance/phase35-rules-ja.md).
 Read the [common questions](../4dgs-development-governance/ADVISOR_FAILURE_PREVENTION_CHECKLIST_JA.md),
-[Viewer examples](docs/governance/viewer-failure-cases-ja.md) and the applicable
-[Phase 3.5 examples](docs/governance/phase35-failure-cases-ja.md).
+[Viewer examples](docs/governance/viewer-failure-cases-ja.md) and the examples for
+[Phase 3.5](docs/governance/phase35-failure-cases-ja.md) or [Phase 5](docs/governance/phase5-failure-cases-ja.md) as applicable.
 [AGENTS.md](AGENTS.md) covers local implementation.
 
 ## Status
@@ -63,12 +73,8 @@ See the [Viewer lifecycle](docs/viewer_phase_lifecycle_design.md#viewer-phases) 
   [all quality settings](docs/phase3_5_webgpu_redesign_plan.md#phase35-step3).
   Step 4 added controls for known inputs, SH, resolution and playback,
   reusable settings and a separate still export. See the [handoff](docs/viewer_phase_lifecycle_design.md#viewer-phase35-handoff).
-- **Phase 4** is conditional on a measured shortfall in speed, efficiency or
-  scale for the intended workload and hardware. Neither Phase 4 nor Phase 5
-  has started.
-- **Phase 5** covers scientific visualization and queries on directly converted
-  data. A usable viewer and an explicit input contract may suffice without a
-  separate scale expansion. See the [planning scope](docs/phase4_and_later_scalability_design.md#viewer-phase5-scientific-visualization).
+- **Phase 4** remains conditional on a measured shortfall in speed, efficiency or scale for the intended workload and hardware.
+- **Phase 5** has an approved [integrated plan](docs/phase5_research_and_scivis_plan.md#phase5-steps). Step 1 delivered [raw attribute observation and source queries](docs/phase3_current_state.md#phase5-step1-acceptance). The next candidate is [spatial approximation and field queries](docs/phase5_research_and_scivis_plan.md#phase5-step2). Its scientific work can proceed independently of any [Phase 4 expansion](docs/phase4_and_later_scalability_design.md#viewer-phase5-scientific-visualization).
 
 In the Phase 3 reference builds, WebGPU presentation, ordering/composition and same-generation saving
 have been accepted for adopted B's full 3,248,901 points within the fixed and finite
@@ -80,7 +86,7 @@ covers the accepted reference results, remaining work and handoff to Phase 3.5.
 <a id="standard-viewer"></a>
 ### Start the standard viewer
 
-**Step 4 Implement3 + Fix2** opens the [Design3 interface](docs/phase3_5_webgpu_redesign_plan.md#phase35-controls).
+The default 4DGS view retains the **Phase 3.5 Step 4 Implement3 + Fix2** controls in the [Design3 interface](docs/phase3_5_webgpu_redesign_plan.md#phase35-controls).
 Use **表示** to change what you see, **設定** to reuse viewing preferences and
 **結果を保存** to keep the image on screen with its state.
 
@@ -111,6 +117,23 @@ For another local copy of the same publication, use
 `npm run viewer -- /absolute/path/to/reference-run` in place of the last command.
 Pass the directory containing `bundle`. The browser uses the same logical URLs
 under `/step21-validation3/publication/` in either case.
+
+<a id="aso-observation"></a>
+### Observe Aso outputs 0 and 50
+
+For the published Step 1 data, use the same build and sample directory as above. Replace the final `npm run viewer` line with this command from the repository root on the research workstation.
+
+```bash
+VIEWER_SCIENCE=/home/demo/work/reports/webgpu-4dgs-viewer/phase5/step1/step1-implement1/view npm run viewer
+```
+
+The [server](util/viewer-server.mjs#L43) uses the directory containing `registration.json` and `manifest.json` to serve the registered observation files under `/science/aso/`. The ordinary sample works without this optional publication. Open the same [standard page](http://127.0.0.1:8080/4dgs_gpu_viewer.html) and choose **阿蘇を観察**. Use **通常の入力へ** to return to the ordinary inputs.
+
+- The initial view shows pressure at output 50. Select pressure (Pa) or a velocity component (m/s). The legend maps source attributes to color. A blended pixel can contain contributions from several rows. Click to query the last row that wrote valid color at the pixel, or enter a zero-based source row and choose **行を照会**.
+- **前へ**, **次へ** and **再生** follow the published order. The labels 0 and 50 identify outputs. At 1× the viewer advances one published output per second. The physical interval between outputs is unknown. The all-row setting was checked for display and saving. No sustained playback rate was established.
+- **結果を保存** saves the displayed image and its JSON. **画像を書き出す…** fixes the parent view when the panel opens and renders a separate size. Use **科学設定・結果を開く** with the same observation version to restore a result or load settings. **設定を保存** records preferences. See [file versions and restoration](docs/phase5_scientific_data_contract.md#phase5-science-save).
+
+### Standard 4DGS controls
 
 **Start with B.** The default scene opens at view04 and 16.60 s with
 1280×720 calibration, a black background and SH0/0. The viewer fits the
@@ -260,7 +283,7 @@ for the scope of the checks.
 
 ### What the user accepted in Step 1
 
-[Design28 and Implement14](docs/phase3_current_state.md#phase35-f-results)
+In Phase 3.5, [Design28 and Implement14](docs/phase3_current_state.md#phase35-f-results)
 support loading, restoring settings, changing the view during playback, stopping,
 selecting a time and saving the displayed generation as JSON and PNG.
 The formal evaluations used adopted B (3,248,901 Gaussians) on the research
@@ -280,7 +303,7 @@ Start with [ordinary operation and output](docs/phase3_5_webgpu_redesign_plan.md
 
 ### What the user accepted in Step 2
 
-The [migration checks](docs/viewer_real_device_validation.md#viewer-step2-migration)
+The Phase 3.5 [migration checks](docs/viewer_real_device_validation.md#viewer-step2-migration)
 ran on the research workstation on 2026-12-19 JST. Validation1 covered navigation,
 playback, stopping, time selection, local files and the return to adopted B.
 It produced three JSON/PNG pairs. Restoring the Step 1 V28 save reproduced its
@@ -295,6 +318,7 @@ original builds, workload and device.
 
 - `demo/`: browser demo files
 - `demo/js/`: ordinary F modules, shared controls and development examples
+- `science/`: offline reference data, field comparison, observation publication and saved-result reader
 - `converter/`: checkpoint to `.splat4d` converter
 - `src/`: original library-side code from the upstream viewer base
 - `tools/`: offline checks, reference calculations and saved-result readers

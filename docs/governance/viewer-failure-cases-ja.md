@@ -1,6 +1,6 @@
 # Viewerの失敗例と判断の分かれ目
 
-[共通F01〜F10・E1〜E9](../../../4dgs-development-governance/ADVISOR_FAILURE_PREVENTION_CHECKLIST_JA.md) → 本書 → [Phase 3.5の具体例](phase35-failure-cases-ja.md)。
+[共通F01〜F10・E1〜E9](../../../4dgs-development-governance/ADVISOR_FAILURE_PREVENTION_CHECKLIST_JA.md) → 本書 → [Phase 3.5の具体例](phase35-failure-cases-ja.md)または[統合Phase5の具体例](phase5-failure-cases-ja.md)。
 [Viewer規則](viewer-rules-ja.md)を適用する際の参考資料。判断質問は設計とレビューに使い、実行時の検査や新しい受入条件にしない。
 
 <a id="viewer-comparison"></a>
@@ -41,3 +41,5 @@ F01・F02・F03／E9で利用者の操作から設計を確認する例は、[St
 
 Viewerでは、実画面を撮れること、内部の提示世代が確定したこと、その世代を保存できること、取得後に原寸と照合できることが別々に成立し得る。今の判定を待つ必要がある操作は何か。判定を後に回せば安全に残せる原本は何か。取得方法を変えたら、次の担当がどの文書を読んで古い判定を復活させ得るか。
 [Phase 3.5の取得中断と同期漏れ](phase35-failure-cases-ja.md#p35-evidence)から[実機検証設計§6.1](../viewer_real_device_validation.md#viewer-evidence-first)へたどる。 [後続の区間別照合](../phase3_current_state.md#phase35-v27)では、固定readerが否定した範囲と、取得済みの原本から別に判断できた範囲を併記した。
+
+[Phase5 Step1の復元例](phase5-failure-cases-ja.md#phase5-restore-case)では数値同値、保存語の保持、表示・選択の帰属を別々に扱った。復元した初像に次の設定や過去の照会結果を混ぜていないか。[遠近の例](phase5-failure-cases-ja.md#phase5-distance-case)では、利用者が見た場面と受領した保存対は同じ条件か、見え方の説明から原因を断定していないかを問う。

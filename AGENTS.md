@@ -1,7 +1,7 @@
 # AGENTS.md
 
 ## Project purpose
-This repository is an experimental browser-based true 4DGS viewer built on Three.js.
+This repository is an experimental browser-based true 4DGS viewer built on Three.js. It also hosts the integrated Phase 5 research plan.
 The current main viewer entry is `4dgs_gpu_viewer.html`.
 The long-term development goal is to evolve the GPU path step by step without breaking the current viewer.
 
@@ -14,17 +14,24 @@ and [Viewer rules](docs/governance/viewer-rules-ja.md). For Phase 3.5, see
 [Viewer cases](docs/governance/viewer-failure-cases-ja.md) and, for that Phase,
 [Phase 3.5 cases](docs/governance/phase35-failure-cases-ja.md).
 [PRG](../4dgs-development-governance/50_4DGS_RESEARCH_PROGRAM_GOALS_JA.md)
-owns research goals, the converter interface, project boundaries and the
+owns research goals, module and project boundaries and the
 criteria for reconsidering LOD, streaming and compression.
 
 ## Viewer phase responsibilities
 
 - Step127 and revised Phase 3 completed on 2026-12-11 JST within the accepted reference scope, including documentation review, user research Git, remote verification and progress reporting. See the [current state and closure record](docs/phase3_current_state.md#step127-migration-reassessment).
-- The user [accepted Phase 3.5](docs/phase3_current_state.md#phase35-final-acceptance) on 2026-12-23 JST. The redesign delivered ordinary rendering, operation, playback and same-generation saving within the declared device, data and quality scope. The [Phase 3.5 plan](docs/phase3_5_webgpu_redesign_plan.md) owns the approved policy. See the [Phase 3.5 status](docs/phase3_current_state.md#phase35-validation-status) for the accepted scope of Steps 1 and 2 and the [Step 3 acceptance](docs/phase3_current_state.md#phase35-step3-acceptance).
+- The user [accepted Phase 3.5](docs/phase3_current_state.md#phase35-final-acceptance) on 2026-12-23 JST. [Closeout](../reports/webgpu-4dgs-viewer/phase35/phase35-completion1/phase35-completion-report.md) is complete. The redesign delivered ordinary rendering, operation, playback and same-generation saving within the declared device, data and quality scope. The [Phase 3.5 plan](docs/phase3_5_webgpu_redesign_plan.md) owns the approved policy. See the [Phase 3.5 status](docs/phase3_current_state.md#phase35-validation-status) for the accepted scope of Steps 1 and 2 and the [Step 3 acceptance](docs/phase3_current_state.md#phase35-step3-acceptance).
 - For device work, use the [Viewer validation design](docs/viewer_real_device_validation.md) and the applicable Phase settings and execution authorization. See [GOV-ROLE-05](../4dgs-development-governance/00_GOVERNANCE_AND_ROLE_BOUNDARIES_JA.md#gov-role-05).
 - Phase 3.5 includes any capacity changes or partitioning needed for the supported inputs and settings, including adopted B's full population. Phase 4 addresses further needs for speed, efficiency or scale demonstrated by measurement. Phase 5 needs only the scale required by its input. Classify GPU work by its purpose and apply the existing quality, approximation-error, resource and necessity criteria to additional optimizations.
-- Viewer Phase 5 **Scientific Visualization（科学可視化）** is a user-approved future planning scope for displaying and querying directly converted SPH data in free-viewpoint and time-series use. Its policy and evaluation boundary are owned by [the Phase 5 design section](docs/phase4_and_later_scalability_design.md#viewer-phase5-scientific-visualization).
-- This planning approval starts no implementation or Step and changes none of the adopted Step acceptance scopes. Converter research and acceptance follow their own plan; Viewer phase order is not a prerequisite for them. Viewer Phase 5 is distinct from direct conversion itself and from Corrected's Phase 5.
+- [Phase 5](docs/phase5_research_and_scivis_plan.md) combines SPH direct conversion, numerical evaluation and scientific visualization. Use its own six Steps. Preserve earlier converter and Viewer records and keep Corrected's numbering separate.
+
+## Phase 5 work
+
+Follow the [scientific data contract](docs/phase5_scientific_data_contract.md), [evaluation plan](docs/phase5_evaluation_and_references.md), [Phase 5 rules](docs/governance/phase5-rules-ja.md) and [review questions](docs/governance/phase5-failure-cases-ja.md). The independent [`science/`](science/) package owns physical meaning, conversion, correspondence and numerical error. The standard WebGPU F path owns display, selection, queries and saving. Preserve the [former converter workspace](../sph-to-4d-gaussians/README.md) in place.
+
+Use [Step 1 Design2](../reports/webgpu-4dgs-viewer/phase5/step1/step1-design2/step1-design2-report.md#L5-L19) for the scope of the revision to Design1. [Design2 passed advisor review](../reports/webgpu-4dgs-viewer/phase5-overall-design2/phase5-overall-design2-advisor-review.md). The [documentation update](../reports/webgpu-4dgs-viewer/phase5/step1/step1-docsync1/step1-docsync1-advisor-review.md) also passed advisor review. See the [current scope](docs/phase3_current_state.md#phase5-status). On 2026-12-26 JST the user [accepted Step 1 functionality](../reports/webgpu-4dgs-viewer/phase5/step1/step1-docsync2/user-acceptance.md) for the [documented Aso outputs, comparison and observation workflow](docs/phase3_current_state.md#phase5-step1-acceptance). Keep raw values, coefficients, physical fields and displayed colors distinct. Solver fidelity and continuous 4D remain open.
+
+The earlier Phase 5 delegation ended with the [Design1 review](../reports/webgpu-4dgs-viewer/phase5/step1/step1-design1/step1-design1-advisor-result-review.md#L43-L47). The [user’s request](../reports/webgpu-4dgs-viewer/phase5-overall-design2/user-request.md) authorized direct coordination with the designated VS Code SE under [GOV-ROLE-06](docs/governance/phase5-rules-ja.md#phase5-delegation) for Design2 and DocSync1. That assignment and the later implementation and device assignments have ended. The [current assignment](docs/governance/phase5-rules-ja.md#phase5-delegation) covers the acceptance documentation and advisor review only. Leave research Git to the user. Do not start Step 2 or reuse a device authorization. Stop at the assigned reporting point.
 
 ## Workspace and scope of this file
 
@@ -51,7 +58,7 @@ The Step21 and Phase 3 contracts below describe their recorded builds. They do n
 - Step125 adopted-B fixed-full rendering, same-generation saving and matched full-CUDA image agreement were user-accepted and completed on 2026-11-17 JST for view04/time16.6, black 1280×720, active SH0/0. [CURRENT_STATE §27](docs/phase3_current_state.md#step125-fixed-full-scope) owns the evidence, completion and limits. The [backend contract](docs/phase3_webgpu_backend_design.md#step125-fixed-full-contract) owns complete row evaluation, global order/composition and presented-output save binding.
 - Step126 was functionally user-accepted and completed within the adopted scope on 2026-12-01 JST for adopted B's full 3,248,901 points at black 1280×720, active SH0/0, stride 1, time divisor 1 and duration 33. It covers one manually committed camera/time state at a time, normal WebGPU presentation and explicit same-generation save. [CURRENT_STATE §28](docs/phase3_current_state.md#step126-full-manual-scope) owns the evidence, limits and completion record after document review, user research Git, remote verification and progress reflection. Follow the [backend Step126 contract](docs/phase3_webgpu_backend_design.md#step126-manual-initial-camera-contract) for input origin, cancellation, resources and save binding.
 - Step127 has bounded continuous-operation and save evidence. In that Phase 3 reference version, ordinary operation and playback fell short of the usability goal. The accepted reference results, cause analysis, support-tool decisions and handoff are recorded in the [Step127 closure record](docs/phase3_current_state.md#step127-closure-conditions).
-- The general freeze remains in effect outside explicitly authorized work, including general performance, unrelated sort/compositor changes and scalability, LOD, streaming and higher/temporal SH activation. Cross-Step cleanup, Phase 3.5 work and any real-device execution each require explicit authorization. The SPH direct-conversion project remains frozen under its own plan.
+- The general freeze remains in effect outside explicitly authorized work, including general performance, unrelated sort/compositor changes and scalability, LOD, streaming and higher/temporal SH activation. Cross-Step cleanup, Phase 3.5 work and any real-device execution each require explicit authorization. The earlier SPH work remains a reference under the Phase 5 plan.
 - Keep production and diagnostic device responsibilities separate and preserve steady-state production readback-none. Reuse Phase 3 components only for identified current needs.
 - `docs/phase4_and_later_scalability_design.md` records future Viewer design candidates; it does not start Phase 4, lift the freeze, or authorize implementation.
 - External methods named in that document are unadopted investigation or design-spike candidates, not implementation contracts.
@@ -104,7 +111,7 @@ The user approved the [Design2 policy](../reports/webgpu-4dgs-viewer/phase35/ste
 Step 4 Implement1 passed [implementation and offline review](../reports/webgpu-4dgs-viewer/phase35/step4/step4-implement1/step4-implement1-advisor-result-review.md).
 See the [Implement1 device results](docs/phase3_current_state.md#phase35-step4-validation)
 and [V6 user feedback](docs/phase3_current_state.md#phase35-step4-design3) for the earlier controls.
-The [current entry](README.md#standard-viewer) uses [Implement3 + Fix2](docs/phase3_current_state.md#phase35-step4-playback-results).
+The [standard entry](README.md#standard-viewer) retains the Phase 3.5 controls from [Implement3 + Fix2](docs/phase3_current_state.md#phase35-step4-playback-results).
 Follow the [Design3 report](../reports/webgpu-4dgs-viewer/phase35/step4/step4-design3/step4-design3-report.md)
 and its [controlling addendum](../reports/webgpu-4dgs-viewer/phase35/step4/step4-design3/step4-design3-review1-response.md)
 for temporary sizing, settings fields and JSON parsing. [Implement2 + Fix1](docs/phase3_current_state.md#phase35-step4-implement2)

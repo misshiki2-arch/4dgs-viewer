@@ -23,6 +23,7 @@ async function local(root,name){
 }
 
 export async function viewerHandler({
+  science=process.env.VIEWER_SCIENCE,
   root=path.join(project,'build/viewer'),
   publication=path.resolve(project,'../reports/corrected-4dgs/phase4/step20/step20-implement1/reference-run')
 }={}){
@@ -39,7 +40,19 @@ export async function viewerHandler({
     if(createHash('sha256').update(bytes).digest('hex')!==manifest.hashes[name])
       throw Error('Viewer content mismatch: '+name);
   }
+  const registered=new Map(),aso='/science/aso/';
+  if(science){
+    science=path.resolve(science);
+    const registry=JSON.parse(await readFile(await local(science,'registration.json'),'utf8'));
+    if(registry.schema!=='aso-registration-v1'||!registry.files['manifest.json'])throw Error('incomplete science publication');
+    for(const [name,[size,hash]] of Object.entries(registry.files)){
+      if(!/^(manifest\.json|(?:0|50)-(?:(?:xyz|pressure|vx|vy|vz|page)-\d+\.bin|pages-\d+\.json))$/.test(name)||
+         !Number.isSafeInteger(size)||size<1||size>1048576||!/^[a-f0-9]{64}$/.test(hash))throw Error('invalid publication entry');
+      registered.set(aso+name,{name,size,hash});
+    }
+  }
   async function resolve(url){
+    if(registered.has(url))return local(science,registered.get(url).name);
     if(site.has(url.slice(1)))return local(root,url.slice(1));
     if(url.startsWith(prefix)&&normal.has(url.slice(prefix.length)))return local(publication,url.slice(prefix.length));
   }
@@ -67,6 +80,12 @@ export async function viewerHandler({
       handle=await open(file,'r');
       const info=await handle.stat();
       if(!info.isFile())return end(404);
+      const entry=registered.get(url);
+      if(entry){
+        if(info.size!==entry.size)return end(409);
+        res.setHeader('X-Observation-SHA256',entry.hash);
+        if(entry.name==='manifest.json'&&createHash('sha256').update(await readFile(file)).digest('hex')!==entry.hash)return end(409);
+      }
       res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');
       res.setHeader('Content-Length',info.size);
       if(req.method==='HEAD'||!info.size)return end(200);

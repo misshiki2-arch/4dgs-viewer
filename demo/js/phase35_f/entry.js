@@ -11,5 +11,20 @@ export async function start(){
   const {mount}=await import('./viewer.js');
   const app=mount();
   document.getElementById('controls').disabled=false;
+  const science=document.getElementById('observeScience');
+  if(science)science.onclick=async()=>{
+    science.disabled=true;
+    try{
+      const {observeAso}=await import('./science.js');
+      await app.close();
+      document.getElementById('controls').hidden=true;
+      document.getElementById('scienceView').hidden=false;
+      await observeAso();
+    }catch(e){
+      const active=document.getElementById('controls').hidden;
+      document.getElementById(active?'scienceMessage':'info').textContent=String(e);
+      if(!active)science.disabled=false;
+    }
+  };
   return app;
 }

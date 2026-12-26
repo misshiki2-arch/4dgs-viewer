@@ -149,6 +149,9 @@ for(const name of site){
   if(name===base+'pipelines.js'){
     const {compile}=await import('../demo/js/phase35_f/pipelines.js');
     const fake={createShaderModule:()=>({}),createRenderPipelineAsync:async()=>({}),createComputePipelineAsync:async()=>({})};
+    const science=compile(fake,'bgra8unorm',async file=>{site.add(base+file+'.wgsl');return '';},{science:true,pick:true,L:1});
+    await Promise.all([science.ready,science.focus,science.picking]);
+    assert(site.has(base+'science.wgsl'));
     for(const L of [1,9]){
       const programs=compile(fake,'bgra8unorm',async file=>{site.add(base+file+'.wgsl');return '';},{L});
       await Promise.all([programs.ready,programs.focus]);

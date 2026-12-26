@@ -1,6 +1,6 @@
 # Viewer実機検証設計
 
-2026-12-23 JST。§1〜6.1と§7・8はViewer共通の検証方法で、個別Phaseの参照はそのPhaseに限る。Phase 3.5 Step1では、[選定前の実機比較](#viewer-step1-comparison)と[選定後の初回・正式三評価](#viewer-step1-selected)を分ける。§6.2・6.3はFix10固定版に限る。[§6.5](#viewer-step2-migration)はStep2の移行確認、[§6.6](#viewer-step3-full)はStep3の版別実績と[Step4の確認範囲と結果](#viewer-step4-scope)を扱う。実施順序は主計画§7の[Step1](phase3_5_webgpu_redesign_plan.md#phase35-step1-pdca)・[Step2](phase3_5_webgpu_redesign_plan.md#phase35-step2-sequence)、試行結果と使用済みの枠は[現在地§29](phase3_current_state.md#phase35-validation-status)を参照する。
+2026-12-26 JST。[Phase5 Step1の実績](#viewer-phase5-step1)は当該版の確認範囲を示す。§1〜6.1と§7・8はViewer共通の検証方法で、個別Phaseの参照はそのPhaseに限る。Phase 3.5 Step1では、[選定前の実機比較](#viewer-step1-comparison)と[選定後の初回・正式三評価](#viewer-step1-selected)を分ける。§6.2・6.3はFix10固定版に限る。[§6.5](#viewer-step2-migration)はStep2の移行確認、[§6.6](#viewer-step3-full)はStep3の版別実績と[Step4の確認範囲と結果](#viewer-step4-scope)を扱う。実施順序は主計画§7の[Step1](phase3_5_webgpu_redesign_plan.md#phase35-step1-pdca)・[Step2](phase3_5_webgpu_redesign_plan.md#phase35-step2-sequence)、試行結果と使用済みの枠は[現在地§29](phase3_current_state.md#phase35-validation-status)を参照する。
 
 ## 1. 目的
 
@@ -282,3 +282,17 @@ Step4の[本人向け案内](../../reports/webgpu-4dgs-viewer/phase35/step4/step
 ## 8. 支援処理と整理
 
 評価用の取得・観測処理は通常経路から分離する。継続利用、参照保全、整理は既存の完了レビューで用途と依存を確認して判断する。一回限りの確認を理由に汎用基盤や恒久機能を増やさない。移行時の最終整理は主計画を参照する。[ADV-REVIEW-03](../../4dgs-development-governance/10_DESKTOP_ADVISOR_COMMAND_DESIGN_RULES_JA.md#adv-review-03)・[主計画§6](phase3_5_webgpu_redesign_plan.md#phase35-cleanup)
+
+<a id="viewer-phase5-step1"></a>
+## 9. 統合Phase5 Step1の実機証拠の読み方
+
+[機能受入れ](phase3_current_state.md#phase5-step1-acceptance)の対象はImplement1＋Fix1、固定した阿蘇観察版と研究席の専用Edge。起動時のrendererはRTX 3080 Ti Laptop GPU、WebGPU有効。個別GPU命令の追跡や性能計測は行っていない。以下は当時の結果で、次の実行認可や一律の試験項目にはしない。
+
+| 目的 | 実施内容と証拠 |
+|---|---|
+| [V1 客観確認](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-validation1/step1-validation1-report.md) | 旧Fの10秒表示・保存、阿蘇の圧力・速度X・範囲・不透明度・視点、0と50の切替・送り・再生・停止、元行指定を確認。1280×720、stride 1、予算なしで831,348行を対象に表示・保存し、画素(640,360)の行540401とInitial ID 516931を元ページで照合した |
+| [V1 保存と復元](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-validation1/verification.json) | JSON/PNG 7組と設定JSON 1件、画面9枚。通常640×360と固定親からの960×540を各々復元し、元の投影44語を保持。再保存対でRGBAの差はそれぞれ0/230,400画素、0/518,400画素。子の圧力初像と次希望の速度Xを分離。設定取込みで0から50へ移った。全設定を異値から戻す検査は未実施 |
+| [V2 本人確認](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-validation2/finish-report.md) | 通常入口から初期切替後は本人の自由操作。操作感は特に問題なし。自動検査列・入力観測・撮影を加えず、本人の保存だけを受動受領した |
+| [V2 独立照合](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-validation2/finish-verification.json) | 出力50の圧力は提示438、速度Xは629。通常保存各1組、計4原本。stride 8、上限30,000、640×360。各組内の通知・確定・保存名・コピー、入力版・提示・保存面、PNG復号と寸法が整合。異なる視点と属性の画像同士は比較していない |
+
+両系列の専用Edge・待受・一時プロファイル・所有プロセスは終了し、未完転送は0件。[V2の相談役レビュー](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-validation2/step1-validation2-advisor-result-review.md)では、V1の復元照合とV2の帰属照合を区別した。V2で実画面との原寸一致や再描画一致を直接確かめたとは扱わない。全行時の高FPS、長時間、ピークメモリ、詳細計時、全設定・全機器は未評価。客観照合を本人へ依頼しない。

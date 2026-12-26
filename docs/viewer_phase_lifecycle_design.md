@@ -1,14 +1,14 @@
 # Viewer Phase 1〜5の役割と要件の引継ぎ
 
-2026-12-23 JST更新。[Step2 Design2](../../reports/webgpu-4dgs-viewer/phase35/step2/step2-design2/step2-design2-advisor-overall-policy.md)に続き、[承認済みの全体方針と機能別の担当](phase3_5_webgpu_redesign_plan.md#phase35-steps)を反映した。Viewer内の各Phaseが何を解き、どの要件をいつまで引き継ぐかを本書で定める。番号は実装順や工数を表さない。
+2026-12-26 JST更新。[Phase 3.5 Step2 Design2](../../reports/webgpu-4dgs-viewer/phase35/step2/step2-design2/step2-design2-advisor-overall-policy.md)に続き、[承認済みの全体方針と機能別の担当](phase3_5_webgpu_redesign_plan.md#phase35-steps)を反映した。Viewer内の各Phaseが何を解き、どの要件をいつまで引き継ぐかを本書で定める。番号は実装順や工数を表さない。
 
 ## 1. 研究利用から決める責務
 
-[共通50](../../4dgs-development-governance/50_4DGS_RESEARCH_PROGRAM_GOALS_JA.md)が研究目的とproject間の境界を定める。SPH時系列の物理量、粒子と時刻の対応、由来を保つ直接変換研究のために、Viewerは変換結果を含む入力を利用・表示・検証する。研究者が場面を開き、任意時刻を選び、動く対象を自由視点で追い、止めて見た像と状態を保存できることを出発点にする。描画速度だけから物理場の精度や変換方式の優位性は判断できない。
+[共通50](../../4dgs-development-governance/50_4DGS_RESEARCH_PROGRAM_GOALS_JA.md)が研究目的とproject間の境界を定める。[統合Phase5](phase5_research_and_scivis_plan.md)では科学処理とViewerを同じ計画で管理する。SPH時系列の物理量、粒子と時刻の対応、由来を保つ直接変換研究のために、Viewerは変換結果を含む入力を利用・表示・検証する。研究者が場面を開き、任意時刻を選び、動く対象を自由視点で追い、止めて見た像と状態を保存できることを出発点にする。描画速度だけから物理場の精度や変換方式の優位性は判断できない。
 
-採用Bでは時空間の結合を持つ4D分布を要求時刻で評価する。連番3DGSの交換はこの意味を満たさない。表示用の3D断面を作っても元の時間表現への対応を保つ。将来の直接変換に使う時間モデル、恒久形式、ID付き軌跡等との優劣は直接変換側の研究事項で、Viewerから4×4共分散形式を一律に求めない。
+採用Bでは時空間の結合を持つ4D分布を要求時刻で評価する。連番3DGSの交換はこの意味を満たさない。表示用の3D断面を作っても元の時間表現への対応を保つ。統合Phase5のStep3では科学側がID軌跡と時空間Gaussianの適用条件を比較する。Viewerから4×4共分散形式を一律に求めない。
 
-[直接変換側の凍結と実績](../../sph-to-4d-gaussians/docs/phase1-current-state.md#research-freeze)と[受渡資料](../../sph-to-4d-gaussians/docs/data-contract.md)に従う。単一出力の表示・照会の実績から時系列の粒子対応は確定できない。例えば出力番号・rank・ファイル内点番号を含む元記録キーは、その時点の出所を特定する。並べ替えやrank移動を越える物理IDは入力側の対応による。未提供のIDや物理値を作らず、単位不明・未観測とゼロ、物理量と表示色を分ける。直接変換側の凍結・受入れ・科学的評価は同projectが所有する。
+[旧直接変換の実績](../../sph-to-4d-gaussians/docs/phase1-current-state.md#research-freeze)を当時の条件で参照し、今後の意味は[科学データ契約](phase5_scientific_data_contract.md)で定める。単一出力の表示・照会の実績から時系列の粒子対応は確定できない。例えば出力番号・rank・ファイル内点番号を含む元記録キーは、その時点の出所を特定する。並べ替えやrank移動を越える物理IDは入力側の対応による。未提供のIDや物理値を作らず、単位不明・未観測とゼロ、物理量と表示色を分ける。[条件が未提供の項目](phase5_scientific_data_contract.md#phase5-metadata)は影響する結論に限って保留する。
 
 <a id="viewer-phases"></a>
 ## 2. 各Phaseの到達点と役割の終了
@@ -20,7 +20,7 @@
 | [3](phase3_webgpu_backend_design.md#phase3-phase4-functional-boundary)（Step127で完了） | 実用的なWebGPU Viewerを目指した。範囲変更後、採用条件の描画、有限の手動操作、同世代保存と原因分析を参照成果にした | 数値の意味、カメラ、表示と保存の対応、比較可能な証拠。[Step126](phase3_current_state.md#step126-full-manual-scope)の全点描画・手動操作・保存と、未達だった通常操作・再生の実用性を3.5へ | WebGPU成立までの保険だったWebGL2、旧全点・手動renderer、証明工程と当時の内部配置は当時版で再現する |
 | [3.5](phase3_5_webgpu_redesign_plan.md)（[最終受入れ・完了](phase3_current_state.md#phase35-final-acceptance)） | Phase 3から引き継いだ通常操作・再生の実用性を、受入れ範囲の標準WebGPU Fで確保した。全点と任意設定、操作・再生中の自動軽量化と復帰、表示調整、同世代保存・復元、別寸法の静止画出力を統合した | 利用能力、数値と全点の意味、[三つの対応](#viewer-lifetimes)、実効条件と計測の適用範囲 | Step2で旧描画器・診断用配信の現役維持を終了。改訂Step3で専用切替への依存を終了。[Step4までの証拠](phase3_current_state.md#phase35-step4-acceptance)は各版の条件に限る |
 | [4](phase4_and_later_scalability_design.md#viewer-phase-boundary)（条件付き） | 必要な入力・設定・機器で実測した規模・速度・効率の不足に対し、追加高速化、LoD、streaming、out-of-core、圧縮等から必要な手段を選ぶ | 3.5の利用・意味・identity・保存対応、追加する近似と誤差・資源・速度の根拠 | 目的の規模で成立すれば不要な候補は実施しない。stride 8、上限30,000、固定面寸法を将来の上限にしない |
-| [5 科学可視化](phase4_and_later_scalability_design.md#viewer-phase5-scientific-visualization)（計画・未実装） | 提供された物理属性と粒子・統合単位への対応を自由視点・時間方向の表示と照会に使う | 時間評価、出所への逆参照、実表示状態、物理量と色の区別、必要な規模対応 | 利用可能な描画基盤と対象入力の明示契約が必要。変換方式の選定・物理場の誤差評価は直接変換側で行う |
+| [5 物理量保持4D Gaussian直接変換・科学可視化](phase5_research_and_scivis_plan.md)（[Step1機能受入れ](phase3_current_state.md#phase5-step1-acceptance)・Phase継続中） | 変換・数値研究と観察・照会を六Stepで評価する | 原情報、時間・群の対応、場の誤差、実提示状態と保存、比較根拠 | 科学側が変換・誤差制御統合を、Viewer側が利用機能を担う。旧projectのStep順・試行形式・固定規模は継承条件にしない |
 
 <a id="viewer-phase35-handoff"></a>
 ### Phase 3.5から何を引き継ぐか
@@ -28,9 +28,11 @@
 [本人が受け入れた通常経路](phase3_current_state.md#phase35-final-acceptance)を出発点とする。対象内の欠落や誤保存を許す近似へ読み替えない。旧版の性能測定や資源の論理量から、現行の全点高fpsや実VRAMは導けない。
 
 - **[Phase 4](phase4_and_later_scalability_design.md#viewer-phase4-handoff)**　必要な規模・速度・効率に不足がある場合に限り、実測した不足と改善の対象を対応付ける。数値・全点・提示世代と保存の対応を比較の基準とする。LoD等の再評価には共通50の条件を適用する。
-- **[Phase 5](phase4_and_later_scalability_design.md#viewer-phase5-scientific-visualization)**　対象規模が足りればPhase 4を一括実施せず、利用可能な描画基盤と[三つの対応](phase3_5_webgpu_redesign_plan.md#phase35-three-boundaries)を使える。対象入力で元の粒子・統合単位と時刻・物理量へどう戻るかは変換側と具体化する。
+- **[Phase 5](phase4_and_later_scalability_design.md#viewer-phase5-scientific-visualization)**　対象規模が足りればPhase 4を一括実施せず、利用可能な描画基盤と[三つの対応](phase3_5_webgpu_redesign_plan.md#phase35-three-boundaries)を使える。[Step1](phase5_research_and_scivis_plan.md#phase5-step1)で阿蘇0・50の原値・基底、観察・元情報照会・保存復元を結んだ。原属性splatと指定位置の物理場を区別し、版・対応・A0対照を[Step2の空間近似と場の照会](phase5_research_and_scivis_plan.md#phase5-step2)へ渡す。時系列の同一性と連続4DはStep3で扱う。
 
-両Phaseは未着手。必要性、開始と範囲は本人が別途判断する。独立したSPH直接変換研究は凍結中で、再開と物理場の精度・データ効率の評価は同研究が担う。Viewer Phase 3.5の完了は、中心研究の完了や真の4D表現の科学的優位性を意味しない。変換側の研究にViewerの実施順を課さない。
+2026-12-23 JSTの[本人承認](../../reports/webgpu-4dgs-viewer/phase5/integration-docsync1/user-approval.md)により、[先行の受渡設計](phase3_current_state.md#sph-interface-status)を参照成果として統合計画へ引き継ぐ。[Phase 3.5の完了](phase3_current_state.md#phase35-final-acceptance)と対象別の受入れを維持する。後続の進行は[現在地](phase3_current_state.md#phase5-status)で確認する。
+
+物理場・時間対応の誤差を制御する適応統合はPhase5の科学側が扱う。表示負荷のためのLoD等は実測で必要になった範囲でPhase 4が扱う。科学評価はViewer完成を待たず、操作に必要な区間読込みもPhase 4待ちにしない。
 
 <a id="viewer-lifetimes"></a>
 ## 3. 要件の寿命と配置
