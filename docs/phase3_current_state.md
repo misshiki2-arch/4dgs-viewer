@@ -1,6 +1,6 @@
 # Phase 3 Current State
 
-更新基準 2026-12-26 JST。Step127と範囲変更後のPhase 3は[参照成果の範囲で完了](#step127-migration-reassessment)。**本人が[Phase 3.5全体を最終受入れ](#phase35-final-acceptance)し、対象範囲の成果は完了した。** [Step1](#phase35-accepted)・[Step2](#phase35-step2-completion)・[改訂Step3](#phase35-step3-completion)・[Step4](#phase35-step4-completion)は全て完了。Phase 3.5受入れ版はImplement3＋Fix2。現行の[通常入口](../README.md#standard-viewer)には、本人が[機能受入れしたPhase5 Step1](#phase5-step1-acceptance)の阿蘇観察を追加した。[統合Phase5の現在地](#phase5-status)と[Phase 4・5への引継ぎ](viewer_phase_lifecycle_design.md#viewer-phase35-handoff)を参照。
+更新基準 2026-12-27 JST。Step127と範囲変更後のPhase 3は[参照成果の範囲で完了](#step127-migration-reassessment)。**本人が[Phase 3.5全体を最終受入れ](#phase35-final-acceptance)し、対象範囲の成果は完了した。** [Step1](#phase35-accepted)・[Step2](#phase35-step2-completion)・[改訂Step3](#phase35-step3-completion)・[Step4](#phase35-step4-completion)は全て完了。Phase 3.5受入れ版はImplement3＋Fix2。現行の[通常入口](../README.md#standard-viewer)には、本人が[機能受入れしたPhase5 Step1](#phase5-step1-acceptance)の阿蘇観察を追加した。[統合Phase5の現在地](#phase5-status)（Step1完了・[Step2機能受入れ済み](#phase5-step2-acceptance)・Step3未着手）と[Phase 4・5への引継ぎ](viewer_phase_lifecycle_design.md#viewer-phase35-handoff)を参照。
 現行の作業先: `/home/demo/work/GaussianSplats3D_phase35`、`phase35-webgpu-redesign`
 Phase 3の参照・既存WIP保全先: `/home/demo/work/GaussianSplats3D`、`phase3-webgpu-compute-prototype`
 履歴上の基準コミット: `c137ae4 Step121: complete 524288-record semantic parity`
@@ -90,7 +90,7 @@ Phase 2で把握したWebGL2のCPU依存とGPU処理・データ受渡しの制�
 LOD、streaming、compressionは現在の必須実装ではなく、real-time利用が実測上成立しない場合に限り、
 別途認可する独立責務として再評価する。
 
-[統合計画](phase5_research_and_scivis_plan.md)と[表示側の境界](phase4_and_later_scalability_design.md#viewer-phase5-scientific-visualization)を参照する。統合はPhase 3の完了条件、Phase 4の既存評価、Step124を含む受入れ記録を変えず、統合方針だけでは実装開始を認可しない。Step1の別途承認と実績は[現在地](#phase5-status)に記す。
+[統合計画](phase5_research_and_scivis_plan.md)と[表示側の境界](phase4_and_later_scalability_design.md#viewer-phase5-scientific-visualization)を参照する。統合はPhase 3の完了条件、Phase 4の既存評価、Step124を含む受入れ記録を変えず、統合方針だけでは実装開始を認可しない。Step1・2の別途承認と実績は[現在地](#phase5-status)に記す。
 
 ## 3. 維持する責務分担
 
@@ -2124,9 +2124,9 @@ Step4 DocSync1・2で[主計画§9](phase3_5_webgpu_redesign_plan.md#phase35-pro
 この旧三出力案は未実装で、配信、実機での選択画素と元行の対応、操作負荷は未確認。物理時刻やIDの継続性、元の物理場への近似精度も未確定である。
 
 <a id="phase5-status"></a>
-## 統合Phase5の現在地（2026-12-26 JST）
+## 統合Phase5の現在地（2026-12-27 JST）
 
-**[本人がStep1を機能受入れ](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-docsync2/user-acceptance.md)。** [受入れ範囲と制約](#phase5-step1-acceptance)を前提とし、本人の研究Git反映・push、remote確認と進捗反映を含む完了処理は未了。Phase5全体は未完。[Step2の方針確認・詳細設計](#phase5-step2-handoff)は未着手。
+**[Step1完了](#phase5-step1-completion)。[Step2は機能受入れ済み](#phase5-step2-acceptance)。Phase5は継続中。** 現行版はImplement2＋Fix2。原属性の観察・選択・元値照会・保存復元には通常Fを、点・線の場の評価と比較には[オフラインの研究入口](phase5_scientific_data_contract.md#phase5-step2-query)を使う。[Step3](phase5_research_and_scivis_plan.md#phase5-step3)は未着手。
 
 **B案を本人が承認。** [本人依頼](../../reports/webgpu-4dgs-viewer/phase5/integration-docsync1/user-approval.md)と[全体設計のレビュー](../../reports/webgpu-4dgs-viewer/phase5-overall-design1/phase5-overall-design1-advisor-review.md)を受け、基盤Cの物理量保持4D Gaussian直接変換・数値研究と科学可視化を[六Stepの計画](phase5_research_and_scivis_plan.md#phase5-steps)へ統合した。旧repoの受入れ・未受入れ・WIPは現位置で保全し、旧Step4や旧最小接続の単独実装を次工程としない。
 
@@ -2144,9 +2144,31 @@ Step4 DocSync1・2で[主計画§9](phase3_5_webgpu_redesign_plan.md#phase35-pro
 - **観察と保存**　[通常Fの阿蘇観察](../README.md#aso-observation)は原属性を色に写して合成する。必要な列を読み、要求時に元行を照会する。科学係数、指定位置での場、原値、合成画素は区別する。[初回の復元不成立](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-implement1/step1-implement1-report.md#L78-L86)を受け、[Fix1](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-fix1/step1-fix1-report.md)で投影の元44語、初像、親・選択の帰属を修正した。
 - **実機V1**　[客観確認](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-validation1/step1-validation1-report.md)で旧F、阿蘇の圧力と速度X、出力切替・送り・再生・停止、元行・観測ID、全行表示保存、設定JSONを確認。通常640×360と固定親の別寸法960×540は各復元後の再保存でRGBA差0。
 - **本人確認V2**　[所見](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-validation2/finish-user-request.md)は操作感に特に問題なし。[受領原本4件](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-validation2/finish-report.md)は出力50の圧力と速度Xの通常保存各1組。ともに640×360で各提示・保存面との帰属が整合した。属性と視点が異なり、遠近だけの対照には使えない。[V1・V2の専用資源](viewer_real_device_validation.md#viewer-phase5-step1)は終了済み。
-- **限界**　研究席1環境と固定観察版の機能が対象。物理秒、連続4D、元solverの精度、全機器・全設定、全行時の高FPS・長時間運転・ピークメモリ・詳細計時は未確認。座標単位、圧力基準、材料・Surfaceの対応等の不足は[適用できる根拠ごと](phase5_scientific_data_contract.md#phase5-metadata)に扱う。実装・検証と本人確認の委任はそれぞれの結果確認で終了。今回の[委任](governance/phase5-rules-ja.md#phase5-delegation)は文書同期と相談役の結果確認まで。
+- **限界**　研究席1環境と固定観察版の機能が対象。物理秒、連続4D、元solverの精度、全機器・全設定、全行時の高FPS・長時間運転・ピークメモリ・詳細計時は未確認。座標単位、圧力基準、材料・Surfaceの対応等の不足は[適用できる根拠ごと](phase5_scientific_data_contract.md#phase5-metadata)に扱う。実装・検証と本人確認の委任はそれぞれの結果確認で終了。
+
+本人添付の遠景・近景はともに速度Xだが、V2の保存2組は圧力と速度X。[白と赤の見え方の差](governance/phase5-failure-cases-ja.md#phase5-distance-case)について、投影・重なり・解像度・選別等の寄与は未切分けで、原因も修正の要否も未確定。
+
+<a id="phase5-step1-completion"></a>
+### Step1の完了処理
+
+2026-12-26 JST、[受入れ文書のレビュー](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-docsync2/step1-docsync2-advisor-review.md)を経て、本人の研究Git反映・push、両repoの実remote確認、進捗反映と独立読戻しまで[完了した](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-completion1/step1-completion-report.md)。[当時の引継ぎ](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-docsync2/step1-step2-handoff.md)のGit・進捗に関する記載は反映前の状態を示す。Step1の委任も終了した。科学上の制約と旧SPHの未受入れ作業は残る。
 
 <a id="phase5-step2-handoff"></a>
-### 次の候補　Step2「空間近似の適用条件と物理場の照会」
+### Step2「空間近似の適用条件と物理場の照会」の経緯
 
-[計画](phase5_research_and_scivis_plan.md#phase5-step2)に沿い、原値・新基底・A0対照、[版と保存](phase5_scientific_data_contract.md#phase5-step1-profile)を継承する。原値と指定位置のW・G・残差の区別、同条件の基底比較、核・重み等の根拠、探索と評価の点の分け方、第二現象の資料と実体の対応は[後続の検討事項](phase5_evaluation_and_references.md#phase5-step2-scope)。Phase 4は[実測上の必要時](viewer_phase_lifecycle_design.md#viewer-phase35-handoff)のみ。今回の同期でStep2の設計や実行は開始しない。
+2026-12-26 JST、本人は[全体・方針設計](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design1/step2-design1-advisor-policy.md)を[承認した](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-docsync1/user-approval.md)。原案冒頭の「承認前」は提案時点の記録。[DocSync1の文書レビュー](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-docsync1/step2-docsync1-advisor-review.md)を経て、同じ指定担当が[Design1原報](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design1/step2-design1-report.md)と[追補](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design1/step2-design1-addendum.md)を提出し、技術レビューを通過した。[相談役の最終確認](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design1/step2-design1-advisor-result-review.md#L38-L40)で当時の設計委任は終了した。
+
+- **実装と比較**　[Implement1](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-implement1/step2-implement1-report.md)で依存2件を隔離導入し、科学archive、点・線の照会、保存・復元を実装した。[Fix1](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-fix1/step2-fix1-report.md)で混合の積数の数え方と点・線の表示を修正し、関連回帰を実施した。初回不一致の記録、fit・比較値・評価点は維持した。[阿蘇50のA0・主64点と別枠の結果](phase5_evaluation_and_references.md#phase5-step2-results)では、圧力・速度の主NRMSEと方式別計算区間から単一等方を比較基準に保つ。異方化の局所差は物理量によって逆転する。
+- **技術確認**　[V1の結果レビュー](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-prepare-validation1/step2-validation1-advisor-result-review.md)で一系列の保存7組、復元、照会中の通常操作と独立照合を確認した。[V2の本人確認準備](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-validation2/preparation-report.md)と[引渡し](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-validation2/step2-validation2-handoff-advisor-review.md)は別の記録。[各証拠の範囲](viewer_real_device_validation.md#viewer-phase5-step2)を超えて利用上の妥当性や受入れを推定しない。
+- **方針の訂正**　[相談役はV1の本人最終確認へ進める推薦を撤回した](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design2/step2-design2-advisor-policy.md#L52-L58)。技術成果・原報は保全する。[見逃した判断](governance/phase5-failure-cases-ja.md#phase5-step2-purpose)を踏まえ、本人が[改訂方針](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design2/step2-design2-advisor-policy.md#L73-L130)を[承認した](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-docsync3/user-approval.md)。[Step2の完了条件](phase5_research_and_scivis_plan.md#phase5-step2)はオフラインでの比較・照会と再現、元情報への対応、通常Viewerでの観察・保存の維持を中心に置く。ブラウザ内再計算や新比較パネルは必須としない。
+- **責務の分離**　[DocSync3と入口追補のレビュー](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-docsync3/step2-docsync3-advisor-review.md)を経て[Design2](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design2/step2-design2-report.md)が[設計レビュー](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design2/step2-design2-advisor-result-review.md)を通過。[Implement2の結果レビュー](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-implement2/step2-implement2-advisor-result-review.md)でオフラインの既存結果の読取りと追加照会、通常配信からの実験用の5依存と場の配信の退役、[科学用v1・v2の継承](phase5_scientific_data_contract.md#phase5-step2-save)を確認した。
+- **実機の根拠**　[V3](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-prepare-validation3/step2-validation3-advisor-result-review.md)で旧保存の復元・固定親と参照鎖を確認。圧力上下限の末尾が見切れたため、[Fix2](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-fix2/step2-fix2-report.md)で欄幅のCSSだけを変更し、[V4](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-validation4/step2-validation4-advisor-result-review.md)で標準・狭幅表示と保存復元を確認した。[両系列の範囲と未確認事項](viewer_real_device_validation.md#viewer-phase5-step2)を保つ。
+
+<a id="phase5-step2-acceptance"></a>
+### Step2の機能受入れと残る処理
+
+**2026-12-27 JST、[本人がStep2を受け入れた](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-docsync4/user-acceptance.md)。** [直前の総括](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-validation4/step2-validation4-step2-acceptance-summary.md)の適用範囲と制約を前提に、阿蘇の旧保存0・50に対する[条件付き空間比較](phase5_evaluation_and_references.md#phase5-step2-results)、点・線のオフライン照会と通常Viewerの観察・保存互換を対象とする。総括冒頭や各原報の未受入れは発行時点の記録。[追加の本人操作を必須とした提案](governance/phase5-failure-cases-ja.md#phase5-step2-recheck)は撤回済み。担当側の客観確認を新しい本人所見に含めない。
+
+- **文書レビューと残る処理**　[受入れ文書同期（DocSync4）](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-docsync4/step2-docsync4-instruction.txt)の15文書は2026-12-27 JSTに[相談役の内容レビュー](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-docsync4/step2-docsync4-advisor-review.md)を通過した。本人の研究Git反映・push、実remote確認、進捗反映・完了処理は未了。今回の[委任](governance/phase5-rules-ja.md#phase5-delegation)は、相談役が[この状態反映](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-docsync4/step2-docsync4-supplement-instruction.txt)の文書レビューを終えた時点で終了する。
+- **研究上の限界**　[資料の適用範囲](phase5_scientific_data_contract.md#phase5-metadata)を踏まえ、元runの核・h・重み・ownership・ghost・境界、原座標の物理単位、圧力基準、物理秒、IDの有効区間・再利用・付替えは未確定。用途別許容誤差、全域・全時刻、第二現象への一般化は未評価。
+- **[Step3への引継ぎ](phase5_research_and_scivis_plan.md#phase5-step3)**　A0・I1と版、元行、領域別・局所の差と費用を渡す。観測と時間モデルの比較は後続の課題。詳細設計開始や方式採用の決定はしていない。

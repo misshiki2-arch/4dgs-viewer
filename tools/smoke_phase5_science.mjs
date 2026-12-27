@@ -11,6 +11,7 @@ import {observeAso} from '../build/viewer/js/phase35_f/science.js';
 import {encodePNG} from '../build/viewer/js/phase35_f/png.js';
 import {saveDisplayed} from '../build/viewer/js/phase35_f/save.js';
 const [science,out,...archives]=process.argv.slice(2);
+const savedFixtures=archives[0]==='--saved'?archives.splice(0,2)[1]:null;
 await mkdir(out);
 const serve=await viewerHandler({science});
 const counts={};
@@ -172,6 +173,7 @@ for(const [,id] of html.matchAll(/\bid="([^"]+)"/g)){
 const canvases=[0,1].map(()=>({style:{},getBoundingClientRect:()=>({left:0,top:0,width:1280,height:720}),
   getContext(){return {configure(){},unconfigure(){},getCurrentTexture:()=>({width:this.width,height:this.height,createView:()=>({})})};}}));
 const handlers={};
+assert(![...md.keys()].some(k=>k.startsWith('field')));
 Object.assign(nodes('scope'),{querySelectorAll:()=>canvases,clientHeight:720,clientWidth:1280,setPointerCapture(){},
   addEventListener:(k,f)=>handlers[k]=f});
 const turn=()=>new Promise(r=>setTimeout(r,4));
@@ -183,7 +185,7 @@ Object.defineProperty(globalThis,'navigator',{value:{gpu:{requestAdapter:async()
 globalThis.self={};
 await import('../build/viewer/js/phase35_f/observation_worker.js');
 globalThis.Worker=class {
-  constructor(url){this.png=url.pathname.endsWith('/png_worker.js');}
+  constructor(url){assert.match(url.pathname,/\/(png|observation)_worker\.js$/);this.png=url.pathname.endsWith('/png_worker.js');}
   terminate(){this.dead=true;}
   postMessage(data){
     const send=m=>{if(!this.dead)this.onmessage({data:m});};
@@ -347,6 +349,83 @@ await next(()=>click('advance'));
 assert.equal(shown().activity.playing,false);
 console.log('start / stop',shown().source.time);
 
+if(savedFixtures){
+  const dir=savedFixtures;
+  const saved=await Promise.all((await readdir(dir)).filter(n=>n.endsWith('.json')).map(
+    async n=>JSON.parse(await readFile(dir+'/'+n))));
+  saved.sort((a,b)=>a.image.save-b.image.save);
+  assert.equal(saved.length,7);
+  const [one,loading,,parent,,,seven]=saved;
+  const history=()=>nodes('savedHistory').textContent;
+  const before=pageRequests;
+  for(const doc of saved){
+    lastProjection=null;
+    await next(()=>open(doc));
+    assert.equal(app.display.status,'restored');
+    assert.deepEqual(lastProjection,doc.image.state.projectionWords);
+    assert.deepEqual(shown().render,doc.image.state.render);
+    assert.deepEqual(app.display.archive.history,doc.query);
+    assert.equal(app.display.selection.status,'none');
+    if(doc===loading)assert.match(history(),/読込み途中/);
+    if(doc===seven)assert.match(history(),/先行参照.*\/ 1/);
+    if(doc===one)assert.match(history(),/参照場.*\n近似場/);
+  }
+  assert.equal(pageRequests,before);
+  await click('scienceSave');
+  const re=await savePair('science-save-v2');
+  assert.equal(re.historyRef.save,7);
+  assert.deepEqual(re.query,{status:'none'});
+  await next(()=>open(parent));
+  click('sciencePanel');
+  await next(()=>open(one));
+  nodes('childWidth').value='320';nodes('childHeight').value='180';
+  await click('writeChild');
+  const child=await savePair('science-export-v2');
+  assert.equal(child.image.presented,false);
+  assert.equal(child.historyRef.kind,'parent');
+  assert.equal(child.historyRef.save,4);
+  assert.deepEqual(child.image.parent.projectionWords,parent.image.state.projectionWords);
+  assert.deepEqual(child.nextQuery,one.nextQuery);
+  await next(()=>open(child));
+  assert.equal(shown().render.width,320);
+  const damaged=structuredClone(one);
+  damaged.query.owner.write++;
+  await next(()=>open(damaged));
+  assert.match(history(),/帰属不明/);
+  assert.equal(app.display.archive.history,undefined);
+  await next(()=>open({schema:'science-settings-v2',image:one.image.next,nextQuery:parent.nextQuery}));
+  click('sciencePrefs');
+  const pref=JSON.parse(await downloads.at(-1)[1].text());
+  assert.deepEqual(pref.nextQuery,parent.nextQuery);
+  assert(!pref.query&&!pref.historyRef);
+  let resolve;
+  nodes('scienceFile').files=[{name:'late.json',size:1,text:()=>new Promise(r=>resolve=r)}];
+  const delayed=nodes('scienceFile').onchange();
+  await next(()=>open(seven));
+  resolve(JSON.stringify(one));await delayed;
+  assert.equal(app.display.archive.inputRef.save,7);
+  // A newer file can change controls before input arrives. Saving still refers to the visible front.
+  const oldFront=app.display;
+  const opening=open(saved[5]);
+  await opening;
+  assert.equal(app.display,oldFront);
+  await click('scienceSave');
+  const waiting=await savePair('science-save-v2');
+  assert.equal(waiting.historyRef.save,7);
+  assert.equal(waiting.image.state.selected,1);
+  assert.equal(waiting.image.next.index,0);
+  await until(()=>app.display!==oldFront);
+  assert.equal(app.display.archive.inputRef.save,6);
+  await open(one);
+  change('observationIndex',0);
+  await until(()=>app.display.request.reason==='stop');
+  assert.equal(app.display.archive.inputRef.save,6);
+  await next(()=>open(frozen));
+  assert(nodes('savedHistory').hidden);
+  await next(()=>open(defaults(m)));
+  assert.equal(pageRequests,before);
+  console.log('7 legacy restores, 44 words, invalid history, parent/next split, late read, save during input, supersession, no page fetch');
+}
 click('sciencePanel');await next(()=>change('attribute','vz'));
 change('attribute','vy');await turn();assert.equal(shown().source.attribute,'vz');
 click('releaseParent');await until(()=>shown().source.attribute==='vy');
@@ -363,7 +442,7 @@ async function savePair(schema){
   assert.equal(doc.schema,schema);
   for(const [name,b] of pair){
     const raw=new Uint8Array(await b.arrayBuffer());
-    assert(Object.values(doc.names).includes(name));
+    assert(Object.values((doc.image??doc).names).includes(name));
     await writeFile(out+'/'+name,raw,{flag:'wx'});
     assert.deepEqual(new Uint8Array(await readFile(out+'/'+name)),raw);
   }

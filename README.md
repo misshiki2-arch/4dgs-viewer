@@ -1,5 +1,5 @@
 > **[Phase 3.5 is complete](docs/phase3_current_state.md#phase35-final-acceptance).** The user accepted the results on 2026-12-23 JST for the documented inputs and settings on the research workstation (Edge, RTX 3080 Ti Laptop GPU).
-> [Start the standard WebGPU viewer](#standard-viewer) for the Phase 3.5 **Implement3 + Fix2** controls or [open the Aso observation](#aso-observation) added in Phase 5 **Implement1 + Fix1**.
+> [Start the standard WebGPU viewer](#standard-viewer) for the Phase 3.5 **Implement3 + Fix2** controls or [open the Aso observation](#aso-observation) added in Phase 5 **Step 1 Implement1 + Fix1**. For Phase 5 Step 2, use the [offline field queries](#phase5-offline-queries).
 > [Step 1](docs/phase3_current_state.md#phase35-accepted) closed on 2026-12-18 JST. [Step 2](docs/phase3_current_state.md#phase35-step2-completion) and [revised Step 3](docs/phase3_current_state.md#phase35-step3-completion) closed on 2026-12-20 JST.
 > [Step 4](docs/phase3_current_state.md#phase35-step4-completion) closed on 2026-12-22 JST after [the design revision](docs/phase3_current_state.md#phase35-step4-handoff) and [functional acceptance](docs/phase3_current_state.md#phase35-step4-acceptance).
 > Phase 2 is closed. Step127 and the revised Phase 3 are complete within the
@@ -23,16 +23,18 @@ remain available.
 
 On 2026-12-23 JST the user [approved](../reports/webgpu-4dgs-viewer/phase5/integration-docsync1/user-approval.md) a [single six-Step plan](docs/phase5_research_and_scivis_plan.md) for direct conversion of smoothed particle hydrodynamics (SPH) data, numerical research and scientific visualization. The goal is to preserve source values and their provenance, explain approximation errors and let researchers explore the results in space and time.
 
-**The user [accepted Phase 5 Step 1 functionality](../reports/webgpu-4dgs-viewer/phase5/step1/step1-docsync2/user-acceptance.md) on 2026-12-26 JST.** This covers the [Aso workflow](#aso-observation) on the research workstation and a conditional field comparison. [Closeout](docs/phase3_current_state.md#phase5-status) still requires the user’s research Git commit and push, remote verification and a progress update. Phase 5 is ongoing. Step 2 has not started.
+**The user [accepted Phase 5 Step 1 functionality](../reports/webgpu-4dgs-viewer/phase5/step1/step1-docsync2/user-acceptance.md) on 2026-12-26 JST.** This covers the [Aso workflow](#aso-observation) on the research workstation and a conditional field comparison. [Step 1 closeout](docs/phase3_current_state.md#phase5-step1-completion) is complete, including the user’s Git push, remote verification and the progress update. Phase 5 is ongoing.
 
-- The offline [`science/`](science/) package reads the audited source records, builds a Gaussian basis, compares fields and publishes observation data. The existing `converter/` handles checkpoints.
-- The standard WebGPU F Viewer remains responsible for rendering, selection, queries, saving and restoration. See the [scientific data contract](docs/phase5_scientific_data_contract.md) and [evaluation plan](docs/phase5_evaluation_and_references.md).
+**The user [accepted Phase 5 Step 2 functionality](../reports/webgpu-4dgs-viewer/phase5/step2/step2-docsync4/user-acceptance.md) on 2026-12-27 JST.** The scope covers the [conditional Aso comparison](docs/phase5_evaluation_and_references.md#phase5-step2-results), [offline point and line queries](#phase5-offline-queries) and [observation and save compatibility](docs/viewer_real_device_validation.md#viewer-phase5-step2) in Implement2 + Fix2. The advisor [approved the DocSync4 content](../reports/webgpu-4dgs-viewer/phase5/step2/step2-docsync4/step2-docsync4-advisor-review.md). [The research Git commit and push, remote verification and progress updates](docs/phase3_current_state.md#phase5-step2-acceptance) remain pending. [Step 3](docs/phase5_research_and_scivis_plan.md#phase5-step3) has yet to start.
+
+- Under the [revised Step 2 plan](docs/phase5_research_and_scivis_plan.md#phase5-step2), researchers generate and fit the Gaussian models offline, evaluate fields at points and along lines, and compare errors and costs. The [`science/`](science/) package also publishes observation data. The existing `converter/` handles checkpoints.
+- Use the standard WebGPU F Viewer to explore source attributes, select rows, inspect their original values and save or restore a view. The [scientific data contract](docs/phase5_scientific_data_contract.md#phase5-step2-query) explains how to relate a row to a field sample.
 - [Step 1](docs/phase5_research_and_scivis_plan.md#phase5-step1) uses Aso output 50 for the [field comparison](docs/phase5_evaluation_and_references.md#phase5-a0-result) and output 0 as a zero-valued control. Both have 831,348 rows. The source order differs. Claims about the original solver and particle identity over time require [evidence for the specific run](docs/phase5_research_and_scivis_plan.md#phase5-conditions). [Later evidence](docs/phase5_scientific_data_contract.md#phase5-metadata) preserves the meaning of earlier saves through versioning.
 - The [former SPH repository](../sph-to-4d-gaussians/README.md) preserves accepted Steps 1–3 and unaccepted Step 4 work in place. The [earlier interface design](docs/phase3_current_state.md#sph-interface-status) is a reference.
 
-[Design2](../reports/webgpu-4dgs-viewer/phase5/step1/step1-design2/step1-design2-report.md) passed the advisor’s [design review](../reports/webgpu-4dgs-viewer/phase5-overall-design2/phase5-overall-design2-advisor-review.md) and [DocSync1](../reports/webgpu-4dgs-viewer/phase5/step1/step1-docsync1/step1-docsync1-advisor-review.md) passed the advisor’s documentation review. The [implementation review](../reports/webgpu-4dgs-viewer/phase5/step1/step1-implement1/step1-implement1-final-advisor-review.md) and [user session review](../reports/webgpu-4dgs-viewer/phase5/step1/step1-validation2/step1-validation2-advisor-result-review.md) document the evidence and its limits. See the [current scope](docs/phase3_current_state.md#phase5-status), [Phase 5 rules](docs/governance/phase5-rules-ja.md) and [review questions](docs/governance/phase5-failure-cases-ja.md).
+[Step 1 Design2](../reports/webgpu-4dgs-viewer/phase5/step1/step1-design2/step1-design2-report.md) passed the advisor’s [design review](../reports/webgpu-4dgs-viewer/phase5-overall-design2/phase5-overall-design2-advisor-review.md) and [DocSync1](../reports/webgpu-4dgs-viewer/phase5/step1/step1-docsync1/step1-docsync1-advisor-review.md) passed the advisor’s documentation review. The [implementation review](../reports/webgpu-4dgs-viewer/phase5/step1/step1-implement1/step1-implement1-final-advisor-review.md) and [user session review](../reports/webgpu-4dgs-viewer/phase5/step1/step1-validation2/step1-validation2-advisor-result-review.md) document the evidence and its limits. See the [current scope](docs/phase3_current_state.md#phase5-status), [Phase 5 rules](docs/governance/phase5-rules-ja.md) and [review questions](docs/governance/phase5-failure-cases-ja.md).
 
-The [initial documentation update](../reports/webgpu-4dgs-viewer/phase5/integration-docsync1/integration-docsync1-report.md) and [Design1](../reports/webgpu-4dgs-viewer/phase5/step1/step1-design1/step1-design1-report.md) passed the earlier [documentation review](../reports/webgpu-4dgs-viewer/phase5/integration-docsync1/integration-docsync1-advisor-result-review.md) and [design review](../reports/webgpu-4dgs-viewer/phase5/step1/step1-design1/step1-design1-advisor-result-review.md). [Design2 §1](../reports/webgpu-4dgs-viewer/phase5/step1/step1-design2/step1-design2-report.md#L5-L19) identifies the decisions retained from Design1.
+The [initial documentation update](../reports/webgpu-4dgs-viewer/phase5/integration-docsync1/integration-docsync1-report.md) and [Step 1 Design1](../reports/webgpu-4dgs-viewer/phase5/step1/step1-design1/step1-design1-report.md) passed the earlier [documentation review](../reports/webgpu-4dgs-viewer/phase5/integration-docsync1/integration-docsync1-advisor-result-review.md) and [design review](../reports/webgpu-4dgs-viewer/phase5/step1/step1-design1/step1-design1-advisor-result-review.md). [Step 1 Design2 §1](../reports/webgpu-4dgs-viewer/phase5/step1/step1-design2/step1-design2-report.md#L5-L19) identifies the decisions retained from Design1.
 
 ## Working documents
 
@@ -74,7 +76,7 @@ See the [Viewer lifecycle](docs/viewer_phase_lifecycle_design.md#viewer-phases) 
   Step 4 added controls for known inputs, SH, resolution and playback,
   reusable settings and a separate still export. See the [handoff](docs/viewer_phase_lifecycle_design.md#viewer-phase35-handoff).
 - **Phase 4** remains conditional on a measured shortfall in speed, efficiency or scale for the intended workload and hardware.
-- **Phase 5** has an approved [integrated plan](docs/phase5_research_and_scivis_plan.md#phase5-steps). Step 1 delivered [raw attribute observation and source queries](docs/phase3_current_state.md#phase5-step1-acceptance). The next candidate is [spatial approximation and field queries](docs/phase5_research_and_scivis_plan.md#phase5-step2). Its scientific work can proceed independently of any [Phase 4 expansion](docs/phase4_and_later_scalability_design.md#viewer-phase5-scientific-visualization).
+- **Phase 5** has an approved [integrated plan](docs/phase5_research_and_scivis_plan.md#phase5-steps). Step 1 delivered [raw attribute observation and source queries](docs/phase3_current_state.md#phase5-step1-acceptance). [Step 2](docs/phase3_current_state.md#phase5-step2-handoff) established a spatial baseline for [time correspondence and 4D comparison in Step 3](docs/phase5_research_and_scivis_plan.md#phase5-step3). Scientific work can proceed independently of any [Phase 4 expansion](docs/phase4_and_later_scalability_design.md#viewer-phase5-scientific-visualization).
 
 In the Phase 3 reference builds, WebGPU presentation, ordering/composition and same-generation saving
 have been accepted for adopted B's full 3,248,901 points within the fixed and finite
@@ -132,6 +134,33 @@ The [server](util/viewer-server.mjs#L43) uses the directory containing `registra
 - The initial view shows pressure at output 50. Select pressure (Pa) or a velocity component (m/s). The legend maps source attributes to color. A blended pixel can contain contributions from several rows. Click to query the last row that wrote valid color at the pixel, or enter a zero-based source row and choose **行を照会**.
 - **前へ**, **次へ** and **再生** follow the published order. The labels 0 and 50 identify outputs. At 1× the viewer advances one published output per second. The physical interval between outputs is unknown. The all-row setting was checked for display and saving. No sustained playback rate was established.
 - **結果を保存** saves the displayed image and its JSON. **画像を書き出す…** fixes the parent view when the panel opens and renders a separate size. Use **科学設定・結果を開く** with the same observation version to restore a result or load settings. **設定を保存** records preferences. See [file versions and restoration](docs/phase5_scientific_data_contract.md#phase5-science-save).
+
+The image blends splats colored by source attributes. A pixel cannot give you the physical field at a 3D location. Keep the [original and intermediate JSON/PNG pairs](docs/phase5_scientific_data_contract.md#phase5-step2-save) and the matching observation and science versions. A resave can refer back one image record. Restoring a v2 image shows its recorded query as history and leaves any future query inactive. A missing reference limits the history you can verify, while the readable image remains available.
+
+<a id="phase5-offline-queries"></a>
+### Look up an Aso field or evaluate an additional location
+
+From this repository's root on the research workstation, use [`science.spatial_query`](science/spatial_query.py) offline. `show` reads the existing main summary, the sampled line or an exact match for a source row. `--raw` loads the bound source record from HDF5. The observation page needs no field server, experiment panel or calculation worker.
+
+```bash
+STEP=/home/demo/work/reports/webgpu-4dgs-viewer/phase5/step2
+DATA="$STEP/step2-implement1/data"
+PY="$STEP/step2-implement1/py312/bin/python"
+"$PY" -B -m science.spatial_query show --data "$DATA" --label 50 --group main
+"$PY" -B -m science.spatial_query show --data "$DATA" --label 50 --group line
+"$PY" -B -m science.spatial_query show --data "$DATA" --label 50 --row 417118 --method I1 --quantity pressure --raw
+```
+
+Compare the original attribute, reference field W, Gaussian field G and signed difference G−W separately. A missing sample stays uncomputed. To evaluate an additional location, use a [point request](../reports/webgpu-4dgs-viewer/phase5/step2/step2-implement2/numerical-final/I1.json) or [line request](../reports/webgpu-4dgs-viewer/phase5/step2/step2-implement2/numerical-final/D1.json) and choose a fresh output directory outside the published data. This example uses the existing isolated Python environment and the nine-point velocity request. Run this optional calculation only when you need a new result.
+
+```bash
+REQUEST="$STEP/step2-implement2/numerical-final/D1.json"
+OUT="$HOME/aso-50-d1-line"
+"$PY" -B -m science.spatial_query evaluate --data "$DATA" --request "$REQUEST" --out "$OUT"
+"$PY" -B -m science.spatial_query show --result "$OUT/result.json"
+```
+
+Keep the [request, resolved settings, points and completion record](docs/phase5_scientific_data_contract.md#phase5-step2-query) together. The existing comparison and fit stay unchanged.
 
 ### Standard 4DGS controls
 

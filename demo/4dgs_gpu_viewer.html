@@ -25,6 +25,7 @@ button.primary:hover:enabled{background:#adecd9}
 button:disabled,input:disabled{opacity:.55}
 :focus-visible{outline:2px solid #fcd58f;outline-offset:2px}
 input[type=number]{width:6.4rem;font-variant-numeric:tabular-nums;background:#0d151c}
+#low,#high{width:14rem}
 input[type=range]{flex:1;min-width:6rem;padding:0}
 main{flex:1;display:flex;min-height:17rem}
 article{display:flex;flex-direction:column;min-width:0;flex:1}
@@ -33,6 +34,7 @@ article{display:flex;flex-direction:column;min-width:0;flex:1}
 #scienceRamp{height:.5rem;border-radius:.25rem}
 #observationLegend{padding:.45rem .9rem}
 #scienceView a{color:var(--mint)}
+#savedHistory{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
 #wrap{position:relative;overflow:hidden;flex:1;background:#080d12;min-height:9rem}
 #rateField{display:inline-flex;gap:.35rem;align-items:center}
 #rateInput{width:7rem}
@@ -218,6 +220,7 @@ footer a{color:var(--mint)}
 <p>クリックで最後に有効な色を書いた行を照会します。重なりの最大寄与や粒子の永続性は示しません。</p>
 <label>元行（0始まり）<input type="number" min="0" id="sourceRow" value="22907"></label><button id="inspectRow">行を照会</button>
 <output id="record"></output><details><summary>以前の保存に含まれる選択</summary><pre id="historical"></pre></details>
+<output hidden id="savedHistory"></output>
 </aside></main>
 <footer><div id="scienceMessage" role="status"></div><div id="scienceLinks"></div></footer>
 </section>

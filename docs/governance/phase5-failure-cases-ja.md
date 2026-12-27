@@ -42,3 +42,25 @@
 ## 見え方の説明と因果の切分け（F02・F09）
 
 [本人の遠近に関する質問](../../../reports/webgpu-4dgs-viewer/phase5/step1/step1-validation2/finish-user-request.md)で示された画面は両方とも速度X。[V2で受領した2組](../../../reports/webgpu-4dgs-viewer/phase5/step1/step1-validation2/step1-validation2-advisor-result-review.md)は圧力と速度Xで、視点・世代も異なる。属性値と色域で決まる色と、投影・重なり・解像度・選別で変わり得る見え方を分けたか。手元にあるのは何を揃えた対か。各因子の寄与は未確定。説明だけで原因や修正の要否を決めず、本人へ対照試験を返さない。
+
+<a id="phase5-step2-purpose"></a>
+## Step2で技術確認を研究者の使いやすさに広げた例（F01・F02・F03・F05／E9）
+
+[当時のV1レビュー](../../../reports/webgpu-4dgs-viewer/phase5/step2/step2-prepare-validation1/step2-validation1-advisor-result-review.md#L1-L3)では、数値の独立照合、照会中の通常操作、保存・復元が成立し、本人の最終操作感確認へ進めると判断した。相談役が方針を具体化してレビューする際、点・線をブラウザで計算できることに重きを置き、観察中の研究者がなぜ方式や任意XYZを入力するのかを確かめなかった。描画と計算を非同期に分けても、実験の操作を通常画面に置く理由にはならない。3D像は原属性のままで、方式切替が変えるのは別欄の評価条件だった。[改訂方針§3](../../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design2/step2-design2-advisor-policy.md#L52-L58)でこの推薦を撤回した。原報と技術成果は残す。
+
+[方針と詳細設計のレビュー](../../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design2/step2-design2-advisor-policy.md#L132-L140)では、**問い → 必要な結果 → 配置 → 操作 → 解釈**を一続きで確かめる。
+
+| 研究者の問い | 必要な結果 | 配置 | 操作 | 解釈 |
+|---|---|---|---|---|
+| 混合で圧力ピークを保てるか | 同じ線の位置・ピーク値・差と費用 | オフライン研究 | 固定した条件と比較図表を開く | 最大位置が同じでも値は違い得る。方式切替を観察の前提にしない |
+| この粒子の圧力はいくつか | 出力・元記録・原値・単位 | 通常Viewer | 画面で選択し元値を読む | 選択行の値と合成色・その位置の場を区別する。番号の暗記や核のfitは不要 |
+| 報告の大差はどこか | 評価位置と観察対象の対応 | 研究報告と既存の観察・選択 | 出力と場所をたどり、必要なら生成済み結果を参照する | 未計算点に近傍の結果を割り当てない。別位置はオフラインの追加照会とする |
+
+実験用の欄を折り畳むだけで配置を正当化しない。[改訂条件](../phase5_research_and_scivis_plan.md#phase5-step2)に沿い、研究結論、操作の必要性、技術的成立を分ける。これらの問いを起動検査・取得停止条件・本人への動作試験に変えない。
+
+<a id="phase5-step2-recheck"></a>
+## Step2の欄幅修正後も本人の再操作を必須とした例（F02・F05・F09／E9）
+
+相談役は[V3レビュー§4](../../../reports/webgpu-4dgs-viewer/phase5/step2/step2-prepare-validation3/step2-validation3-advisor-result-review.md)とその後の提案で、圧力上下限の見切れを直した後にも本人確認を次の必須工程とした。最終受入れを本人が決めることから、再操作も必要と判断した。提案を見直す際、[変更が欄幅のCSSだけ](../../../reports/webgpu-4dgs-viewer/phase5/step2/step2-fix2/incremental.diff)であることと、[V4で両幅の全桁と保存復元を確認済み](../../../reports/webgpu-4dgs-viewer/phase5/step2/step2-validation4/step2-validation4-advisor-result-review.md)であることを判断に反映しなかった。
+
+[総括§7](../../../reports/webgpu-4dgs-viewer/phase5/step2/step2-validation4/step2-validation4-step2-acceptance-summary.md)で撤回した。今回の証拠で判断できる事項を本人に再検査させず、担当側の確認を新しい本人所見にもしない。[Viewerの追加確認の例](viewer-failure-cases-ja.md#viewer-support)と[Phase 3.5で復元検査を本人に課した例](phase35-failure-cases-ja.md#p35-step4-roles)が示すように、既存の分担で足りる。変更と証拠に照らし、再操作で変わる判断が残っているかを考える。今回の[機能受入れ](../../../reports/webgpu-4dgs-viewer/phase5/step2/step2-docsync4/user-acceptance.md)に追加試験・新しい停止条件を設けない。

@@ -107,7 +107,7 @@ function checkRecord(r,row,a,frame,bound){
     states.every((code,i)=>within(code,4)&&(code?values[i]===null:
       strings[i+2].trim()&&finite(values[i])&&values[i]===Number(strings[i+2]))),'照会原値');
 }
-function displayKey(a,{id,epoch,slot,write,allocation,numberAllocation}){
+export function displayKey(a,{id,epoch,slot,write,allocation,numberAllocation}){
   const {scene,readId,generations,attribute}=a;
   return {scene,readId,generations,attribute,id,epoch,slot,write,allocation,numberAllocation};
 }

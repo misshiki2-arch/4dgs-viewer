@@ -120,7 +120,9 @@ for(const url of ['/4dgs_gpu_reference.html','/demo/4dgs_gpu_viewer.html','/demo
   assert.match(r.body.toString(),/4dgs_gpu_viewer\.html.*Step1.*Implement1/);
   assert.equal((await request(url,'HEAD')).body.length,0);
 }
-for(const n of ['js/viewer_app_gpu.js','js/phase35_f/evidence.js','js/phase35_f/project-detail.wgsl',
+for(const n of ['science/field/manifest.json','science/field/50-samples.json','science/field/50-x-0.bin',
+  ...['panel','worker','data','query','math'].map(s=>'js/phase35_f/field_'+s+'.js'),
+  'js/viewer_app_gpu.js','js/phase35_f/evidence.js','js/phase35_f/project-detail.wgsl',
   'gpu_transform_single_item_check.html','lib/OrbitControls.js',manifestName,'demo/index.html'])
   assert.equal((await request('/'+n)).status,404);
 for(const n of ['result.json','receipt.json','worker-exit.json','reader-exit.json','bundle/index.json',

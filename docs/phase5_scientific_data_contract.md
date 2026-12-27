@@ -1,11 +1,11 @@
 # Phase5 科学データ契約
 
-[統合計画](phase5_research_and_scivis_plan.md)における原情報、科学表現、観察用派生、保存の意味と形式をここで定める。2026-12-23 JSTの[承認](../../reports/webgpu-4dgs-viewer/phase5/integration-docsync1/user-approval.md)を反映した[形式方針](../../reports/webgpu-4dgs-viewer/phase5-overall-design1/phase5-overall-design1-data-policy.md)の正式な参照先。[評価・文献](phase5_evaluation_and_references.md)と[現在地](phase3_current_state.md#phase5-status)を併読する。[Step1の実装範囲](#phase5-step1-profile)と後続の形式方針を区別する。
+[統合計画](phase5_research_and_scivis_plan.md)における原情報、科学表現、観察用派生、保存の意味と形式をここで定める。2026-12-23 JSTの[承認](../../reports/webgpu-4dgs-viewer/phase5/integration-docsync1/user-approval.md)を反映した[形式方針](../../reports/webgpu-4dgs-viewer/phase5-overall-design1/phase5-overall-design1-data-policy.md)の正式な参照先。[評価・文献](phase5_evaluation_and_references.md)と[現在地](phase3_current_state.md#phase5-status)を併読する。[Step1の実装範囲](#phase5-step1-profile)と、[Step2の場の照会](#phase5-step2-query)を区別する。[Step2機能受入れ](phase3_current_state.md#phase5-step2-acceptance)時の実装はImplement2＋Fix2。科学側が方式生成・fit・場の比較と追加照会を所有し、通常Fは原属性の観察・選択・元値照会・保存復元を担う。
 
 ## 1. 四層とデータの正本
 
 1. **原本**　元CSV/VTK/VTU等とrun設定・単位・所有/ghost・境界・ID仕様。上書きしない。位置だけの一致で重複粒子を消さない。
-2. **科学package**　型付き原属性、Gaussian幾何・係数、時間モデル、対応表、条件/導出と評価への参照。数値研究が読む正本。元値を係数の割戻しで作らない。
+2. **科学package**　型付き原属性、Gaussian幾何・係数、時間モデル、対応表、条件/導出と評価への参照。数値研究が読む正本。元値を係数の割戻しで作らない。研究設定と数値結果は科学版へ結び、観察に使う設定・画像とは別に保持する。
 3. **観察package**　選択された時刻区間と属性に必要なGPUデータ、選択用row/ID対応、照会用索引。科学packageの版を参照する再生成可能な派生。SPH特有のsolverコードをブラウザへ持ち込まない。
 4. **設定と観察結果**　既存viewer-settingsと実提示保存/画像出力の責務を継承。設定は将来の操作条件、保存は実提示の再現。入力の科学意味を表示設定で上書きしない。
 
@@ -45,7 +45,13 @@ Step1では旧保存物を版付きで参照するprofileを使い、阿蘇の�
 
 科学packageをHDF5にしても、表示はmanifest＋typed payloadを読む設計とし、通常描画のためのPython常駐serviceや毎回のHDF5全変換を必須にしない。
 
-形式比較の出典は[HDF5 data model](https://support.hdfgroup.org/documentation/hdf5/latest/_intro_h_d_f5.html)、[Zarr core](https://zarr-specs.readthedocs.io/en/latest/v3/core/index.html)、[VTK XML](https://docs.vtk.org/en/latest/vtk_file_formats/vtkxml_file_format.html)。2026-12-23の相談役調査に基づく。HDF5のgroups/datasets/types/attributes、Zarrの型付き配列/チャンク、VTKの型付きDataArrayを確認した範囲で比較した。ライブラリ版・codec・依存ライセンスは実装の詳細設計で固定する。
+### Step2の科学archiveと受渡し
+
+[Step2 Implement1](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-implement1/step2-implement1-report.md#L21-L39)で、阿蘇の[出力50](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-implement1/data/50/archive.json)と[出力0](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-implement1/data/0/archive.json)にHDF5科学archiveと外部manifestを作成した。原属性・幾何・混合成分・符号付き係数・元行への対応を収め、case・fit・評価結果に結ぶ。元行、観測ID、混合成分番号を区別し、整数精度を保つ。原本とStep1の参照版・保存物は変更しない。
+
+[Design1の配置と依存](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design1/step2-design1-report.md#L134-L171)・[仕様例](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design1/step2-design1-schema-example.json)と、[隔離環境への導入実績](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-implement1/step2-implement1-report.md#L18-L19)を区別する。h5py 3.13.0・NumPy 2.2.6を専用Python 3.12に導入し、[生成・評価費用](phase5_evaluation_and_references.md#phase5-step2-results)を記録した。ブラウザは観察用のJSON manifestと型付き配列・元値ページ・索引を使う。HDF5 readerや全評価ログを起動に要求しない。
+
+形式比較の出典は[HDF5 data model](https://support.hdfgroup.org/documentation/hdf5/latest/_intro_h_d_f5.html)、[Zarr core](https://zarr-specs.readthedocs.io/en/latest/v3/core/index.html)、[VTK XML](https://docs.vtk.org/en/latest/vtk_file_formats/vtkxml_file_format.html)。2026-12-23の相談役調査に基づく。HDF5のgroups/datasets/types/attributes、Zarrの型付き配列/チャンク、VTKの型付きDataArrayを確認した範囲で比較した。ライブラリ版・codec・依存ライセンスは当該版に結ぶ。
 
 ## 3. 科学packageの論理契約
 
@@ -120,6 +126,12 @@ int64/uint64や不透明文字列のIDは型と値を保ち、JSONを通る大�
 集約値は平均、体積重み平均、総和等の定義と母集団を明示する。集約値から元粒子の分布を復元できるとはしない。原値照会と集約値照会と指定位置の再構成場の照会を別の結果として返す。
 速度のノルムは「成分を再構成してからノルム」と「速さをスカラーとして再構成」で異なる。どちらを表示/評価するかを記録する。渦度の元保存値と再構成速度からの微分も区別する。物理保存則がない量の積分一致を保存則達成としない。
 
+### Step2で比べる値
+
+圧力と速度XYZについて、同じ出力・位置・元粒子集合の参照場 `A_W` と近似場 `A_G` を評価する。符号付き残差は `A_G − A_W`。速度の残差は成分ごとに差を取ったベクトルで、その大きさと二つの速さの差を区別する。混合では一つの元粒子に対応する各成分の寄与を足す。元粒子の値 `A_i` はその位置でも再構成場と一致するとは限らない。
+
+位置・座標系、次元、単位・基準、重み、核・支持、所有/ghost、境界と補正を出力に対応するcaseに結ぶ。2Dの面積重みを表示用の厚みで3Dの体積に変えない。上の無補正式を使う仮定と、根拠のあるrun固有の正規化や補正を行うcaseを分ける。[方式比較](phase5_evaluation_and_references.md#phase5-step2-scope)の基準は科学側の倍精度計算とし、表示用の型変換や画素合成は別に扱う。
+
 ## 5. ID・時間表現・群の関係
 
 - 原記録キーは収録版・runの区分・出力・分割（必要ならrank）・元ファイル版と相対名・対象種別・元行で一意にする。run未特定なら収録集合で区別し、物理runは理由付き未確定とする。番号のない入力も元記録から照会できる。元行の未観測、観察版の収録外、照会ページの欠落は別の結果として返す。旧阿蘇の必須slotを共通要件にせず、仮の恒久IDを発行しない。
@@ -144,12 +156,12 @@ int64/uint64や不透明文字列のIDは型と値を保ち、JSONを通る大�
 通常の観察では、物理量/成分、時刻・再生、色範囲/凡例、不透明度、視点・選択、描画負荷を操作する。入力の核、単位、原点/座標変換、ID意味、solver条件、科学近似法はcase/設定ファイルに置き、通常GUIへ全部並べない。
 科学属性のカラーコンターは、視点に依存しない値→伝達関数→色を基本とする。高彩度を出すためにSH次数を増やす設計にはしない。画像再構成入力のSH機能は現Viewerの規約として保ち、科学データへSH0や高次SHを一律に要求しない。
 色は有限の範囲/発散色/連続色・単位・clamp・欠測色を記録する。視点依存照明やトーン処理が物理量の解釈を変える場合は科学表示では無効を既定にし、補助的外観と区別する。alpha重なり後の画素から値を逆算できる凡例とは説明しない。 [過去の負圧0表示・明度1.3・透明域](../../reports/webgpu-4dgs-viewer/phase5/source-survey/utatsu-backup-survey1/asai-mail-review1-report.md#L78-L80)も表示変換に限る。原値・場の寄与集合・物理的な重要候補の定義は変えない。
-原粒子属性のsplat、統合属性のsplat、指定位置で再構成した場の三つの表示を区別する。場の評価はStep2から点/必要な断面等に限定して追加し、全ボリュームrenderを最初から作り込まない。
+[Step2の3D像](viewer_real_device_validation.md#viewer-phase5-step2)は原属性を色に写したsplatの合成である。再構成物理場の体積可視化、統合粒子の属性表示、指定位置のW・Gとは区別する。画面から元記録を選び、その出力の元行番号を得る。番号の事前入力は不要。元行や画素色から時刻を越えた物理粒子の同一性を導かない。
 
 ## 7. 読込み、選択、照会、保存の契約
 
 観察packageは必要な区間・属性をCPU/workerで取得しGPUへ渡す。公開manifestの版・サイズ・型・範囲等、読み込み安全に必要な解釈を行い、物理精度判定・全原本照合・追加のcode identity完全一致を起動の前提にしない。
-Step1は配信済みの観察版から必要な列と、照会時に対象ページ・索引を読む。原記録の照会、番号による検索、指定位置での場の評価を区別する。旧CLIの全件検算や資料回答待ちをクリック・通常描画に入れず、重い場評価は科学側で要求時か事前に行う。
+Step1は配信済みの観察版から必要な列と、照会時に対象ページ・索引を読む。原記録の照会、番号による検索、指定位置での場の評価を区別する。旧CLIの全件検算や資料回答待ちをクリック・通常描画に入れず、Step2では点・線の場評価をオフライン科学処理が担う。
 [Step1の選択](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-design2/step1-design2-report.md#L183-L190)は、色と同時に書く番号面から、その画素で最後に有効な色を書いた行を得る。最大寄与や唯一の物理粒子とは解釈しない。実提示、凡例、行対応、番号面を同時に確定し、同じ条件でも別世代の遅着応答を採用しない。番号面が使えないときも可能な色表示・行指定の照会を残す。
 通常保存は押下時の実提示面と条件、別寸法出力はパネルを開いた親と子の再投影・出力に結ぶ。科学・観察・資料適用・時間表・辞書・行対応の各版、実出力と観測/補間、相対起点・経過時間・絶対時刻または未確定理由、属性・単位・TF・集約、カメラ・実効選別、照会参照と未完状態を残す。希望条件や後着の照会結果で書き換えず、画像とJSONを独立に残す。
 同じ観察版で実効条件の停止初像を復元し、次回設定とは分ける。元値ページだけがあれば派生からの照会と示す。ページ欠落時も可能な画像操作は残し、観察本体がなければ保存済み画像や条件を確認できる範囲を示す。同名の新版や画素からの逆算で代替しない。
@@ -163,7 +175,44 @@ Step1は配信済みの観察版から必要な列と、照会時に対象ペー
 | `science-save-v1` | 押下時に実際に提示した世代の条件と原寸面。選択の対象・世代と、その時点での照会状態を保持する。JSONとPNGは同じ保存名の組で扱う |
 | `science-export-v1` | パネルを開いた時点の親の表示条件・選択と、指定寸法に再投影した子の原寸面。子は未提示で、後続画面の属性や選択へ置き換えない |
 
-[Fix1](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-fix1/step1-fix1-report.md#L7-L12)では、再投影値と保存語がともに零のときだけ符号差を許し、非零は語単位で一致を求める。検証した元の投影44語を復元初像の描画に渡す。初像は停止して元の実効条件と寸法を保つ。過去の選択・照会未完・不足は履歴に残し、現在の選択や新しい応答と区別する。元値ページの再取得を初像の前提にしない。`next` は次の明示操作に使う。独立照合は[保存reader](../science/read_saved.py#L66)と[実機証拠](viewer_real_device_validation.md#viewer-phase5-step1)を参照。
+[Step1 Fix1](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-fix1/step1-fix1-report.md#L7-L12)では、再投影値と保存語がともに零のときだけ符号差を許し、非零は語単位で一致を求める。検証した元の投影44語を復元初像の描画に渡す。初像は停止して元の実効条件と寸法を保つ。過去の選択・照会未完・不足は履歴に残し、現在の選択や新しい応答と区別する。元値ページの再取得を初像の前提にしない。`next` は次の明示操作に使う。独立照合は[保存reader](../science/read_saved.py#L66)と[実機証拠](viewer_real_device_validation.md#viewer-phase5-step1)を参照。
+
+<a id="phase5-step2-query"></a>
+### Step2の研究設定・結果と観察への受渡し
+
+[Design2](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design2/step2-design2-report.md)に沿い、[Implement2](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-implement2/step2-implement2-report.md)では[科学側の照会](../science/spatial_query.py)と通常の観察を分けた。[通常配信の変更](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-implement2/step2-implement2-incremental.diff)で、実験パネルと照会・Worker・データ取得・計算の5依存（`field_panel`、`field_query`、`field_worker`、`field_data`、`field_math`）および場の配信を退役した。`field_state` は旧保存の互換処理に残した。従来の版と原本は観察や研究の再現に使う。
+
+| 記録 | 残す意味と利用先 |
+|---|---|
+| 研究設定 | 入力・表現・caseの版、出力、座標系と評価位置・線の標本、仮定、方式・fit、属性、寄与集合と参照条件。表示の色域・不透明度・間引きで変えない |
+| 研究結果 | 同じ位置ごとの参照場W、近似場G、符号付き差G−W、単位と根拠、未確定・欠測・未評価の理由、元記録や設定への参照。粒子を特定できる場合だけ原値を添える。速度成分、ベクトル差の大きさ、速さの差を区別する |
+| 観察用派生 | 必要な列と対応表を発行する。結果を渡す場合は生成済みの範囲を示し、出力・場所・物理量・何と比較したかを先に読めるようにする。色を使う場合は両場を共通の色域で、差を零中心など目的に応じた色域で表し、零と欠測を区別する |
+| Viewer設定と結果 | 設定は次の操作用。結果は実提示または固定した親に由来する画像とその時点の条件。必要な研究結果を版・位置・元記録で参照し、研究記録全体は複製しない |
+
+未計算の位置はオフラインでの追加照会として扱う。近くの標本や画面の画素から値や奥行きを補わない。対応する原粒子がない点でも場の評価と原値の有無を分ける。物理時刻が不明なら出力ラベルと順序を保ち、元runの条件やIDの通時的な同一性を推定で補わない。
+
+旧版の要求時Workerは[Design1当時の方式](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design1/step2-design1-report.md#L173-L265)で、ブラウザでの再計算を後続の必須条件にしない。[追補](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design1/step2-design1-addendum.md#L7-L47)の零寄与は、原値・係数・状態・版から要求全成分の加数が厳密に零と分かる行・核成分だけで指数演算を省けるという意味である。科学集合Pの全元行、Wの幾何支持、D1の方向推定を保つ。
+
+#### 既存結果を調べる場合と追加評価する場合
+
+[研究席のコマンド例](../README.md#phase5-offline-queries)の `DATA` はImplement1の `data`、`PY` は同じ作業先の隔離Pythonを指す。表だけの読取りには標準ライブラリを使える。原値付き照会と追加評価には既存のHDF5環境を使う。
+
+- `show --data "$DATA" --label 50 --group main` は既存の集計と評価標本番号、`--group line` は保存順の代表線を読む。出力0の対照は `--label 0 --group zero`。位置指定は群、標本番号 `--id`、0始まりの元行 `--row`、原座標 `--xyz X Y Z` のいずれか一つ。原座標はbinary64の3語で一致を取り、`--raw` は元行との対応がある標本に原値を添える。該当位置なし、群の未評価、原値の対応なし、表自体の欠落を区別する。
+- `evaluate --data "$DATA" --request "$REQUEST" --out "$OUT"` は明示した追加評価だけを新規先に書く。[点の設定](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-implement2/numerical-final/I1.json)は `{"label":"50","condition":"A0","method":"I1","quantity":"pressure","point":{"row":417118}}`。[線の設定](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-implement2/numerical-final/D1.json)では `point` を `line` に替え、`a` と `b` の両端、両端込みの `count`（9・17・33）を指定する。位置ごとに `row` か `xyz` の一方を使う。出力ラベルは文字列の0または50、方式はI1・M2・M3・D1の一つ、量は `pressure` または `velocity`。原座標だけの点や線の内点には元粒子を割り当てない。
+- `input.json` は入力原文、`request.json` は版・仮定・確定位置を含む設定、`points.json` は点ごとの場と差。既存選点と追加点の参照を分け、fitや主比較へ上書きしない。最後の [`result.json`](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-implement2/numerical-final/I1/result.json) が揃った追加結果を `show --result "$OUT/result.json"` で再表示する。
+
+<a id="phase5-step2-save"></a>
+### 科学用v1・v2保存の継承
+
+[現行の保存と読込み](../demo/js/phase35_f/field_state.js#L118-L193)と[独立読戻し](../science/read_field_saved.py#L217-L280)に従い、上記のv1を引き続きその版で読む。v2は `image` に対応するv1文書を保持する。照会の状態・設定・履歴参照を伴わない場合のv1も維持する。
+
+- **次操作**　`science-settings-v2` は観察設定と次回の照会設定 `nextQuery` を持つ。実提示や計算済みの証拠には使わず、読込みだけで照会を実行しない。
+- **通常保存**　`science-save-v2` は押下時の実提示と照会状態を固定する。入力・科学版・出力・属性・位置・方式、照会発生時と保存時の所有世代、取得済みの値・参照先や未完状態をその時点で保つ。遅着で上書きしない。
+- **別寸法出力**　`science-export-v2` はパネルを開いた時点の親と照会、未提示の子の再投影を区別する。子の出力指示時に次回設定が変わっていても親の結果を置換しない。[V1の実例](viewer_real_device_validation.md#viewer-phase5-step2)を参照。
+- **復元初像**　同じ観察版で元の実効条件・寸法と検証済みの投影44語を用い、停止初像を復元する。当時の `query`、先行する `historyRef`、休止中の `nextQuery` と現在の選択を分ける。次希望の適用、場の再計算や元値の再取得を待たない。照会・希望・参照の一部が欠けても、その枝の不明を示し、独立に読める画像を保つ。
+- **再保存と原本保管**　[通常版の再保存](../demo/js/phase35_f/science.js#L267-L355)では新規の場照会は `none`。`historyRef` が指すのは復元に使った直前のv2画像記録一つで、版・セッション・保存番号と通常表示／固定親の別でたどる。子の親はパネルを開いた時点で固定し、出力指示時の次希望と分ける。[V3の参照鎖](viewer_real_device_validation.md#viewer-phase5-step2)のように、元と途中の各JSON・対応PNG、必要な科学版・観察版を保管する。欠けた履歴を再保存JSONや画素から補わない。
+
+観察・選択の応答は入力版と提示世代に結び、取消・場面変更後の遅着で上書きしない。保存に必要な面は完了まで保持し、所有者の使用が終わればCPU配列とGPU資源を解放する。過去の照会を表示するために旧GPU資源を保持しない。
 
 ## 8. 移行・容量・解放
 

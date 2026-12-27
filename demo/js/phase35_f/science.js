@@ -1,5 +1,6 @@
 import {observation,windows,inquiries,pixel} from './observation.js';
-import {defaults,reference,makeState,reopenScience,settings,legend,encodeMetadata} from './science_state.js';
+import {defaults,reference,makeState,settings,legend,encodeMetadata} from './science_state.js';
+import {wrap,reopenField,historyText} from './field_state.js';
 import {move} from './camera.js';
 import {terminal,normalized,defaults as displayDefaults,mergeTransport} from './settings.js';
 import {qualitySettings} from './quality.js';
@@ -53,7 +54,7 @@ export async function observeAso(){
   const lifetime=new AbortController(),{signal}=lifetime;
   const area=el('scope'),canvases=[...area.querySelectorAll('canvas')],urls=[];
   let graph,ops,raf,stopped=false,parent,front,input,loading,serial=0,saveId=0,presentation=0;
-  let requested,scheduled,reading=false,child,saving=false,drag,restore,fileTicket=0;
+  let requested,scheduled,reading=false,child,saving=false,drag,restore,fileTicket=0,nextQuery=null;
   const query=inquiries(item=>{
     front.selection=item;
     el('record').textContent=recordText(front.frame,item);
@@ -64,6 +65,7 @@ export async function observeAso(){
     stopped=true;cancelAnimationFrame(raf);
     signal.aborted||lifetime.abort();loading?.abort();query.cancel();ops?.close();
     dropParent();front?.release();input?.release();
+    front=restore=nextQuery=null;
     graph?.close(force);
     for(const url of urls)URL.revokeObjectURL(url);
   }
@@ -103,15 +105,30 @@ export async function observeAso(){
       el('low').disabled=el('high').disabled=!range;
       el('advance').textContent=clock.playing?'停止':'再生';
     }
+    function abandonRestore(){
+      if(!restore)return;
+      restore=null;
+      ops.invalidate();
+      say('復元未提示。現在の画面には読込み中の履歴を付けません。');
+    }
     function publish(out,request,confirmed){
       const s=request.state,frame=m.frames[s.selected],restoring=request.reason==='restore';
       const {text,colors}=legend(request,out.pickReason);
+      // The latest settings can change before this surface becomes visible.
+      const opening=restoring&&restore?.id===request.id?restore:null;
+      if(restoring&&!opening)return;
+      const archive=opening?opening.archive:front?.archive;
       graph.publish(out);
       query.cancel();front?.release();
       const sequence=++presentation;
       front={out,request,confirmed,frame,sequence,input,release:input.pin(),
         status:restoring?'restored':confirmed?'confirmed':'intermediate',
-        restoredFrom:restoring?restore?.reference:null,selection:{status:'none',sequence,frameRef:frame.frameRef}};
+        archive,restoredFrom:opening?.reference??null,selection:{status:'none',sequence,frameRef:frame.frameRef}};
+      if(opening){
+        el('historical').textContent=JSON.stringify(opening.reference.historical,null,2);
+        el('savedHistory').textContent=archive?.text??'';
+        el('savedHistory').hidden=!archive;
+      }
       el('record').textContent='';
       el('shown').textContent=text;
       el('scienceRamp').style.background='linear-gradient(90deg,'+colors.join(',')+')';
@@ -121,13 +138,14 @@ export async function observeAso(){
     }
     ops=scheduler({ensure:graph.ensure,releaseOutput:graph.releaseOutput,publish,
       draw:r=>graph.draw(r,null,r.output?child.input:input),
-      error:e=>{say(e);clock.stop(performance.now());renderControls();}});
+      error:(e,r)=>{if(restore?.id===r.id)abandonRestore();say(e);clock.stop(performance.now());renderControls();}});
     function issue(){
       const {control,activity,pose:position,reason,childSize,projectionWords}=requested;
       const state=makeState(m,control,position,{scene,readId:input.readId,generations:input.ids},activity,childSize);
       if(projectionWords)state.projectionWords=projectionWords;
-      const moving=activity.playing||activity.interaction;
-      ops.offer(state,reason,moving,!moving,moving);
+      const moving=reason!=='restore'&&(activity.playing||activity.interaction);
+      const id=ops.offer(state,reason,moving,!moving,moving);
+      if(reason==='restore')restore.id=id;
     }
     // Single producer outside scheduler. A newer pose shares a load, a different input cancels it.
     async function prepareLatest(){
@@ -146,18 +164,18 @@ export async function observeAso(){
             input={...candidate,key,readId:++serial};
           }catch(e){
             if(!task.signal.aborted){
-              requested=null;clock.stop(performance.now());renderControls();say(e);return;
+              requested=null;abandonRestore();clock.stop(performance.now());renderControls();say(e);return;
             }
           }finally{reader.close();loading=null;}
         }
         if(!stopped&&requested)issue();
-      }catch(e){say(e);}
+      }catch(e){abandonRestore();say(e);}
       finally{reading=false;}
     }
     function request(reason,interaction=false){
       if(stopped)return;
       const first=reason==='restore'?restore.first:null;
-      if(!first)restore=null;
+      if(!first)abandonRestore();
       const control=first?.control??c;
       const {index,attribute,g}=control;
       const key=[index,attribute,g].join('/');
@@ -257,16 +275,19 @@ export async function observeAso(){
       urls.length=0;el('scienceLinks').replaceChildren();
     }
     function freeze(display){
-      return {...display,selection:structuredClone(display.selection),pending:reading||ops.busy};
+      return {...display,selection:structuredClone(display.selection),pending:reading||ops.busy,
+        field:{query:{status:'none'},historyRef:display.archive?.inputRef??null}};
     }
-    function save(display,id,next,origin){
+    function save(display,id,next,origin,future=nextQuery){
       return saveDisplayed(display,graph,id,deliver,{signal,parent:origin,
-        json:data=>encodeMetadata(data,display,next,origin)}).then(parts=>{
-          say(parts.map(p=>p.name??p.kind+' '+p.error).join(' / '));
+        json:data=>wrap(JSON.parse(encodeMetadata(data,display,next,origin)),display.field,future)}).then(parts=>{
+          say(parts.map(p=>p.name??p.kind+' '+p.error).join(' / ')+
+            (display.archive?'　以前の記録を読むには保存原本一式が必要です。':''));
         });
     }
     on('sciencePrefs',()=>{
-      if(!saving)deliver('aso-settings.json',new Blob([JSON.stringify(c)],{type:'application/json'}));
+      if(!saving)try{deliver('aso-settings.json',new Blob([wrap(c,null,nextQuery)],{type:'application/json'}));}
+      catch(e){say(e);}
     });
     on('scienceSave',async()=>{
       if(saving||!front)return;
@@ -298,14 +319,14 @@ export async function observeAso(){
         const origin={sequence,status,selection,id,epoch,scene,readId,frameRef,write:out.write,slot:out.slot,
           allocation:out.allocation,numberAllocation:out.numberAllocation,projectionWords:s.projectionWords,render:s.render,
           output:s.output,control:s.control,activity:s.activity};
-        const next=structuredClone(c),n=++saveId;
+        const next=structuredClone(c),future=nextQuery,n=++saveId;
         saving=true;clear();child=held=parent;
         const output=ops.exportFrame(state,n);
         parent=null;el('childPanel').hidden=true;el('stopChild').hidden=false;
         const result=await output.finally(()=>{
           held.release();child=null;el('stopChild').hidden=true;
         });
-        await save({...held,out:result,request:{state}},n,next,origin);
+        await save({...held,out:result,request:{state}},n,next,origin,future);
       }catch(e){say(e);}finally{saving=false;}
     });
     on('scienceOpen',()=>el('scienceFile').click());
@@ -315,14 +336,25 @@ export async function observeAso(){
       if(!file)return;
       try{
         if(file.size>1048576)throw Error('科学設定・保存JSONの上限は1 MiBです');
-        const result=reopenScience(m,JSON.parse(await file.text()));
+        const opened=reopenField(m,JSON.parse(await file.text())),result=opened.image;
         if(stopped||ticket!==fileTicket)return;
-        restore=result;c=result.next;
+        const text=historyText(opened,file.name??'JSON');
+        const removed=nextQuery&&!opened.next;
+        nextQuery=opened.next;
+        c=result.next;
         clock.select(c.index);clock.speed(c.rate,performance.now());
-        if(result.first)pose=result.first.pose;
-        el('historical').textContent=JSON.stringify(result.reference?.historical??null,null,2);
+        if(result.first){
+          pose=result.first.pose;
+          // Keep plain history off the GPU state and commit only on a matching publish.
+          const {history,priorRef,inputRef}=opened;
+          const archive=text?{file,text,history,priorRef,inputRef}:null;
+          restore={...result,archive};
+        }
         renderControls();request(result.first?'restore':'settings');
-      }catch(e){say(e);}
+        if(!result.first)say(text||'観察設定を読み込みました。');
+        else if(opened.warnings?.length)say(opened.warnings.join(' '));
+        if(removed)say((opened.warnings??[]).join(' ')+' 次回研究条件を外しました。');
+      }catch(e){if(!stopped&&ticket===fileTicket)say(e);}
     },'onchange');
     say('観察版を固定しました。科学設定・結果はこの画面で開けます。');
     renderControls();request('initial');tick();

@@ -4,7 +4,9 @@
 
 [六Step](#phase5-steps) · [最終完了条件](#phase5-completion) · [科学データ契約](phase5_scientific_data_contract.md) · [評価・文献](phase5_evaluation_and_references.md) · [現在地](phase3_current_state.md#phase5-status) · [Phase規則](governance/phase5-rules-ja.md)
 
-**2026-12-26 JST、本人が[Step1の機能を受け入れた](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-docsync2/user-acceptance.md)。** 阿蘇の二出力で成立した[観察・照会・保存と条件付き評価](phase3_current_state.md#phase5-step1-acceptance)を後続の基準とする。Phase5全体は継続中。[Step2](#phase5-step2)の方針確認・詳細設計は未着手。
+**2026-12-26 JST、本人が[Step1の機能を受け入れた](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-docsync2/user-acceptance.md)。** 阿蘇の二出力で成立した[観察・照会・保存と条件付き評価](phase3_current_state.md#phase5-step1-acceptance)を後続の基準とする。[Step1の完了処理](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-completion1/step1-completion-report.md)を終え、Phase5は継続中。
+
+**2026-12-27 JST、本人が[Step2の機能を受け入れた](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-docsync4/user-acceptance.md)。** 対象は阿蘇の[有限比較](phase5_evaluation_and_references.md#phase5-step2-results)、[オフラインの点・線照会](phase5_scientific_data_contract.md#phase5-step2-query)、通常Viewerの原属性観察と保存互換。[DocSync4の内容レビュー](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-docsync4/step2-docsync4-advisor-review.md)は通過した。[研究Git反映・push、実remote確認と進捗反映](phase3_current_state.md#phase5-step2-acceptance)は未了。[Step3への引継ぎ](#phase5-step3)は詳細設計の開始を意味しない。
 
 ## 1. 目的、到達点、研究仮説
 
@@ -59,7 +61,7 @@
 - **新Step報告**　reports/webgpu-4dgs-viewer/phase5/stepN/。本設計作業自体は実装Stepに数えない。
 - 旧 sph-to-4d-gaussians と既存 reports/sph-direct-conversion は現在の場所で参照保存。旧受入れ、旧Step4 WIP、原本・失敗・出力・readerを保持し、旧Step4を成功/完了にしない。必要なアルゴリズムの新経路への移植は各Step内で適合性を確認する。
 
-同repoであっても、科学処理は元物理情報・近似誤差、Viewerは観察・選択・保存に責任を持つ。科学係数の意味をrendererが決めたり、表示色をconverterの正本にしたりしない。管理上の統合は、処理責務や依存環境の混合ではない。
+**研究者の問いに必要な結果に応じて、処理の担当を分ける。** 方式の生成・fit、点・線・領域での場の評価、誤差と費用の集計・適用条件の判断はオフラインで完結させる。科学側が観察用に必要な列・対応表と、必要に応じて位置・条件を伴う生成済み結果を発行する。Viewerは現象の観察、選択と元値照会、必要な結果の参照、実提示の保存・復元を担う。独立検算や保存の読戻しは通常操作から分ける。物理値・係数・色の意味は[科学データ契約](phase5_scientific_data_contract.md#phase5-fields)に従う。
 
 ## 3. 既存成果の継承判断
 
@@ -81,7 +83,7 @@
 
 | 入力・版 | 根拠と利用できる範囲 | 残る条件と役割 |
 |---|---|---|
-| 阿蘇CSV・旧保存 | 旧監査と保存記録に原行・Initial ID・圧力Pa・速度m/sがある。2022年の8項目説明には初期ID、固体/流体、初期/現在表面の定義がある | 現21列から旧readerが選ぶ8列はXYZ・圧力・速度XYZ・ID。資料の8項目とは異なり、単一のSurfaceや材料の対応、計算版、時刻、IDの再利用・所有、核・体積等は未確定。Step1の条件付き比較、Step3の対応候補 |
+| 阿蘇CSV・旧保存 | 旧監査と保存記録に原行・Initial ID・圧力Pa・速度m/sがある。2022年の8項目説明には初期ID、固体/流体、初期/現在表面の定義がある | 現21列から旧readerが選ぶ8列はXYZ・圧力・速度XYZ・ID。資料の8項目とは異なり、単一のSurfaceや材料の対応、計算版、時刻、IDの再利用・所有、核・体積等は未確定。Step1・2の条件付き比較、Step3の対応候補 |
 | カルマン渦VTK | 元出力・rank・点、符号付き渦度成分を参照できる。2023年の0/5は分類で、2026年12月の回答には番号付替え・未保存の可能性がある | Step2・5の渦度比較候補。所有・重複、核・重み、座標・時刻の単位に制約がある。物理軌跡の正解にしない |
 | 歌津直下・rigidflow_utatsu | 直下の標本は第4属性が材料番号で、速度との誤読を調べる例。2014年のrigidflowは配布名・点数・材料の説明と対応し、Z速度の出力漏れが説明されている | 直下への材料辞書の転用はできない。両系列の出力間隔は未確定。Step2・5で橋梁付近の圧力を調べ、元解析の振動と表現誤差を区別する候補 |
 | 2014年の5500・hinanbiru | それぞれ0.05秒・0.02秒の出力間隔と、当該版の分類に回答がある | 絶対原点・初期番号・核・重み等は未確定。対応範囲でStep2・5の場、橋梁・避難ビル付近の重要候補に使う。欠番を保つ |
@@ -94,7 +96,7 @@
 
 ## 4. 入力から観察・保存までの構成
 
-不変SPH原本と根拠付きcaseから科学表現を生成し、保存後に読み戻す。同じ表現版から、オフラインの数値評価と通常WebGPU F向けの表示・照会用派生を別々に作る。Viewerは派生から観察結果を保存し、科学側が作る誤差資料や重要候補も参照できる。数値評価の完了や資料への回答を待たずに通常操作を行える。
+不変SPH原本と根拠付きcaseから科学表現を生成し、保存後に読み戻す。同じ表現版から、オフラインの数値評価と通常WebGPU F向けの観察派生を作る。研究報告と観察を出力・位置・元記録・版で結ぶ。生成済みの比較結果を参照する場合も、全科学archiveや評価ログの読込み、計算完了、資料回答を通常起動や観察の前提にしない。
 
 | 処理 | 主担当 | 必要なデータと所有 | 通常操作への影響 |
 |---|---|---|---|
@@ -102,7 +104,7 @@
 | Gaussian生成、場評価、統合、特徴量 | オフライン科学側。CPU参照＋必要時CUDA等 | 科学座標・元精度、係数、ID・群、実験設定 | 独立した研究処理。Viewerのフレームloopと分ける |
 | 場面を開く・時刻の必要部分を読む | Viewer CPU/worker | 軽いmanifest、必要な時間区間・属性列、表示用float32・整数row | 入力換装とscene所有で解放。診断用全件検算を通常起動に入れない |
 | 時間評価・色生成・投影/整列/合成 | GPU主体 | 採用時間モデルの必要係数、選択物理量、伝達関数（TF）、カメラ | カメラだけの操作で全原値・全属性をCPU再生成しない |
-| 対象選択と元値/場の照会 | 選択時GPU/CPU、科学照会は要求時 | 提示世代からsemantic ID/元記録/群へ。再構成値は元座標と時刻を指定 | 毎frame readbackなし。古い応答は別sceneへ適用しない |
+| 対象選択・元値照会・結果参照 | Viewerが要求時に読む | 提示世代から元記録・群へ戻る。計算済みの場は出力・位置・方式・評価版に結ぶ | 毎frame readbackなし。別場面への遅着を防ぎ、未計算の位置はオフライン研究へ渡す |
 | 保存/復元・画像出力 | Viewer | 実提示世代、科学/派生版、TF・属性・単位・時刻/モデル、view・選択 | 科学計算完了待ちや最新要求への置換を挟まない |
 
 読み出した科学属性の全時間分をGPUに置かない。時間モデルの区間評価に必要な近傍/係数と表示対象を管理し、immutable入力・作業buffer・提示面・保存面・照会snapshotの所有を分ける。[Step1の資源設計](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-design2/step1-design2-report.md#L183-L213)では必要列を転送し、実提示と選択用番号面の世代を揃える。単一ファイル読込み・チャンクI/Oは通常データ処理であり、それだけをPhase4のout-of-core研究開始とは呼ばない。
@@ -140,15 +142,35 @@
 <a id="phase5-step2"></a>
 ### Step2 空間近似の適用条件と物理場の照会
 
-- **目的**　元SPH参照場に対するGaussian基底の近似が、物理量と領域ごとにどこまで有効かを示す。
-- **成果物**　提供根拠と仮定を分けた核・体積/重み・支持・境界・次元/単位のcase、単一/少数混合/異方基底の比較、場/残差/勾配/方向/極値等の結果、元粒子値と指定位置の再構成値を区別した照会・比較表示。
-- **依存**　Step1の原値・表現・保存/照会の契約。数値検討はViewerの完成を待たず、核・重み・境界の根拠を結べるケースを優先して、別現象の適用条件も調べる。
-- **完了条件**　少なくとも一つのスカラーと一つのベクトルで、共通位置・時刻の誤差と非定義/未評価を示す。原値と指定位置の場・残差を区別して照会/表示できる。内部・境界等の適用範囲、単一/混合/異方の選択理由が結果に対応する。元ラン忠実性の主張は根拠のあるケースだけに限定する。明示仮定で方法を比較できる。条件既知の別ケースも利用できる。
-- **範囲**　全ての核・ソルバへの対応は必須にしない。異方化は方向性に意味のある代表条件で等方との対照を残す。全条件へ適用する必要はなく、常に有利としない。比較していなければ異方の適用条件は未評価とする。積分指標を圧力等の物理保存則と呼び替えない。
+**研究の問い**　単一の等方Gaussianで、SPH参照場の圧力と速度ベクトルをどの領域・条件まで近似できるか。同中心の2・3成分等方混合や、方向性に根拠のある単一異方Gaussianで得る改善は、容量・生成・照会の負担に見合うか。研究者は元粒子の値と指定位置での場や差を区別し、保存後にも確かめられるか。
 
-**Step1からの引継ぎ**　原値・新基底・A0対照と、[版・照会・保存の意味](phase5_scientific_data_contract.md#phase5-step1-profile)を引き継ぐ。次の方針確認・詳細設計では、[比較の条件と評価点の役割](phase5_evaluation_and_references.md#phase5-step2-scope)、原値と指定位置の参照場W・Gaussian場G・残差の照会、第二現象の資料と実データの対応を具体化する。全101出力、全点からの開始、全solver対応、全照会への回答を一律の前提にしない。時間対応はStep3、適応統合はStep4、重要候補はStep5、総合評価はStep6に残す。
+[Step1からの引継ぎ](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-docsync2/step1-step2-handoff.md)に従い、阿蘇50の原値・新基底・A0比較、0の零値対照、[版と元行の対応](phase5_scientific_data_contract.md#phase5-step1-profile)を使う。全101出力、全点GPU表示、全solverへの対応、全ての回答や第二現象の資料到着を開始条件にしない。
 
+#### Step2内の作業と依存
+
+A～Dは一つのStepである。[当初方針](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design1/step2-design1-advisor-policy.md)の[承認](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-docsync1/user-approval.md)後、[Design1原報](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design1/step2-design1-report.md)と[追補](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design1/step2-design1-addendum.md#L7)が[技術レビュー](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design1/step2-design1-advisor-result-review.md)を通過した。選点、零寄与、実算術件数と当時版の費用には追補の指定を優先する。C・Dと完了条件には[本人承認済みの改訂方針](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design2/step2-design2-advisor-policy.md#L110-L130)を適用する。
+
+| 作業 | 成果物と依存 |
+|---|---|
+| A　比較仕様と条件整理 | [入力ごとの根拠](#phase5-conditions)からcase台帳を作る。第二現象の資料版と実ファイル・runの対応を調べ、有限の候補、評価点、予算、終了条件を定める |
+| B　空間表現の比較 | Aに従い[同条件で比較](phase5_evaluation_and_references.md#phase5-step2-scope)する。科学archiveと位置別の場・差・費用から適用条件表を作る。数値評価はViewerの完成を待たずに進められる |
+| C　研究結果の照会と観察 | Bの結果・条件を使い、点・線の値をオフラインで照会・再現し、元記録と観察対象へ戻れるようにする。通常ViewerではStep1の観察・選択・元値照会・保存復元を保ち、必要なら生成済み結果を参照する |
+| D　総合レビューと引継ぎ | 科学上の結論と限界、変更したUIの客観確認、本人の使用感を分けて示す。担当側が原本の取得と独立照合を担い、本人は受入れを判断する。変更ごとに本人の再操作を求めない |
+
+**完了の判断**　次の成果を合わせて判断する。
+
+1. 同じ出力・位置・科学寄与集合で、圧力と速度ベクトルの近似差、分母、非定義、局所の極値・勾配と費用を示す。領域・物理量別に各方式の得失、仮定と未評価を説明する。既存の有限比較を利用し、GUIの見直しを理由に再実験や許容値の新設を求めない。元run忠実性の判断は根拠のあるケースに限る。
+2. 研究設定から位置と条件をたどり、原値がある場合の元記録、参照場、近似場、差をオフラインで照会・再現できる。例えば圧力ピークの比較は同じ位置の図表で判断し、場所の確認には既存の観察・選択を生かす。未計算の位置を近傍標本で代用しない。
+3. 通常操作から実験用の計算設定を外す。I1/M2/M3/D1の切替、A・Bの任意座標、線の9/17/33点指定、保存標本番号、W/Gの記号やbinary64の詳細は研究側で扱う。折畳みや改名だけで済ませず、[従来の科学用v1・v2保存と照会履歴](phase5_scientific_data_contract.md#phase5-step2-query)を当時の意味で読めるよう保つ。視点操作や画像保存、復元初像は研究計算を待たない。
+
+**受け入れた構成。** [Design2原報](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design2/step2-design2-report.md)と[レビュー](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design2/step2-design2-advisor-result-review.md)に沿い、[Implement2](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-implement2/step2-implement2-report.md)で研究設定と点・線照会を[オフラインの入口](phase5_scientific_data_contract.md#phase5-step2-query)にまとめた。通常Fの画像は原属性splat。実験GUI・Worker・場の配信を外しても、元行の照会と過去の保存の読戻しを維持した。[V3と欄幅修正後のV4](viewer_real_device_validation.md#viewer-phase5-step2)は担当側が確認した。[受入れ総括](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-validation4/step2-validation4-step2-acceptance-summary.md)の範囲に限り、第二現象や元solverへの忠実性は未評価として残す。
+
+**後続への引継ぎ**　Step4では空間近似と物理粒子の統合による誤差を分け、Step5では同条件の場で重要候補を比べる。第二現象の資料と実ファイル・runの対応は未確定で、Step6の複数現象評価へ渡す。時間モデルの比較、統合率と誤差の評価、重要候補の抽出は科学側で行い、Viewerは生成した結果の追跡、構成粒子への逆参照、候補の場所・遮蔽の確認に使う。Phase 4は実測で容量・応答に不足が出た場合に限り再検討する。
+
+<a id="phase5-step3"></a>
 ### Step3 時間対応を持つ4D表現と時系列観察
+
+**Step2から渡す比較基準と未決事項。** 阿蘇0・50の版付き原情報、出力・元行・観測ID・係数の対応、A0の参照場W、単一等方I1のG、固定位置と領域別の差、局所大差、混合・異方化の得失と費用を[比較記録](phase5_evaluation_and_references.md#phase5-step2-results)に結ぶ。出力番号は秒を表さない。入力ごとに出力規則、IDの有効区間・再利用・付替え、活動とgapの裏付けがどこまであるかが詳細設計前の論点となる。根拠のある区間で観測ID列を対照とし、下記の二方式を同じ空間基準・観測時刻・評価時刻・属性・活動条件で比べる。観測とモデルを区別し、空間差と時間近似差、保存量と評価時間を分けて判断する。方式の採用は未決。
 
 - **目的**　独立スナップショット列を越え、IDと物理情報を保つ時間表現の成立条件を示す。
 - **成果物**　観測ID列の対照、活動区間/gapを持つ連続モデル、ID軌跡＋時変3D Gaussianと時空間Gaussianの比較、時間補間・未使用時刻での位置/場/属性誤差、seek/再生/軌跡/照会と保存への接続。

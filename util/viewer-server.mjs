@@ -52,7 +52,8 @@ export async function viewerHandler({
     }
   }
   async function resolve(url){
-    if(registered.has(url))return local(science,registered.get(url).name);
+    const entry=registered.get(url);
+    if(entry)return local(science,entry.name);
     if(site.has(url.slice(1)))return local(root,url.slice(1));
     if(url.startsWith(prefix)&&normal.has(url.slice(prefix.length)))return local(publication,url.slice(prefix.length));
   }

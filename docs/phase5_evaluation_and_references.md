@@ -1,6 +1,6 @@
 # Phase5 評価計画・文献照合と研究上の位置付け
 
-[統合計画](phase5_research_and_scivis_plan.md)の正式付属文書。[科学データ契約](phase5_scientific_data_contract.md)に基づく比較と、[承認された調査記録](../../reports/webgpu-4dgs-viewer/phase5-overall-design1/phase5-overall-design1-evaluation-and-references.md)の適用範囲を示す。2026-12-23 JSTの方針承認後に[Step1の条件付き比較](#phase5-a0-result)を実施し、2026-12-26 JSTに本人が対象機能を受け入れた。[現在地](phase3_current_state.md#phase5-status)を参照。
+[統合計画](phase5_research_and_scivis_plan.md)の正式付属文書。[科学データ契約](phase5_scientific_data_contract.md)に基づく比較と、[承認された調査記録](../../reports/webgpu-4dgs-viewer/phase5-overall-design1/phase5-overall-design1-evaluation-and-references.md)の適用範囲を示す。2026-12-23 JSTの方針承認後に[Step1の条件付き比較](#phase5-a0-result)を実施し、2026-12-26 JSTに本人が対象機能を受け入れた。[Step2の比較方針](#phase5-step2-scope)は承認済み。Design1原報と追補は[技術レビュー](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design1/step2-design1-advisor-result-review.md)を通過した。2026-12-27 JST、本人が[Step2の機能を受け入れた](phase3_current_state.md#phase5-step2-acceptance)。[Implement1の有限比較](#phase5-step2-results)、[Implement2の追加照会の検算](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-implement2/step2-implement2-advisor-result-review.md)と[各版の実機確認](viewer_real_device_validation.md#viewer-phase5-step2)はそれぞれ対象が異なる。
 
 ## 1. 評価の三層
 
@@ -23,7 +23,7 @@
 | Step | 比較系列 | 固定するもの | 変えるもの・判断 |
 |---|---|---|---|
 | 1 基準 | 阿蘇50の基底生成・読戻しと条件付き場比較、0を対照とする表示・原行照会・保存復元 | 入力版、元行、出力、A0、寄与集合・評価点、表示意味 | 旧結果との移行差、独立な実装照合と場の近似差を分ける |
-| 2 空間 | 1粒子1基底、少数混合、必要な異方化/境界対応 | 寄与粒子集合、核・支持・正規化、属性、位置/時刻、参照の次元 | 各近似方式が減らす誤差と増す係数・時間。形状と支持の効果は混ぜず比較 |
+| 2 空間 | 単一等方、同中心2・3成分等方混合、方向に根拠のある単一異方 | 入力版・出力、元粒子集合、参照核・支持・正規化、属性、位置、次元 | 領域別の誤差と費用。形状、支持打切り、境界補正の効果を分ける |
 | 3 時間 | ID付き観測系列、ID軌跡＋時変3D基底、時空間Gaussian | 空間基準、使う観測時刻、評価用時刻、属性/ID、活動・欠測の意味 | 時間表現だけを変え、位置/物理量/場/容量/seek・評価時間を比較。外観SH精度を物理時間精度に置換しない |
 | 4 統合 | 無統合対照、統合強度を変えた表現、特徴保護の有無 | 空間・時間方式、参照、評価点/時刻、属性、同じ容量集計規則 | 統合率対誤差・時間対応・総容量。属性の集約規則と幾何統合の差を追えるようにする |
 | 5 候補 | 元SPH/基準/統合後へ同じ特徴量、固定視点と自由視点 | 対象時間区間、候補の定義/閾値、対象領域、カメラ比較条件 | 候補の再現/適合、領域・時刻ずれ、可視性と確認可能範囲 |
@@ -58,9 +58,54 @@
 同じ位置でも、出力50の行22907の圧力は22,560 Pa、保存係数は609,120、対応する[Q129](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-implement1/science-check.json)のWは約7,801.48 Pa、Gは約8,590.03 Pa。Step1の画面は原属性を配色し合成したもの。原値照会・復元の[実機結果](viewer_real_device_validation.md#viewer-phase5-step1)が示すのはその記録と表示の対応である。
 
 <a id="phase5-step2-scope"></a>
-### Step2の方針確認・詳細設計へ渡す問い
+### Step2　空間近似の比較条件と判断
 
-[空間近似の適用条件と物理場の照会](phase5_research_and_scivis_plan.md#phase5-step2)では、原値・基底・A0の比較と版を維持する。同じ位置・出力・寄与集合で単一基底、少数混合、必要な異方化を比べるため、核・重み・支持・境界・次元・単位の根拠を明示する。既知の134点を含め、探索に使う点と評価用の点をどう区分するか、第二現象の資料がどの実データに対応するか、原値と指定位置のW・G・残差をどう照会するかを限定実験の設計で詰める。対象・予算や新たな閾値は未決。
+[Design1の比較方針§§4–5](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design1/step2-design1-advisor-policy.md#L50-L101)に基づき、[Step2](phase5_research_and_scivis_plan.md#phase5-step2)では阿蘇50のA0を条件付き比較の基準とし、0を零値対照に使った。方式生成・fit・比較判断はオフライン研究が担う。圧力と速度ベクトルについて、[同じ点・線での照会](phase5_scientific_data_contract.md#phase5-step2-query)と数値評価で場と差の定義を揃える。比較手順は[Design1原報§§3–4](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design1/step2-design1-report.md#L64-L132)を参照。実算術件数と代表線の選定には[追補§§1–3](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design1/step2-design1-addendum.md#L7-L56)を優先する。代表線の中心候補は、抽出集合から既知・既使用・重複・主評価の座標を除いた残りを、参照場Wの圧力勾配で順位付けして選ぶ。
+
+#### 比較で変えるもの
+
+| 方式 | 対照と判断 |
+|---|---|
+| 単一等方Gaussian | 幅・重みの決め方を示す。尺度や正規化の別案は独立に比べ、単一でどこまで近似できるかを調べる |
+| 同中心の2成分・3成分等方混合 | 一つの元粒子の核を複数成分で表し、有限支持核への近似改善と負担の増分を比べる。各成分から元粒子へ戻れるようにする。複数粒子の統合はStep4で扱う |
+| 単一異方Gaussian | 単一等方と成分数を揃え、方向性に意味のある代表条件で比べる。方向の根拠と共分散の決め方を示し、確認した法線と幾何から推定した方向を区別する |
+
+方式内のフィット係数を記録し、外部条件を揃える。入力版・出力・属性・評価位置・元粒子集合と参照場を共通にし、評価領域の外からの寄与も含める。表示の間引き・可視上限・カメラ選別で科学寄与集合を減らさない。A0の有限支持核と打切りなしGaussianの支持差を残す。近傍探索で遠方寄与を黙って落とさず、打切りを試す場合は打切りなしと比較する。境界での再正規化や補正の有無を明記し、複数条件を変えた差を一要因に帰さない。
+
+#### どこで、何を判断するか
+
+- **評価点**　既知134点は主評価の候補から外し、うち8点を既知対照に使った。新方式の評価には探索や調整に未使用の点を元データの幾何・支持・属性から選び、方式間で共用する。内部、疎支持、確認済みの境界、参照場の変化が大きい領域を分け、抽出方法・点数・未評価域を記録する。幾何上の境界候補を自由表面や壁と断定しない。
+- **精度**　圧力の絶対誤差・RMSE・最大差、速度三成分とベクトル差の領域別分布を示す。相対指標の分母と零・微小値の扱い、方向が定義できない点数を残す。局所構造を問う代表条件では極値や採用した場の式に基づく勾配も比べる。原値保持、倍精度参照に対する演算の整合、表現の近似差、表示用float32化、画素合成を別に評価する。
+- **費用と終了**　成分数、対応表を含む科学archive等の容量、生成時間、照会時間と必要メモリを併記する。Design1での比較には原報の評価点・バッチ・追加確認の上限を適用する。結果を見て候補を増やし続けない。条件付きで省ける指数演算の割合を実測の高速化率に換算しない。用途・領域別の誤差と費用から選択・保留の理由を示す。許容誤差やFPSの合格値を新設しない。
+- **結果の扱い**　局所の大差、参照零や方向未定義も含め、安全に取れる数値・画像・ログを先に残す。実装不具合には原因の確度、修正案・回帰案を示す。比較した全方式に利点が乏しい場合も研究結果として扱える。未実装・未評価は未実施として残す。
+
+**第二現象**　[資料と適用範囲](phase5_scientific_data_contract.md#phase5-metadata)に従い、Bunny・Hourglass等の資料版、実ファイルとrunを照合し、根拠と負荷から代表例を選ぶ。砂時計の版違いを二現象に数えない。既知条件の小場面は核・微分・境界の補助対照に限る。未確認の資料対応、明示仮定、照会済みで回答待ちの項目、未実施の評価を区別する。阿蘇の比較は実施済み。第二現象は対象runとの対応が未確定で、数値比較は未実施。Step3以降も入力の照合を進め、Step6の複数現象評価へ渡す。
+
+<a id="phase5-step2-results"></a>
+### Step2で得た結果と適用範囲
+
+[Implement1原報§4–5](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-implement1/step2-implement1-report.md#L41-L103)の保存値を使う。旧監査済みの阿蘇0・50を各831,348行継承し、原CSVの再監査は行っていない。[阿蘇50のA0](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-implement1/data/50/case.json)は3次元cubic spline、h＝3.6、体積重み27、境界補正なしの仮定。参照場Wは有限支持、Gaussian場Gは打切りなし。[零寄与の演算省略](phase5_scientific_data_contract.md#phase5-step2-query)を含め、科学寄与集合は各出力の全行で、表示の間引きや可視上限に依存しない。元solverの核・重み・境界・所有や原座標の物理長さ単位は未確定で、元run忠実性は評価できない。
+
+[主64点](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-implement1/data/50/metrics.json)は変化域・幾何境界候補・内部・疎を各16点とし、Gの結果を見る前に固定した。既知対照8点、代表線17点、別出力0の零値8点を主平均に含めない。NRMSEは同じ標本の誤差RMSEをWのRMSで割った値。主比較の分母は圧力416,562.45 Pa、速度2.501052 m/s。速度はベクトル差のノルムを使い、速さの差と分けた。Step1の134点とは標本が違い、数値の低下を改善率に換算できない。
+
+| 方式 | 主64点の圧力NRMSE | 主64点の速度ベクトルNRMSE | 89点・4列一括内の方式別区間（壁時計） |
+|---|---:|---:|---:|
+| I1 単一等方 | 4.2685% | 4.0369% | 4.307秒 |
+| M2 同中心2成分 | 4.7303% | 4.4495% | 8.232秒 |
+| M3 同中心3成分 | 4.3262% | 4.0884% | 10.695秒 |
+| D1 単一異方 | 6.1548% | 5.3771% | 7.395秒 |
+
+[計時原本](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-implement1/data/50/evaluation.json)の各区間は出力50の89点（8＋64＋17）、圧力と速度XYZのCPU一括評価中に測った。共通処理1.864秒、W 0.580秒は別区間。評価全体33.088秒、評価プロセスの累積最大RSSは130,252 KiB。[D1の方向生成](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-implement1/data/50/archive.json)は別に約30.721秒を要した。出力50のこの区間までの累積最大RSSは449,244 KiB。両出力を通じた累積最大RSSは[出力0の生成記録](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-implement1/data/0/archive.json)で486,068 KiBに達した。表から主64点だけの時間、各方式の単独実行時間、GPU時間、Viewer応答やFPSは求められない。全方式・原情報等を含む科学HDF5の大きさは50で181,482,312 B、[0](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-implement1/data/0/archive.json)で161,032,984 B。一方式だけの所要量や圧縮率を示す量ではない。
+
+**比較基準をI1に保つ。** このA0・候補・標本では主64点の圧力と速度ベクトルのNRMSEがともに最小で、方式別区間も最短だった。この基準を[Step3](phase5_research_and_scivis_plan.md#phase5-step3)に渡す。一般最適性や用途別の許容誤差は未確定で、ピーク検出等に十分な精度とは断定できない。
+
+- **混合**　[核のfit](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-implement1/data/fit.json)は同中心・異なる幅・正の重み・0次と2次モーメント固定の離散探索（M2は2候補、M3は72候補）。同じ幅や重み零で単一に戻る場合は含めていない。この制約下では主指標と費用からM2・M3を常用する利点は確認できなかった。混合一般の優劣は未評価。1粒子の成分増加を粒子統合や圧縮と数えない。
+- **異方化**　D1は近傍の偏り方向と固定η＝0.5を使う一方式。幾何境界候補16点でI1からD1に替えると圧力は2.451%から1.692%へ改善し、速度は4.571%から5.886%へ悪化した。代表線17点では速度が2.387%から2.227%へ改善し、圧力は4.362%から6.428%へ悪化した。線の速度分母は約0.00459 m/s。真の壁法線、境界補正、異方化一般の効果へ広げない。
+- **局所差と零**　主64点の最大圧力差はI1で約97.7 kPa、D1で約146.8 kPa。I1の最大速度ベクトル差は約0.539 m/s。代表線の標本上で圧力最大位置が一致しても、I1のピークはWより約149.6 kPa高い。Wがほぼ零の線端にもI1は約639 Paの裾を持つ。原値の零保持と区別する。[出力0の8点](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-implement1/data/0/metrics.json)は全方式で絶対差0、NRMSEと方向は非定義。全域の極値や積分保存は未評価。
+
+[Fix1の訂正](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-fix1/step2-fix1-report.md#L21-L35)は混合の最終積の計数単位に関するもの。旧欄の行数とスカラー積数を区別し、初回不一致も残す。fit・位置・数値は変えていない。旧版の実Workerと独立計算の差は実装間の整合を示す。近似差G−Wや科学的許容値と混同しない。今回の結果は[保存原本の抜粋](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design2/step2-design2-review-evidence.json)と[改訂時の整理](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design2/step2-design2-advisor-policy.md#L18-L71)を参照できる。
+
+[Implement2のオフライン照合](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-implement2/step2-implement2-advisor-result-review.md)では、I1の圧力1点とD1の速度9点で独立式との最大差はそれぞれ約2.33×10⁻¹⁰ Pa、4.34×10⁻¹⁹ m/s。これは実装間の残差で、主比較には加えない。元solverへの忠実性には実際の核・h・重み・境界・所有とghostの根拠が別に必要となる。[受入れ総括](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-validation4/step2-validation4-step2-acceptance-summary.md)の範囲で空間差と費用を引き継ぎ、全時刻や第二現象への適用は保留する。
 
 ### 後続の比較に使える範囲
 
@@ -134,7 +179,7 @@ Step5の候補再現率は元の参照イベント、可視領域率は固定し
 
 各Stepで次の論点を扱う。
 - **Step1**　[Design2の確認計画](../../reports/webgpu-4dgs-viewer/phase5/step1/step1-design2/step1-design2-report.md#L243-L259)に、原値・対応、時間と欠測、選択と保存の反例を整理した。実施した[数値比較](#phase5-a0-result)と[機能受入れの範囲](phase3_current_state.md#phase5-step1-acceptance)を後続の比較の出発点とする。
-- **Step2**　ParticleGS本文/補足、SPH参照の核/境界/重み、VEGの物理場保持の範囲。阿蘇・カルマン渦と、資料に時間・初期IDがあるBunny/Hourglass等について、実ファイルとの対応から比較範囲を決める。
+- **Step2**　[方針設計§11の参照範囲](../../reports/webgpu-4dgs-viewer/phase5/step2/step2-design1/step2-design1-advisor-policy.md#L198-L209)を引き継ぐ。ParticleGSは表示・圧縮、VEGは物理値と伝達関数の分離、SPHの確率的体積描画は直接表示、ParaViewのProbeとPlot Over Lineは点と線を分けた操作の参考とする。機能の存在だけで通常Viewerに同じ操作を課さない。原値・IDの保持や参照場の計算は本件の契約に従う。ParticleGS本文・補足やVEGの適用範囲、各runの参照核・境界・重みの裏付けは引き続き確認する。資料の参照だけで実機再現済み・採用済みとは扱わない。
 - **Step3**　時空間Gaussianと軌跡基底の数式/活動/物理属性の時間評価。ID・時刻の有効区間、観測と評価用保持時刻を先に決める。
 - **Step4**　統合・必要な圧縮について、原値/群/時間を含めた量と誤差を測る。fVDB等の追加基盤は既存処理の不足が明らかな場合に比較する。
 - **Step5/6**　特徴量・候補の基準と可視性を対象ケースへ具体化。被験者実験や新たな物理simulationを無断で足さない。

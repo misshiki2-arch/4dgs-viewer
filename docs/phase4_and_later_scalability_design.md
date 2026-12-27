@@ -1,7 +1,7 @@
 # Phase 4以降のscalability・streaming・科学可視化設計
 
-更新日 2026-12-26 JST。[Phaseの引継ぎと役割終了](viewer_phase_lifecycle_design.md#viewer-phases)を適用する。本書はPhase 4の技術候補・評価と統合Phase5で引き継ぐ表示側の境界を扱う。
-Phase 4は必要時のみ。Phase5は[全体計画](phase5_research_and_scivis_plan.md)を本人承認済み。阿蘇の[Step1機能受入れ](phase3_current_state.md#phase5-step1-acceptance)は対象入力と確認した条件に限る。今後の契約は[科学データ契約](phase5_scientific_data_contract.md)、進行は[現在地](phase3_current_state.md#phase5-status)を参照。
+更新日 2026-12-27 JST。[Phaseの引継ぎと役割終了](viewer_phase_lifecycle_design.md#viewer-phases)を適用する。本書はPhase 4の技術候補・評価と統合Phase5で引き継ぐ表示側の境界を扱う。
+Phase 4は必要時のみ。Phase5は[全体計画](phase5_research_and_scivis_plan.md)を本人承認済み。阿蘇の[Step1機能受入れ](phase3_current_state.md#phase5-step1-acceptance)は対象入力と確認した条件に限る。[Step1完了](phase3_current_state.md#phase5-step1-completion)後、[Step2](phase5_research_and_scivis_plan.md#phase5-step2)の条件付き空間比較、オフライン照会、通常観察と保存互換を[本人が2026-12-27 JSTに機能受入れ](phase3_current_state.md#phase5-step2-acceptance)。[Step3](phase5_research_and_scivis_plan.md#phase5-step3)へ時間対応の課題を渡す。Phase5は継続中。データの扱いは[科学データ契約](phase5_scientific_data_contract.md)を参照。
 
 Phase 4・5はそれぞれ[Viewer共通規則](governance/viewer-rules-ja.md)を継承し、[Viewerの失敗例](governance/viewer-failure-cases-ja.md)を参照する。 統合Phase5には[固有の設定](governance/phase5-rules-ja.md)と[失敗例](governance/phase5-failure-cases-ja.md)を適用する。
 技術的な依存があっても、[Phase 3.5の実機委任・直接転送の試行とPDCAの設定](governance/phase35-rules-ja.md#phase35-closeout)や実行枠は自動継承しない。各Phaseの採用設定はその対象と承認範囲で判断する。
@@ -171,6 +171,8 @@ LOD、streaming、compressionは現在の必須実装ではない。real-time利
 #### 評価範囲と根拠
 
 観察側では対象入力・属性・時刻を定め、表示解釈、元値照会と保存・復元を[科学側の評価](phase5_evaluation_and_references.md)と区別する。 [Step1の実機確認](viewer_real_device_validation.md#viewer-phase5-step1)では通常FのGPUで原属性を配色・投影・選別・整列・合成し、同時に書く番号面で最後に有効な色を書いた行を照会した。元値の取得は要求時に限る。全行の表示保存から再生性能やPhase 4の必要性を推定しない。
+
+[Step2の通常版](viewer_real_device_validation.md#viewer-phase5-step2)は原属性の観察を引き継いだ。科学側の[場の点・線照会](phase5_scientific_data_contract.md#phase5-step2-query)は表示上限と独立に全元行を対象とし、従来の実験用配信を必要としない。旧照会を読むために保存原本を残すことと、全方式の科学archiveをGPUへ常駐させることは別である。[時間対応の比較](phase5_research_and_scivis_plan.md#phase5-step3)でも入力・出力・元行を保ち、裏付けのある区間でID対応を扱う。
 既存の近似誤差評価とStep124の限定受入れは、その採用条件に従う。
 
 program全体の目的とownerは§1で参照するPRG-GOAL／ROLE／IFACE／PHASE／REALTIMEに従う。

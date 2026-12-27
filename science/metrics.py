@@ -20,15 +20,20 @@ def rms(values):
 
 def row_metrics(w,g,scales):
     residual=[finite(b-a,'field residual') for a,b in zip(w,g)]
-    sw=finite(math.hypot(*w[1:]),'W speed');sg=finite(math.hypot(*g[1:]),'G speed')
-    vector=finite(math.hypot(*residual[1:]),'vector residual');speed=finite(sg-sw,'speed residual')
+    return dict(pressure_residual=residual[0],velocity_residual=residual[1:],
+                **velocity_metrics(w[1:],g[1:],residual[1:],scales))
+
+
+def velocity_metrics(w,g,residual,scales):
+    sw=finite(math.hypot(*w),'W speed');sg=finite(math.hypot(*g),'G speed')
+    vector=finite(math.hypot(*residual),'vector residual');speed=finite(sg-sw,'speed residual')
     tau=1e-12*scales['velocity'];reason=None;angle=None
     if sw<=tau or sg<=tau:reason='BOTH_SMALL' if sw<=tau and sg<=tau else ('W_SMALL' if sw<=tau else 'G_SMALL')
     else:
-        a=[v/sw for v in w[1:]];b=[v/sg for v in g[1:]]
+        a=[v/sw for v in w];b=[v/sg for v in g]
         cross=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
         angle=finite(math.degrees(math.atan2(math.hypot(*cross),math.fsum(x*y for x,y in zip(a,b)))),'direction')
-    return dict(pressure_residual=residual[0],velocity_residual=residual[1:],speed_W=sw,speed_G=sg,
+    return dict(speed_W=sw,speed_G=sg,
                 vector_error=vector,speed_difference=speed,direction_degrees=angle,direction_reason=reason)
 
 def scalar(values,points,reference,tau):
